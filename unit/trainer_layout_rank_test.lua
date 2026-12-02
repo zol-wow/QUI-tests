@@ -4,6 +4,9 @@ env.profile.general.skinTrainer=true
 ns.Helpers.GetSkinBarColor=function() return .2,.8,.6,1 end
 _G.UIPanelWindows,_G.StaticPopupDialogs={},{}
 _G.EnumUtil={MakeEnum=function(...) local t={}; for i,v in ipairs({...}) do t[v]=i end; return t end}
+_G.Enum={TrainerType={Tradeskills=2,Pet=3}}
+_G.C_Trainer={GetTrainerType=function() return _G.Enum.TrainerType.Tradeskills end}
+_G.InputUtil={IsMKBUIEnabled=function() return true end,IsGamepadUIEnabled=function() return false end}
 _G.format=string.format
 _G.PROFESSION_CONFIRMATION1="%s"
 assert(loadfile("tests/framexml/Interface/AddOns/Blizzard_TrainerUI/Mainline/Blizzard_TrainerUI.lua"))()
@@ -14,6 +17,10 @@ local function frame(kind,parent)
 end
 local trainer=frame()
 _G.ClassTrainerFrame=trainer
+_G.ClassTrainerFramePortrait=trainer:CreateTexture()
+_G.SetPortraitTexture=function(texture,unit) texture:SetTexture(unit) end
+_G.UnitName=function() return "Native trainer" end
+_G.FILTERS="Filters"
 trainer.selectedService=1
 trainer.FilterDropdown=frame("DropdownButton",trainer)
 trainer.ScrollBox=frame(nil,trainer)
@@ -32,7 +39,8 @@ local masks=0
 local function row()
  local r=frame("Button",trainer)
  r.icon,r.lock,r.disabledBG,r.selectedTex,r.art=r:CreateTexture(),r:CreateTexture(),r:CreateTexture(),r:CreateTexture(),r:CreateTexture()
- r.name,r.subText=r:CreateFontString(),r:CreateFontString()
+ r.name,r.subText,r.nameSubText,r.alternateCost=r:CreateFontString(),r:CreateFontString(),r:CreateFontString(),r:CreateFontString()
+ r.UpdateNameWidth=_G.ClassTrainerSkillButtonMixin.UpdateNameWidth
  r.money=frame(nil,r); r.money.digits=r.money:CreateFontString()
  r.money.digits:SetFont("native-money-font",10,"")
  r.lock:Hide(); r.disabledBG:Hide(); r.selectedTex:Hide()
@@ -45,8 +53,9 @@ end
 local first,second,step=row(),row(),row()
 trainer.skillStepButton=step
 function trainer.ScrollBox:ForEachFrame(fn) fn(first); fn(second) end
-_G.ClassTrainerFrameMoneyFrame=frame(nil,trainer)
-_G.ClassTrainerFrameMoneyFrame.digits=_G.ClassTrainerFrameMoneyFrame:CreateFontString()
+trainer.money=frame(nil,trainer)
+trainer.money.digits=trainer.money:CreateFontString()
+trainer.trainingPoints=frame(nil,trainer)
 local serviceType,cost,isProfession,fullSlots="available",100,false,false
 _G.GetTrainerServiceInfo=function(index) return "Native service "..index,serviceType,"native-icon-"..index,20 end
 _G.UnitLevel=function() return 10 end
@@ -89,17 +98,24 @@ local stepIndex,rank,maxRank,modifier=3,40,75,5
 local providers=0
 _G.GetNumTrainerServices=function() return 3 end
 _G.GetMoney=function() return 500 end
-_G.IsTradeskillTrainer=function() return true end
 _G.GetTrainerServiceStepIndex=function() return stepIndex end
 _G.GetTrainerTradeskillRankValues=function() return rank,maxRank,modifier end
-_G.CreateDataProvider=function()
+_G.CreateTreeDataProvider=function()
  providers=providers+1
- return {data={},Insert=function(self,item) self.data[#self.data+1]=item end}
+ return {
+  nodes={},
+  SetSortComparator=function(self,compare) self.compare=compare end,
+  Insert=function(self,item) self.nodes[#self.nodes+1]={data=item} end,
+  EnumerateEntireRange=function(self)
+   table.sort(self.nodes,self.compare)
+   return ipairs(self.nodes)
+  end,
+ }
 end
 function trainer.ScrollBox:SetDataProvider(provider,retain)
  self.provider,self.retain=provider,retain
- _G.ClassTrainerFrame_InitServiceButton(first,provider.data[1])
- _G.ClassTrainerFrame_InitServiceButton(second,provider.data[2])
+ _G.ClassTrainerFrame_InitServiceButton(first,provider.nodes[1])
+ _G.ClassTrainerFrame_InitServiceButton(second,provider.nodes[2])
 end
 local callback,refresh
 skin.OnAddOnLoaded=function(name,fn) if name=="Blizzard_TrainerUI" then callback=fn end end
@@ -115,14 +131,16 @@ for _,suffix in ipairs({"Left","Right","Middle","Background"}) do
 end
 _G.ClassTrainerFrame_Update(true)
 assert(trainer.ScrollBox:GetHeight()==278 and trainer.bottomInset:IsShown() and step:IsShown()
- and trainer.ScrollBox.retain and #trainer.ScrollBox.provider.data==3,
+ and trainer.ScrollBox.retain and #trainer.ScrollBox.provider.nodes==2
+ and step:GetID()==3 and step.displayIndex==0,
  "native profession-step layout and retained provider scroll state must survive")
 assert(bar:IsShown() and bar.minimum==1 and bar.maximum==75 and bar.value==40 and bar.rankText:GetText()=="40 (+5) / 75",
  "native rank values modifier caption and visibility must survive")
 stepIndex=nil; modifier=0; rank=55
 _G.ClassTrainerFrame_Update(false)
 assert(trainer.ScrollBox:GetHeight()==330 and not trainer.bottomInset:IsShown() and not step:IsShown()
- and not trainer.ScrollBox.retain and providers==2,"native ordinary-list layout must replace provider and hide step row")
+ and not trainer.ScrollBox.retain and providers==2 and #trainer.ScrollBox.provider.nodes==3,
+ "native ordinary-list layout must replace provider and hide step row")
 assert(bar.rankText:GetText()=="55 / 75" and bar.value==55,"native rank reuse must clear modifier caption")
 rank=0
 _G.ClassTrainerFrame_Update(true)

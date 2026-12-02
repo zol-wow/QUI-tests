@@ -35,6 +35,7 @@ function pool:Acquire()
     local b = table.remove(released); local isNew = b == nil
     if not b then
         b = env.NewFrame("Button", nil, rewards); b.DisabledTexture = false; b:RegisterForClicks("LeftButtonUp")
+        b.GetEffectiveAlpha = b.GetAlpha
         b:SetSize(147, 41)
         b.Icon = b:CreateTexture(); b.Icon:SetSize(39, 39); b.Icon:SetTexCoord(.1, .9, .2, .8)
         b.NameFrame = b:CreateTexture(); b.NameFrame:SetTexture("native-reputation-nameplate")

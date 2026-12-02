@@ -14,8 +14,9 @@ for _, legacy in ipairs({false, true}) do
             return result
         end
     end
-    local native = legacy and "Classic" or "Mainline"
-    assert(loadfile("tests/framexml/Interface/AddOns/Blizzard_MirrorTimer/" .. native .. "/MirrorTimer.lua"))()
+    local native = legacy and "tests/fixtures/framexml/classic/MirrorTimer.lua"
+        or "tests/framexml/Interface/AddOns/Blizzard_MirrorTimer/Mainline/MirrorTimer.lua"
+    assert(loadfile(native))()
     env.ns.Helpers.GetSkinBarColor = function() return 0.2, 0.4, 0.6, 1 end
     local skin = env.SkinBase
     env.ns.Helpers.SetFrameBackdropBorderColor = function(frame, ...) frame:SetBackdropBorderColor(...) end

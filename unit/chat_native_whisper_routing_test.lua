@@ -51,6 +51,7 @@ local function chatFrame(id)
     local name = "ChatFrame" .. id
     local f = frame(name, UIParent)
     f.id = id
+    f.clickAnywhereButton = { UpdateState = noop }
     frame(name .. "Tab", _G.GeneralDockManager)
     frame(name .. "ButtonFrame", f)
     f.editBox = frame(name .. "EditBox", UIParent)
@@ -74,6 +75,11 @@ C_GameRules = { GetActiveGameMode = function() return 0 end }
 Enum = { GameMode = { Plunderstorm = 1 } }
 C_EventUtils = { IsEventValid = function() return true end }
 C_Timer = { After = function(_, callback) callback() end }
+function BNet_GetBNetIDAccount(name) return name == "BattleFriend" and 17 or nil end
+C_BattleNet = { GetDefaultTitleWhisperTarget = function(accountID)
+    assert(accountID == 17)
+    return nil
+end }
 SLASH_WHISPER1 = "/w"
 strsub, strupper = string.sub, string.upper
 local style, selected = "im", _G.ChatFrame3
@@ -105,7 +111,6 @@ function InCombatLockdown() return combat end
 function IsVoiceTranscription() return false end
 function FCFDock_GetSelectedWindow() return selected end
 function CreateFrame(_, name, parent) return frame(name, parent) end
-FCFClickAnywhereButton_UpdateState = noop
 UIFrameFadeRemoveFrame = noop
 FCF_OpenNewWindow = noop
 FCF_OpenTemporaryWindow = noop
@@ -122,6 +127,7 @@ function hooksecurefunc(object, name, hook)
 end
 
 local nativeRoot = "tests/framexml/Interface/AddOns/Blizzard_ChatFrameBase/"
+CVarCallbackRegistry = { RegisterCallback = noop }
 assert(loadfile(nativeRoot .. "Shared/ChatFrameUtil.lua"))("Blizzard_ChatFrameBase", {})
 local settings = { enabled = true }
 local ns = {

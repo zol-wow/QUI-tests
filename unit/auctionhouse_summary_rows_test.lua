@@ -45,13 +45,14 @@ _G.C_AuctionHouse={
  GetOwnedAuctionType=function(i) return {itemID=100+i} end,
  GetBidType=function(i) return {itemID=200+i} end,
  GetItemKeyInfo=function(key) if cached then return {iconFileID="native-art-"..key.itemID,itemName="native-item-"..key.itemID,quality=key.itemID<200 and 4 or 2} end end}
-_G.AuctionHouseUtil={GetItemDisplayText=function(name) return name end}
+_G.AuctionHouseUtil={}
+_G.AuctionHouse_ShouldUseRequiredLevel=function() return false end
 _G.ColorManager={GetColorDataForItemQuality=function(q)
  return {color={WrapTextInColorCode=function(_,text) return "quality:"..q..":"..text end}}
 end}
 f=assert(io.open("tests/framexml/Interface/AddOns/Blizzard_AuctionHouseUI/Shared/Blizzard_AuctionHouseUtil.lua"))
 local utilSource=f:read("*a");f:close()
-assert(loadstring(assert(utilSource:match("(function AuctionHouseUtil.GetItemDisplayTextFromItemKey.-)\nfunction ")),
+assert(loadstring(assert(utilSource:match("(function AuctionHouseUtil.GetItemDisplayText%(.+)\nfunction AuctionHouseUtil.GetItemQualityColorFromOwnedAuctionData")),
  "@native-summary-item-name"))()
 row:Init(2);row:SetSelected(true)
 local click=function() error("summary click invoked") end

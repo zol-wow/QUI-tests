@@ -34,13 +34,13 @@ end
 local click=function() error("mail action invoked") end
 for _,b in ipairs({inbox,send,open}) do b:SetScript("OnClick",click);b:SetScript("OnDragStart",click) end
 local f=assert(io.open("tests/framexml/Interface/AddOns/Blizzard_MailFrame/MailFrame.lua"));local native=f:read("*a");f:close()
-local start=assert(native:find("if ( InboxFrame.openMailID == index ) then",1,true))
+local start=assert(native:find("if ( self.openMailID == index ) then",1,true))
 local stop=assert(native:find("\n\t\telse\n\t\t\t-- Clear everything",start,true))
-local selected=assert(loadstring("return function(button,index,stationeryIcon)\n"..native:sub(start,stop-1).."\nend"))()
+local selected=assert(loadstring("return function(self,button,index,stationeryIcon)\n"..native:sub(start,stop-1).."\nend"))()
 _G.InboxFrame={openMailID=1};_G.OpenMailFrame=env.NewFrame("Frame")
 function _G.OpenMailFrame:SetPortraitToAsset(art) self.portrait=art end
 skin.MarkSkinned(_G.OpenMailFrame)
-selected(inbox,1,"native-letter")
+selected(_G.InboxFrame,inbox,1,"native-letter")
 _G.C_Timer.After=function(_,fn) fn() end
 skin.OnAddOnLoaded=function(_,fn) fn() end
 assert(loadfile(arg[1] or "modules/skinning/frames/mail.lua"))("QUI",ns)
@@ -54,7 +54,7 @@ for _,b in ipairs({inbox,send,open}) do
   and b:GetScript("OnClick")==click and b:GetScript("OnDragStart")==click,"quality, overlays, count colors and action scripts must remain")
  assert(not b.Highlight:IsShown() and b:GetWidth()==37,"native hover state and hitbox size must remain")
 end
-selected(inbox,2,"native-letter")
+selected(_G.InboxFrame,inbox,2,"native-letter")
 assert(not inbox.Checked:IsShown() and not inbox.checked,"native letter switching must deselect icon")
 local populated=true
 _G.ATTACHMENTS_MAX_SEND=1
@@ -63,7 +63,7 @@ _G.GetSendMailItem=function() return "native item",123,"new-art",8,4 end
 _G.SetItemButtonCount=function(b,count) b.Count:SetText(tostring(count)) end
 _G.SetItemButtonQuality=function(b,quality) b.nativeQuality=quality;b.IconBorder:SetShown(quality~=nil) end
 start=assert(native:find("local last = 0;",native:find("function SendMailFrame_Update",1,true),true))
-stop=assert(native:find("\n\tif ( itemCount > 0 ) then",start,true))
+stop=assert(native:find("\n\tif ( itemCount > 0 and C_Mail.IsCODEnabled()) then",start,true))
 local update=assert(loadstring("return function()\nlocal itemCount=0;local itemTitle;local gap;\n"..native:sub(start,stop-1).."\nend"))()
 update();_G.QUI_RefreshMailColors()
 assert(send.Normal.texture=="new-art" and send.nativeQuality==4 and send.Count:GetText()=="8"
