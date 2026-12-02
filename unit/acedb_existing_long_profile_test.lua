@@ -70,10 +70,16 @@ assert(QUIDB.profileKeys[characterKey] == legacyName
 
 LibStub.libs["AceDB-3.0"] = nil
 LibStub.minors["AceDB-3.0"] = nil
-local previousLibrary = LibStub:NewLibrary("AceDB-3.0", 39)
+local previousLibrary = LibStub:NewLibrary("AceDB-3.0", 40)
 previousLibrary.db_registry = {}
 dofile("libs/AceDB-3.0/AceDB-3.0.lua")
 assert(LibStub("AceDB-3.0") == previousLibrary and previousLibrary.New,
-    "the patched library must upgrade a previously registered upstream minor 39")
+    "the patched library must upgrade a previously registered upstream minor 40")
+db = previousLibrary:New({
+    profileKeys = { TestChar = legacyName },
+    profiles = { [legacyName] = { sentinel = 789 } },
+}, {}, true)
+assert(db:GetCurrentProfile() == legacyName and db.profile.sentinel == 789,
+    "upgrading an already loaded library must preserve the existing long profile selection and settings")
 
 print("OK: acedb_existing_long_profile")
