@@ -1,14 +1,22 @@
 local loader = dofile("tests/helpers/load_bags_data.lua")
 
 for _, client in ipairs({
-    { path = "tests/api-docs/blizzard", charLast = 11, accountFirst = 12, accountLast = 16 },
+    { path = "tests/api-docs/blizzard", charLast = 14, accountFirst = 15, accountLast = 23 },
     { path = "tests/clients/forever/api-docs/blizzard", charLast = 14, accountFirst = 15, accountLast = 23 },
+    { charLast = 11, accountFirst = 12, accountLast = 16 },
 }) do
     local bagIndex = {}
-    APIDocumentation = { AddDocumentationTable = function(_, doc)
-        for _, field in ipairs(doc.Tables[1].Fields) do bagIndex[field.Name] = field.EnumValue end
-    end }
-    dofile(client.path .. "/BagIndexConstantsDocumentation.lua")
+    if client.path then
+        APIDocumentation = { AddDocumentationTable = function(_, doc)
+            for _, field in ipairs(doc.Tables[1].Fields) do bagIndex[field.Name] = field.EnumValue end
+        end }
+        dofile(client.path .. "/BagIndexConstantsDocumentation.lua")
+    else
+        for bagID = 6, client.charLast do bagIndex["CharacterBankTab_" .. (bagID - 5)] = bagID end
+        for bagID = client.accountFirst, client.accountLast do
+            bagIndex["AccountBankTab_" .. (bagID - client.accountFirst + 1)] = bagID
+        end
+    end
     Enum = { BagIndex = bagIndex, BankType = { Character = 0, Account = 2 } }
     loader.InstallBaseStubs()
     C_Container.GetContainerNumSlots = function() return 1 end
@@ -73,4 +81,4 @@ for _, client in ipairs({
     assert(#planned == 1 and planned[1].bagID == client.accountLast)
 end
 
-print("OK: bank scan, cached tabs, and sort scopes match both documented client enums")
+print("OK: bank scan, cached tabs, and sort scopes match current client enums and the legacy Retail layout")

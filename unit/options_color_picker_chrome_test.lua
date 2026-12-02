@@ -5,6 +5,9 @@ local function frame(kind,parent)
  f.RegisterForWidgetSet=false;f.DisabledTexture=false;return f
 end
 _G.SOUNDKIT={IG_MAINMENU_OPTION_CHECKBOX_ON=1};_G.PlaySound=function()end
+_G.GenerateFlatClosure=function(callback, owner) return function() return callback(owner) end end
+_G.InputUtil={RegisterForInterfaceTransitions=function()end,RegisterGamepadSetup=function()end,
+ RegisterGamepadInit=function()end,IsGamepadUIEnabled=function()return false end}
 _G.CreateColor=function(r,g,b) return {GenerateHexColorNoAlpha=function()
  return string.format("%02x%02x%02x",math.floor(r*255+.5),math.floor(g*255+.5),math.floor(b*255+.5)) end}end
 _G.CreateColorFromRGBAHexString=function(hex) return {GetRGB=function()

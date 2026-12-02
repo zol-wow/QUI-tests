@@ -110,6 +110,10 @@ panels[4].titleButtonPool = {
         index = index + 1; if index <= acquiredIndex then return greetRows[index] end end end,
 }
 _G.GetGreetingText = function() return "Native greeting" end
+_G.GetCVar = function(name)
+    assert(name == "instantQuestText")
+    return "1"
+end
 _G.GetNumActiveQuests, _G.GetNumAvailableQuests = function() return 1 end, function() return 1 end
 local completed, trivial = true, true
 _G.GetActiveTitle = function() return "Active quest", completed end
@@ -128,7 +132,7 @@ _G.C_QuestOffer = {
     GetHideRequiredItems = function() return false end,
     GetQuestRequiredCurrencyInfo = function() return {requiredAmount = 10, texture = "currency-art", name = "Native currency"} end,
 }
-_G.IsQuestItemHidden = function(index) return index == 2 and 1 or 0 end
+_G.IsQuestItemHidden = function(index) return index == 2 end
 _G.GetQuestItemInfo = function() return "Required item", "required-art", 4 end
 _G.SetItemButtonCount = function(widget, value) widget.nativeCount = value end
 _G.SetItemButtonTexture = function(widget, value) widget.Icon:SetTexture(value) end
@@ -206,12 +210,12 @@ assert(skin.IsStyled(greetRows[1]) and skin.IsStyled(greetRows[2]), "pooled gree
 assert(greetRows[1].isActive == 1 and greetRows[2].isActive == 0 and greetRows[1]:GetID() == 1
     and greetRows[2]:GetID() == 1 and greetRows[1].Icon.texture == "completed" and greetRows[2].Icon.texture == "available",
     "native active/available identity and completion icons must survive")
-assert(greetRows[2]:GetText() == "|cFF7b8489Available quest|r" and greetRows[2].Icon.vertex[1] == 0.5,
-    "trivial greeting rows must retain distinct text and native icon tint")
+assert(greetRows[2]:GetText() == "Available quest" and greetRows[2].Icon.vertex[1] == 0.5,
+    "trivial greeting rows must retain the native title and dimmed icon tint")
 completed, trivial = false, false
 _G.QuestFrameGreetingPanel_OnShow()
-assert(greetRows[1].Icon.texture == "active" and greetRows[2]:GetText() == "|cFFffffffAvailable quest|r",
-    "recycled greeting rows must follow current native quest data")
+assert(greetRows[1].Icon.texture == "active" and greetRows[2]:GetText() == "Available quest" and greetRows[2].Icon.vertex[1] == 1,
+    "recycled greeting rows must retain native quest data and restore icon tint")
 _G.QuestFrameProgressItems_Update()
 assert(skin.IsStyled(_G.QuestProgressItem1) and skin.IsStyled(_G.QuestProgressItem6),
     "all six native required slots must be individually styled")

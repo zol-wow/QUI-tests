@@ -3,6 +3,7 @@ _G.geterrorhandler = function()
     return function(err) errors[#errors + 1] = err end
 end
 _G.ChatFrameConstants = { MaxRememberedWhisperTargets = 10 }
+_G.CVarCallbackRegistry = { RegisterCallback = function() end }
 assert(loadfile("tests/framexml/Interface/AddOns/Blizzard_ChatFrameBase/Shared/ChatFrameUtil.lua"))()
 _G.ChatFrameUtil.GetCommunityAndStreamName = function(clubId, streamId)
     assert(clubId == 123 and streamId == 456)

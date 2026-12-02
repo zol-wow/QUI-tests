@@ -23,6 +23,7 @@ function pool:Acquire()
     local isNew = b == nil
     if not b then
         b = env.NewFrame("Button", "QuestSpell" .. (#env.frames + 1), rewards)
+        b.GetEffectiveAlpha = b.GetAlpha
         b.DisabledTexture = false; b.RegisterForWidgetSet = false; b:SetSize(147, 41)
         b.Icon = b:CreateTexture(); b.Icon:SetSize(39, 39)
         b.Name = b:CreateFontString(); b.Name:SetTextColor(1, .82, 0)

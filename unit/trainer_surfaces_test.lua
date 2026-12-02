@@ -3,6 +3,9 @@ local skin,ns=env.SkinBase,env.ns
 env.profile.general.skinTrainer=true
 _G.UIPanelWindows,_G.StaticPopupDialogs={},{}
 _G.EnumUtil={MakeEnum=function(...) local t={}; for i,v in ipairs({...}) do t[v]=i end; return t end}
+local trainerType={General=0,Tradeskills=2,Pet=3}
+_G.Enum={TrainerType=trainerType}
+_G.InputUtil={IsGamepadUIEnabled=function() return false end}
 _G.format=string.format
 _G.PROFESSION_CONFIRMATION1="%s"
 assert(loadfile("tests/framexml/Interface/AddOns/Blizzard_TrainerUI/Mainline/Blizzard_TrainerUI.lua"))()
@@ -36,7 +39,8 @@ local masks=0
 local function row()
  local r=frame("Button",trainer)
  r.icon,r.lock,r.disabledBG,r.selectedTex,r.art=r:CreateTexture(),r:CreateTexture(),r:CreateTexture(),r:CreateTexture(),r:CreateTexture()
- r.name,r.subText=r:CreateFontString(),r:CreateFontString()
+ r.name,r.subText,r.nameSubText,r.alternateCost=r:CreateFontString(),r:CreateFontString(),r:CreateFontString(),r:CreateFontString()
+ r.UpdateNameWidth=_G.ClassTrainerSkillButtonMixin.UpdateNameWidth
  r.money=frame(nil,r); r.money.digits=r.money:CreateFontString()
  r.money.digits:SetFont("native-money-font",10,"")
  r.lock:Hide(); r.disabledBG:Hide(); r.selectedTex:Hide()
@@ -49,8 +53,8 @@ end
 local first,second,step=row(),row(),row()
 trainer.skillStepButton=step
 function trainer.ScrollBox:ForEachFrame(fn) fn(first); fn(second) end
-_G.ClassTrainerFrameMoneyFrame=frame(nil,trainer)
-_G.ClassTrainerFrameMoneyFrame.digits=_G.ClassTrainerFrameMoneyFrame:CreateFontString()
+trainer.money=frame(nil,trainer)
+trainer.money.digits=trainer.money:CreateFontString()
 local serviceType,cost,isProfession,fullSlots="available",100,false,false
 _G.GetTrainerServiceInfo=function(index) return "Native service "..index,serviceType,"native-icon-"..index,20 end
 _G.UnitLevel=function() return 10 end
@@ -73,7 +77,7 @@ assert(loadfile(arg[1] or "modules/skinning/frames/interaction.lua"))("QUI",ns)
 callback()
 assert(select(2,trainer.TitleContainer.TitleText:GetTextColor())==1 and select(2,trainer.FilterDropdown.Caption:GetTextColor())==.95,"trainer title and filter must use neutral chrome")
 assert(_G.ClassTrainerFrameMoneyBg:GetAlpha()==0,"trainer native money decoration must stay hidden")
-_G.ClassTrainerFrame_InitServiceButton(first,{skillIndex=1,playerMoney=50,isTradeSkill=true})
+_G.ClassTrainerFrame_InitServiceButton(first,{data={skillIndex=1,displayIndex=1,playerMoney=50,trainerType=trainerType.Tradeskills}})
 assert(first.money.digits:GetFont()~="native-money-font","trainer row cost must receive QUI typography")
 assert(not action.enabled and first.money.nativeColor=="red" and first.money.digits.textColor[2]==.1
  and first.money.nativeAmount==100,"unaffordable service must retain native cost and disabled train action")
@@ -81,24 +85,24 @@ assert(first.subText:GetText():find("|cffff0000",1,true) and first.icon.texture=
  "native unmet requirement colors and identifying art must remain")
 assert(skin.GetBackdrop(first)._quiBorderR==skin.GetSkinColors() and first.selectedTex:IsShown(),
  "selected service must retain native selected state and QUI accent")
-_G.ClassTrainerFrame_InitServiceButton(first,{skillIndex=1,playerMoney=500,isTradeSkill=true})
+_G.ClassTrainerFrame_InitServiceButton(first,{data={skillIndex=1,displayIndex=1,playerMoney=500,trainerType=trainerType.Tradeskills}})
 assert(action.enabled and first.money.digits.textColor[2]==1,"affordable reuse must retain native enable and white amount")
 trainer.selectedService=2
-_G.ClassTrainerFrame_InitServiceButton(first,{skillIndex=1,playerMoney=500,isTradeSkill=false})
-_G.ClassTrainerFrame_InitServiceButton(second,{skillIndex=2,playerMoney=500,isTradeSkill=false})
+_G.ClassTrainerFrame_InitServiceButton(first,{data={skillIndex=1,displayIndex=1,playerMoney=500,trainerType=trainerType.General}})
+_G.ClassTrainerFrame_InitServiceButton(second,{data={skillIndex=2,displayIndex=2,playerMoney=500,trainerType=trainerType.General}})
 assert(not first.selectedTex:IsShown() and second.selectedTex:IsShown()
  and skin.GetBackdrop(first)._quiBorderA==select(4,skin.GetWindowColors())*.5,"reused row must clear stale selected accent")
 serviceType="unavailable"
-_G.ClassTrainerFrame_InitServiceButton(second,{skillIndex=2,playerMoney=500,isTradeSkill=false})
+_G.ClassTrainerFrame_InitServiceButton(second,{data={skillIndex=2,displayIndex=2,playerMoney=500,trainerType=trainerType.General}})
 assert(second.icon.nativeDesaturated and second.disabledBG:IsShown() and not action.enabled,
  "unavailable service feedback must remain native")
 serviceType="used"
-_G.ClassTrainerFrame_InitServiceButton(second,{skillIndex=2,playerMoney=500,isTradeSkill=false})
+_G.ClassTrainerFrame_InitServiceButton(second,{data={skillIndex=2,displayIndex=2,playerMoney=500,trainerType=trainerType.General}})
 assert(not second.money:IsShown() and second.money:GetWidth()==1 and second.subText:GetText()=="Native known",
  "known service must retain native hidden cost and known caption")
 serviceType="available"; isProfession=true; fullSlots=true
-trainer.selectedService=3
-_G.ClassTrainerFrame_InitServiceButton(step,{skillIndex=3,playerMoney=500,isTradeSkill=true})
+trainer.selectedService=0
+_G.ClassTrainerFrame_InitServiceButton(step,{skillIndex=3,displayIndex=0,playerMoney=500,trainerType=trainerType.Tradeskills})
 assert(not action.enabled and trainer.showDialog and step.selectedTex:IsShown(),
  "profession-slot limit must retain native train eligibility and confirmation flag")
 skin.SetBackdropColors(skin.GetBackdrop(step),{.91,.32,.43,1},nil)
@@ -110,6 +114,6 @@ assert(masks==3 and action:GetScript("OnClick")==buy and writes==0,
  "theme/native reuse must preserve single masks and train handler without buying a service")
 env.profile.general.skinTrainer=false
 local untouched=row()
-_G.ClassTrainerFrame_InitServiceButton(untouched,{skillIndex=4,playerMoney=500,isTradeSkill=false})
+_G.ClassTrainerFrame_InitServiceButton(untouched,{data={skillIndex=4,displayIndex=4,playerMoney=500,trainerType=trainerType.General}})
 assert(masks==3 and untouched.money.digits:GetFont()=="native-money-font","disabled Trainer skin must leave new rows native")
 print("trainer surfaces passed")

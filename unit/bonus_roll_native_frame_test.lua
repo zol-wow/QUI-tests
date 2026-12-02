@@ -45,6 +45,7 @@ local env = setmetatable({
     EJ_GetEncounterInfo = function() return "Test Boss" end,
     GetDifficultyInfo = function() return "Heroic" end,
     EventRegistry = { RegisterCallback = function() end },
+    InputUtil = { IsGamepadUIEnabled = function() return false end },
 }, { __index = _G })
 env._G = env
 function env.hooksecurefunc(name, fn)
