@@ -10,7 +10,7 @@
 ## Dep: Blizzard_PingUI [AllowLoadGameType mainline]
 ## Dep: Blizzard_ColorPickerFrame
 ## Dep: Blizzard_ManagedFrameSystem
-## Dep: Blizzard_StatusTrayManager [AllowLoadGameType mainline]
+## Dep: Blizzard_StatusTrayManager
 
 [Family]\BuilderSpenderFrame.lua		[AllowLoadGameType mainline]
 [Family]\BuilderSpenderFrame.xml		[AllowLoadGameType mainline]
@@ -49,6 +49,8 @@ Shared\TargetFrameAuraContainer.lua		[AllowLoadGameType mainline] [LoadIntoEnvir
 Shared\TargetFrameAuraContainer.xml		[AllowLoadGameType mainline]
 Shared\TargetFrameAuraButton.lua		[AllowLoadGameType mainline] [LoadIntoEnvironment secure]
 Shared\TargetFrameAuraButton.xml		[AllowLoadGameType mainline]
+[Game]\BossFrame\BossFrameUtil.lua	[AllowLoadGameType camelot]
+[Family]\BossFrame\BossFrameUtil.lua	[AllowLoadGameType mainline] [ExcludeLoadGameType camelot]
 [Family]\TargetFrame.lua
 Vanilla\TargetFrameOverrides.lua		[AllowLoadGameType vanilla]
 [Game]\TargetFrame.lua					[AllowLoadGameType camelot]
@@ -109,6 +111,8 @@ Shared\CompactRaidGroup.lua
 Shared\CompactRaidGroup.xml
 Shared\CompactPartyFrame.lua
 Shared\CompactPartyFrame.xml
+[Family]\BossFrame\BossFrame.lua		[AllowLoadGameType mainline] [ExcludeLoadGameType camelot]
+[Family]\BossFrame\BossFrame.xml		[AllowLoadGameType mainline] [ExcludeLoadGameType camelot]
 [Family]\CompactArenaFrame.lua			[AllowLoadGameType mainline] [ExcludeLoadGameType camelot]
 [Family]\CompactArenaFrame.xml			[AllowLoadGameType mainline] [ExcludeLoadGameType camelot]
 [Family]\PaladinPowerBar.lua			[AllowLoadGameType mainline] [ExcludeLoadGameType camelot]

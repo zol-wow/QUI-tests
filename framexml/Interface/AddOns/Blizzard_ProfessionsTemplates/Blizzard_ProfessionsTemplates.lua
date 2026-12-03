@@ -435,22 +435,48 @@ function ProfessionsCrafterTableCellCommissionMixin:Populate(rowData, dataIndex)
 	end
 end
 
+local function CreateItemFromOutputInfo(outputItemInfo, fallbackItemID)
+	if outputItemInfo.hyperlink then
+		return Item:CreateFromItemLink(outputItemInfo.hyperlink);
+	end
+
+	return Item:CreateFromItemID(fallbackItemID);
+end
+
+-- Customer provided finishing reagents can alter the quality of the output item.
+local function CreateOrderReagentOutputItem(order)
+	local transaction = ProfessionsUtil.CreateProfessionsRecipeTransactionFromCraftingOrder(order);
+	local recipeID = transaction:GetRecipeID();
+	local reagentInfos = transaction:CreateCraftingReagentInfoTbl();
+	local outputItemInfo = C_TradeSkillUI.GetRecipeOutputItemData(recipeID, reagentInfos);
+	return CreateItemFromOutputInfo(outputItemInfo, order.itemID);
+end
+
+-- Bonuses and customer provided finishing reagents can raise the crafted item's quality above the base item's quality.
+local function CreateOrderOutputItem(order)
+	-- A recraft preview would need the original item's bonuses, so use the base item.
+	if order.isRecraft then
+		return Item:CreateFromItemID(order.itemID);
+	end
+
+	if order.reagents and #order.reagents > 0 then
+		return CreateOrderReagentOutputItem(order);
+	end
+
+	local outputItemInfo = C_TradeSkillUI.GetRecipeOutputItemData(order.spellID);
+	return CreateItemFromOutputInfo(outputItemInfo, order.itemID);
+end
+
 ProfessionsCrafterTableCellItemNameMixin = CreateFromMixins(TableBuilderCellMixin);
 
 function ProfessionsCrafterTableCellItemNameMixin:Populate(rowData, dataIndex)
 	local order = rowData.option;
-
-	local item;
-
 	local baseItemID = order.itemID;
+	local item;
 	if order.reagents and #order.reagents > 0 then
-		-- Customer provided finishing reagents can alter the quality of the output item.
-		-- Calculate the exact item output based on these reagents so that quality is correct.
-		local transaction = ProfessionsUtil.CreateProfessionsRecipeTransactionFromCraftingOrder(order);
-		local outputItemInfo = C_TradeSkillUI.GetRecipeOutputItemData(transaction:GetRecipeID(), transaction:CreateCraftingReagentInfoTbl());
-		item = Item:CreateFromItemLink(outputItemInfo.hyperlink);
+		item = CreateOrderReagentOutputItem(order);
 	else
-		item = Item:CreateFromItemID(baseItemID);
+		item = CreateOrderOutputItem(order);
 	end
 
 	item:ContinueOnItemLoad(function()
@@ -528,7 +554,7 @@ ProfessionsCustomerTableCellItemNameMixin = CreateFromMixins(TableBuilderCellMix
 
 function ProfessionsCustomerTableCellItemNameMixin:Populate(rowData, dataIndex)
 	local order = rowData.option;
-	local item = Item:CreateFromItemID(order.itemID);
+	local item = CreateOrderOutputItem(order);
 	item:ContinueOnItemLoad(function()
 		local icon = item:GetItemIcon();
 		self.Icon:SetTexture(icon);

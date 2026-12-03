@@ -96,7 +96,7 @@ function AuctionHouseUtil.SetAuctionHouseTooltip(owner, rowData)
 			local hideVendorPrice = true;
 			GameTooltip:SetHyperlink(data, nil, nil, hideVendorPrice);
 		elseif tooltipType == AuctionHouseTooltipType.ItemKey then
-			GameTooltip:SetItemKey(data.itemID, data.itemLevel, data.itemSuffix, C_AuctionHouse.GetItemKeyRequiredLevel(data));
+			GameTooltip:SetItemKey(data.itemID, data.itemLevel, data.itemSuffix, data.craftedSecondaryStat1, data.craftedSecondaryStat2, C_AuctionHouse.GetItemKeyRequiredLevel(data));
 		end
 	end
 

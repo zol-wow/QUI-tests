@@ -55,7 +55,7 @@ function AuctionHouseItemDisplayMixin:OnEnter()
 				if sampleItemLink then
 					GameTooltip:SetHyperlink(sampleItemLink);
 				else
-					GameTooltip:SetItemKey(itemKey.itemID, itemKey.itemLevel, itemKey.itemSuffix, C_AuctionHouse.GetItemKeyRequiredLevel(itemKey));
+					GameTooltip:SetItemKey(itemKey.itemID, itemKey.itemLevel, itemKey.itemSuffix, itemKey.craftedSecondaryStat1, itemKey.craftedSecondaryStat2, C_AuctionHouse.GetItemKeyRequiredLevel(itemKey));
 				end
 				GameTooltip:Show();
 			else

@@ -899,52 +899,23 @@ function CooldownViewerItemDataMixin:OnEnter()
 end
 
 function CooldownViewerItemDataMixin:OnLeave()
-	self:CancelSpellDataLoad();
 	GetAppropriateTooltip():Hide();
-end
-
-function CooldownViewerItemDataMixin:CancelSpellDataLoad()
-	if self.continuableSpellContainer then
-		self.continuableSpellContainer:Cancel();
-		self.continuableSpellContainer = nil;
-	end
-end
-
-function CooldownViewerItemDataMixin:RequestSpellDataLoad(spells)
-	self:CancelSpellDataLoad();
-
-	if #spells > 0 then
-		self.continuableSpellContainer = ContinuableContainer:Create();
-
-		for index, spell in ipairs(spells) do
-			self.continuableSpellContainer:AddContinuable(spell);
-		end
-
-		self.continuableSpellContainer:ContinueOnLoad(function()
-			self.continuableSpellContainer = nil;
-			self:RefreshTooltip();
-		end);
-	end
 end
 
 function CooldownViewerItemDataMixin:BuildEquipSlotSpellContainer()
 	local equipSlotSpells = {};
-	local allSpellsLoaded = true;
 
 	-- Only doing linked spells for now because that's what items like trinkets will always use.
 	local cooldownInfo = self:GetCooldownInfo();
 	if cooldownInfo and #cooldownInfo.linkedSpellIDs > 0 then
 		for index, spellID in ipairs(cooldownInfo.linkedSpellIDs) do
-			local spell = Spell:CreateFromSpellID(spellID);
-			table.insert(equipSlotSpells, spell);
-
-			if not spell:IsSpellDataCached() then
-				allSpellsLoaded = false;
+			if C_Spell.DoesSpellExist(spellID) then
+				table.insert(equipSlotSpells, Spell:CreateFromSpellID(spellID));
 			end
 		end
 	end
 
-	return equipSlotSpells, allSpellsLoaded;
+	return equipSlotSpells;
 end
 
 function CooldownViewerItemDataMixin:DisplayEquipSlotEssentialTooltip(tooltip, equipSlot)
@@ -963,11 +934,7 @@ function CooldownViewerItemDataMixin:DisplayEquipSlotTrackedTooltip(tooltip, equ
 			local colorData = ColorManager.GetColorDataForItemQuality(itemQuality or Enum.ItemQuality.Common);
 			GameTooltip_SetTitle(tooltip, itemName, colorData.color);
 
-			local spells, allSpellsLoaded = self:BuildEquipSlotSpellContainer();
-			if spells and not allSpellsLoaded then
-				self:RequestSpellDataLoad(spells);
-				return true;
-			end
+			local spells = self:BuildEquipSlotSpellContainer();
 
 			local buffIndex = self:GetEquipSlotTrackedBuffIndex();
 

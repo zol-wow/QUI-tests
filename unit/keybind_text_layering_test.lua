@@ -182,6 +182,9 @@ local function NewFrame(frameType, parent)
     function frame:CreateFontString(_, layer, _, sublevel)
         return NewFontString(self, layer, sublevel)
     end
+    function frame:CreateTexture()
+        return { SetColorTexture = noop, SetPoint = noop, SetHeight = noop, SetWidth = noop }
+    end
     function frame:RegisterEvent() end
     function frame:SetScript() end
     function frame:Show()
@@ -312,6 +315,7 @@ do
     assert(loadfile("core/utils.lua"))("QUI", coreNs)
     LibStub = nil
     addon.FormatKeybind = coreNs.FormatKeybind
+    addon.Helpers.CanAccessFrame = coreNs.Helpers.CanAccessFrame
 end
 
 assert(loadfile(arg[1] or "modules/utility/keybinds.lua"))("QUI", addon)
@@ -368,5 +372,40 @@ icon._spellEntry = nil
 addon.Keybinds.UpdateViewer("customQuality")
 assert(fontStrings[#fontStrings].text == "G" and fontStrings[#fontStrings]:IsShown(),
     "CDM keybind text should survive a transient frame-identity read failure")
+
+local keybindText = fontStrings[#fontStrings]
+local accessible = true
+function icon:CanBeAccessedInContext()
+    return accessible
+end
+setmetatable(icon, { __index = function(_, key)
+    assert(accessible, "native item denies reading " .. key)
+end })
+
+icon.spellID = 1002
+core.db.profile.viewers.EssentialCooldownViewer = { showRotationHelper = true }
+addon.CDMIconFactory = { GetIconPool = function() return {} end }
+_G.QUI_GetReanchoredCDMFrames = function(viewerName)
+    if viewerName == "essential" or viewerName == "customQuality" then return { icon } end
+end
+addon.Keybinds.UpdateAllRotationHelpers(1002)
+local rotationOverlay = createdFrames[#createdFrames]
+assert(rotationOverlay.parent == icon and rotationOverlay:IsShown(),
+    "accessible reanchored item receives its rotation helper overlay")
+
+accessible = false
+local directOK, directError = pcall(addon.Keybinds.UpdateViewer, "customQuality")
+container.GetChildren = function() end
+local reanchoredOK, reanchoredError = pcall(addon.Keybinds.UpdateViewer, "customQuality")
+local rotationOK, rotationError = pcall(addon.Keybinds.UpdateAllRotationHelpers, 2000)
+assert(directOK and reanchoredOK and rotationOK, table.concat({
+    tostring(directError), tostring(reanchoredError), tostring(rotationError),
+}, "\n"))
+assert(keybindText:IsShown() and keybindText:GetText() == "G" and rotationOverlay:IsShown(),
+    "denied native item retains the previous overlays")
+
+accessible = true
+addon.Keybinds.UpdateAllRotationHelpers(2000)
+assert(not rotationOverlay:IsShown(), "rotation helper refreshes once native access returns")
 
 print("OK: keybind_text_layering_test")

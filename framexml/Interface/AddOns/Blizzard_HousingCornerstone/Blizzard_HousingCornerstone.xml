@@ -1,5 +1,4 @@
-<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/
-..\Blizzard_SharedXML\UI.xsd">
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
 
 	<Frame name="HousingCornerstoneFrame" mixin="HousingCornerstoneFrameMixin" inherits="DefaultPanelTemplate, TabSystemOwnerTemplate" toplevel="true" parent="UIParent" movable="true" enableMouse="true" hidden="true">
 		<Scripts>
@@ -321,6 +320,16 @@
 					<Anchor point="RIGHT" relativeKey="$parent.CloseButton" relativePoint="LEFT" x="-5" y="-12"/>
 				</Anchors>
 			</DropdownButton>
+			<Button parentKey="ViewGuestbookButton" inherits="UIPanelButtonTemplate" text="HOUSING_GUESTBOOK_VIEW_GUESTBOOK" motionScriptsWhileDisabled="true">
+				<Size x="116" y="22"/>
+				<Anchors>
+					<Anchor point="BOTTOM" x="0" y="30"/>
+				</Anchors>
+				<NormalFont style="GameFontNormalSmall"/>
+				<HighlightFont style="GameFontNormalSmall"/>
+				<DisabledFont style="GameFontHighlightSmall"/>
+				<HighlightTexture inherits="UIPanelButtonHighlightTexture"/>
+			</Button>
 		</Frames>
 	</Frame>
 

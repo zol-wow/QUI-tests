@@ -114,6 +114,16 @@ local Unit =
 			},
 		},
 		{
+			Name = "GetNumBossTokens",
+			Type = "Function",
+			Documentation = { "We have a maximum number of bosses and this is important for Lua to know how many bosses to check for." },
+
+			Returns =
+			{
+				{ Name = "numBossTokens", Type = "number", Nilable = false },
+			},
+		},
+		{
 			Name = "GetUnitChargedPowerPoints",
 			Type = "Function",
 			MayReturnNothing = true,
@@ -1099,9 +1109,9 @@ local Unit =
 			{
 				{ Name = "isTanking", Type = "bool", Nilable = false },
 				{ Name = "status", Type = "number", Nilable = false },
-				{ Name = "scaledPercentage", Type = "number", Nilable = false },
-				{ Name = "rawPercentage", Type = "number", Nilable = false },
-				{ Name = "rawThreat", Type = "number", Nilable = false },
+				{ Name = "scaledPercentage", Type = "number", Nilable = false, SecretTags = { Enum.SecretTag.Quantity } },
+				{ Name = "rawPercentage", Type = "number", Nilable = false, SecretTags = { Enum.SecretTag.Quantity } },
+				{ Name = "rawThreat", Type = "number", Nilable = false, SecretTags = { Enum.SecretTag.Quantity } },
 			},
 		},
 		{
@@ -1223,7 +1233,7 @@ local Unit =
 		{
 			Name = "UnitFullName",
 			Type = "Function",
-			SecretWhenUnitIdentityRestricted = true,
+			SecretWhenUnitNameIdentityRestricted = true,
 			SecretArguments = "AllowedWhenUntainted",
 
 			Arguments =
@@ -1269,6 +1279,7 @@ local Unit =
 			Name = "UnitGetIncomingHeals",
 			Type = "Function",
 			SecretReturns = true,
+			SecretReturnTags = { Enum.SecretTag.Quantity },
 			SecretArguments = "AllowedWhenUntainted",
 
 			Arguments =
@@ -1286,6 +1297,7 @@ local Unit =
 			Name = "UnitGetTotalAbsorbs",
 			Type = "Function",
 			SecretReturns = true,
+			SecretReturnTags = { Enum.SecretTag.Quantity },
 			SecretArguments = "AllowedWhenUntainted",
 
 			Arguments =
@@ -1302,6 +1314,7 @@ local Unit =
 			Name = "UnitGetTotalHealAbsorbs",
 			Type = "Function",
 			SecretReturns = true,
+			SecretReturnTags = { Enum.SecretTag.Quantity },
 			SecretArguments = "AllowedWhenUntainted",
 
 			Arguments =
@@ -1472,6 +1485,7 @@ local Unit =
 			Name = "UnitHealthMax",
 			Type = "Function",
 			SecretWhenUnitHealthMaxRestricted = true,
+			SecretReturnTags = { Enum.SecretTag.Quantity },
 			SecretArguments = "AllowedWhenUntainted",
 
 			Arguments =
@@ -1488,6 +1502,7 @@ local Unit =
 			Name = "UnitHealthMissing",
 			Type = "Function",
 			SecretReturns = true,
+			SecretReturnTags = { Enum.SecretTag.Quantity },
 			SecretArguments = "AllowedWhenUntainted",
 			Documentation = { "Result of UnitHealthMax() - UnitHealth()" },
 
@@ -1507,6 +1522,7 @@ local Unit =
 			Type = "Function",
 			SecretWhenCurveSecret = true,
 			SecretReturns = true,
+			SecretReturnTags = { Enum.SecretTag.Quantity },
 			SecretArguments = "AllowedWhenUntainted",
 			Documentation = { "Returns percent of health remaining - can be scaled via a curve for display purposes" },
 
@@ -1526,6 +1542,7 @@ local Unit =
 			Name = "UnitHealth",
 			Type = "Function",
 			SecretReturns = true,
+			SecretReturnTags = { Enum.SecretTag.Quantity },
 			SecretArguments = "AllowedWhenUntainted",
 
 			Arguments =
@@ -2522,7 +2539,7 @@ local Unit =
 		{
 			Name = "UnitNameUnmodified",
 			Type = "Function",
-			SecretWhenUnitIdentityRestricted = true,
+			SecretWhenUnitNameIdentityRestricted = true,
 			SecretArguments = "AllowedWhenUntainted",
 
 			Arguments =
@@ -2617,6 +2634,7 @@ local Unit =
 			Name = "UnitPartialPower",
 			Type = "Function",
 			SecretWhenUnitPowerRestricted = true,
+			SecretReturnTags = { Enum.SecretTag.Quantity },
 			SecretArguments = "AllowedWhenUntainted",
 
 			Arguments =
@@ -2635,6 +2653,7 @@ local Unit =
 			Name = "UnitPercentHealthFromGUID",
 			Type = "Function",
 			SecretReturns = true,
+			SecretReturnTags = { Enum.SecretTag.Quantity },
 			SecretArguments = "AllowedWhenTainted",
 
 			Arguments =
@@ -2732,6 +2751,7 @@ local Unit =
 			Name = "UnitPower",
 			Type = "Function",
 			SecretWhenUnitPowerRestricted = true,
+			SecretReturnTags = { Enum.SecretTag.Quantity },
 			SecretArguments = "AllowedWhenUntainted",
 
 			Arguments =
@@ -2744,6 +2764,25 @@ local Unit =
 			Returns =
 			{
 				{ Name = "power", Type = "number", Nilable = false },
+			},
+		},
+		{
+			Name = "UnitPowerAfterPredictedCost",
+			Type = "Function",
+			SecretWhenUnitPredictedPowerCostRestricted = true,
+			SecretArguments = "AllowedWhenUntainted",
+			Documentation = { "Current power minus the predicted cost of the unit's current non-channeled spellcast. Not clamped; may be negative." },
+
+			Arguments =
+			{
+				{ Name = "unitToken", Type = "UnitTokenPvPRestrictedForAddOns", Nilable = false },
+				{ Name = "powerType", Type = "PowerType", Nilable = true, Documentation = { "If nil, the unit's current display power type is used." } },
+				{ Name = "unmodified", Type = "bool", Nilable = false, Default = false },
+			},
+
+			Returns =
+			{
+				{ Name = "result", Type = "number", Nilable = false },
 			},
 		},
 		{
@@ -2801,6 +2840,7 @@ local Unit =
 			Name = "UnitPowerMax",
 			Type = "Function",
 			SecretWhenUnitPowerMaxRestricted = true,
+			SecretReturnTags = { Enum.SecretTag.Quantity },
 			SecretArguments = "AllowedWhenUntainted",
 
 			Arguments =
@@ -2819,6 +2859,7 @@ local Unit =
 			Name = "UnitPowerMissing",
 			Type = "Function",
 			SecretWhenUnitPowerRestricted = true,
+			SecretReturnTags = { Enum.SecretTag.Quantity },
 			SecretArguments = "AllowedWhenUntainted",
 			Documentation = { "Result of UnitPowerMax() - UnitPower()" },
 
@@ -2839,6 +2880,7 @@ local Unit =
 			Type = "Function",
 			SecretWhenUnitPowerRestricted = true,
 			SecretWhenCurveSecret = true,
+			SecretReturnTags = { Enum.SecretTag.Quantity },
 			SecretArguments = "AllowedWhenUntainted",
 			Documentation = { "Queries the percent of power remaining, optionally evaluating it against a supplied curve." },
 
@@ -2874,6 +2916,25 @@ local Unit =
 				{ Name = "rgbX", Type = "number", Nilable = false },
 				{ Name = "rgbY", Type = "number", Nilable = false },
 				{ Name = "rgbZ", Type = "number", Nilable = false },
+			},
+		},
+		{
+			Name = "UnitPredictedPowerCost",
+			Type = "Function",
+			SecretWhenUnitPredictedPowerCostRestricted = true,
+			SecretArguments = "AllowedWhenUntainted",
+			Documentation = { "Predicted power cost of the unit's current non-channeled cast. Zero if not casting, if the spell has no cost of this type, or if the unit isn't the player, pet, or vehicle., Recalculated from current power on each call, so it may drift mid-cast. Cache at cast start for a fixed value." },
+
+			Arguments =
+			{
+				{ Name = "unitToken", Type = "UnitTokenPvPRestrictedForAddOns", Nilable = false },
+				{ Name = "powerType", Type = "PowerType", Nilable = true, Documentation = { "If nil, the unit's current display power type is used." } },
+				{ Name = "unmodified", Type = "bool", Nilable = false, Default = false },
+			},
+
+			Returns =
+			{
+				{ Name = "cost", Type = "number", Nilable = false },
 			},
 		},
 		{
@@ -3182,6 +3243,7 @@ local Unit =
 		{
 			Name = "UnitStagger",
 			Type = "Function",
+			SecretReturnTags = { Enum.SecretTag.Quantity },
 			SecretArguments = "AllowedWhenUntainted",
 
 			Arguments =
@@ -3262,6 +3324,7 @@ local Unit =
 			Name = "UnitThreatPercentageOfLead",
 			Type = "Function",
 			SecretWhenUnitThreatValuesRestricted = true,
+			SecretReturnTags = { Enum.SecretTag.Quantity },
 			SecretArguments = "AllowedWhenUntainted",
 
 			Arguments =

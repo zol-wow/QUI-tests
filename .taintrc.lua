@@ -91,6 +91,9 @@ return {
         -- handler is detected by its `event == "UNIT_AURA"` comparison (see
         -- analyzer secretEventParamHits for the documented gaps).
         UNIT_AURA = { 3, 4 },
+        SPELL_ACTIVATION_OVERLAY_HIDE = { 3, whenDocumented = true },
+        SPELL_ACTIVATION_OVERLAY_SHOW = { 3, 4, 5, 6, 7, 8, 9, whenDocumented = true },
+        SCRIPT_ERROR = { 4, 5, 6, gateGoverned = false, whenDocumented = true },
         -- UNIT_AURA_BLOCKED: (self, event, unitTarget, auraInstanceID) —
         -- ONLY auraInstanceID carries SecretValue in the 68675 payload docs
         -- (tests/api-docs/blizzard/UnitAuraDocumentation.lua). The event has

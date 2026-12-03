@@ -477,7 +477,7 @@ function CharacterSelectListCharacterMixin:SetTooltipAndShow()
 	if self:GetCharacterIsVeteranLocked() and CharSelectAccountUpgradePanel.UpgradeButton:IsEnabled() then
 		GlueTooltip:SetText(CHARSELECT_CHAR_LIMITED_TOOLTIP, nil, nil, nil, nil, true);
 		GlueTooltip:Show();
-	elseif CharacterSelectUtil.SetTooltipForCharacterInfo(self.characterInfo, self:GetCharacterID()) and InputUtil.IsMKBUIEnabled()then
+	elseif CharacterSelectUtil.SetTooltipForCharacterInfo(self.characterInfo, self:GetCharacterID()) then
 		GlueTooltip:Show();
 	else
 		GlueTooltip:Hide();
@@ -506,9 +506,6 @@ function CharacterSelectListCharacterMixin:SetSelectedState(isSelected)
 
 	-- Gamepad overrides
 	if InputUtil.IsGamepadUIEnabled() then
-		local showVersion = not CharacterSelect.undeleting;
-		self.InnerContent.Text.LastVersion:SetShown(showVersion);
-
 		local showFactionSelected = not (CharacterSelect.isMovingCharacter or CharacterSelect.undeleting or CharacterSelect.pendingUndeleteGuid);
 		self.InnerContent.FactionEmblemSelected:SetShown(isSelected and showFactionSelected);
 	end
@@ -921,6 +918,13 @@ function CharacterSelectListCharacterInnerContentMixin:UpdateCharacterDisplayInf
 			mailSenders = characterInfo.mailSenders;
 			local showMailNotification = mailSenders and #mailSenders >= 1;
 			self.NotificationButton:SetHasMail(showMailNotification, mailSenders);
+
+			local deathIcon = self.Text.graveIcon;
+			deathIcon:SetShown(C_GameRules.IsHardcoreActive() and (characterInfo.isGhost or characterInfo.isDead));
+			local textWidth = math.min(nameText:GetUnboundedStringWidth(), nameText:GetWidth());
+			deathIcon:ClearAllPoints();
+			deathIcon:SetPoint("LEFT", nameText, "LEFT", textWidth + 2, 2);
+			self.selfFoundIcon:SetShown(C_GameRules.IsSelfFoundAllowed() and characterInfo.isCharacterSelfFound);
 		end
 
 		if surnamesEnabled and characterInfo.isLocked then
@@ -1138,6 +1142,21 @@ function CharacterSelectListEmptyCharacterGlowFadeAnimMixin:OnFinished()
 end
 
 
+CharacterSelectSelfFoundIconMixin = {};
+
+function CharacterSelectSelfFoundIconMixin:OnEnter()
+	GlueTooltip:SetOwner(self, "ANCHOR_LEFT", 0, 0);
+	local wrap = true;
+	GameTooltip_AddNormalLine(GlueTooltip, SELF_FOUND_TOOLTIP_INFO, wrap);
+	GlueTooltip:Show();
+end
+
+function CharacterSelectSelfFoundIconMixin:HideTooltip()
+	if GlueTooltip:GetOwner() == self then
+		GlueTooltip:Hide();
+	end
+end
+
 CharacterSelectListNotificationButtonMixin = {};
 
 function CharacterSelectListNotificationButtonMixin:OnLoad()
@@ -1228,6 +1247,13 @@ function CharacterSelectListNotificationButtonMixin:UpdateNotificationType()
 	self:SetShown(currentNotificationType);
 	if currentNotificationType then
 		self:UpdateIcon(currentNotificationType);
+	end
+
+	-- Move the Self-Found icon below the notification icon so the two don't overlap.
+	local selfFoundIcon = self:GetParent().selfFoundIcon;
+	if selfFoundIcon then
+		selfFoundIcon:ClearAllPoints();
+		selfFoundIcon:SetPoint("TOPLEFT", -18, currentNotificationType and -40 or -8);
 	end
 end
 

@@ -18,6 +18,14 @@ end
 
 InCombatLockdown = function() return false end
 CooldownFrame_Set = noop
+EnumUtil = {
+    MakeEnum = function(...)
+        local enum = {}
+        for i, name in ipairs({...}) do enum[name] = i end
+        return enum
+    end,
+}
+EventRegistry = { RegisterFrameEventAndCallback = noop }
 C_Container = {
     GetContainerItemCooldown = function() return 0, 0, 0 end,
     GetContainerItemInfo = function() return { isLocked = false } end,

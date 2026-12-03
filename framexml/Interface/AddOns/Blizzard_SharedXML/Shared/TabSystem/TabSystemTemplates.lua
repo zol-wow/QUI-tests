@@ -79,12 +79,6 @@ function TabSystemButtonArtMixin:SetTabWidth(width)
 	self:SetWidth(width);
 end
 
-function TabSystemButtonArtMixin:SetTabHeight(height)
-	for _, texture in ipairs(self.RotatedTextures) do
-		texture:SetHeight(height);
-	end
-end
-
 function TabSystemButtonArtMixin:IsForceDisabled()
 	-- Override in your derived Mixin.
 	return false, nil;
@@ -171,7 +165,11 @@ function TabSystemButtonMixin:Init(tabID, tabText, tabIcon)
 	self.tabIcon = tabIcon;
 
 	if tabIcon then
-		self.Icon:SetTexture(tabIcon);
+		if type(tabIcon) == "string" and C_Texture.GetAtlasInfo(tabIcon) then
+			self.Icon:SetAtlas(tabIcon);
+		else
+			self.Icon:SetTexture(tabIcon);
+		end
 		self.Icon:Show();
 		self.IconMask:Show();
 		self:SetSquareMode(true);
@@ -191,6 +189,10 @@ end
 
 function TabSystemButtonMixin:UpdateTabText()
 	local tabText = self:GetTabText();
+	if not tabText then
+		return;
+	end
+
 	local text = not self:IsForceDisabled() and tabText or DISABLED_FONT_COLOR:WrapTextInColorCode(tabText);
 	self.Text:SetText(text);
 end
@@ -227,7 +229,6 @@ function TabSystemButtonMixin:UpdateTabWidth()
 	local width = sidesWidth + TabSideExtraSpacing;
 	local minTabWidth, maxTabWidth = self:GetTabSystem():GetTabWidthConstraints();
 	local textWidth = self.Text:GetWidth() + (self.textPadding or 0);
-	local height = self:GetHeight(); 
 
 	if width < textWidth then
 		width = textWidth + 10;
@@ -249,7 +250,6 @@ function TabSystemButtonMixin:UpdateTabWidth()
 	self.Text:SetWidth(textWidth or 0);
 
 	self:SetTabWidth(width);
-	self:SetTabHeight(height);
 end
 
 function TabSystemButtonMixin:IsSelected()
@@ -355,4 +355,10 @@ function TabSystemMixin:PlayTabSelectSound()
 	if self.tabSelectSound then
 		PlaySound(self.tabSelectSound);
 	end
+end
+
+function TabSystemMixin:AddIconTab(icon, tooltipText)
+	local tabID = self:AddTab(nil, icon);
+	self:GetTabButton(tabID):SetTooltipText(tooltipText);
+	return tabID;
 end

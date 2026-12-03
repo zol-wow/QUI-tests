@@ -456,6 +456,16 @@ local DelvesUI =
 			},
 		},
 		{
+			Name = "IsPartyLeaderInTaleInstance",
+			Type = "Function",
+			Documentation = { "Gets whether or not the party leader is currently in a tale instance/map." },
+
+			Returns =
+			{
+				{ Name = "result", Type = "bool", Nilable = false },
+			},
+		},
+		{
 			Name = "IsTraitTreeForCompanion",
 			Type = "Function",
 			SecretArguments = "AllowedWhenUntainted",
@@ -649,6 +659,7 @@ local DelvesUI =
 				{ Name = "lockedReason", Type = "string", Nilable = true },
 				{ Name = "queueAsLFG", Type = "bool", Nilable = false },
 				{ Name = "difficultyID", Type = "number", Nilable = false },
+				{ Name = "traitSystemDisabled", Type = "bool", Nilable = false },
 			},
 		},
 	},

@@ -1,5 +1,4 @@
-<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/
-..\..\Blizzard_SharedXML\UI.xsd">
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
 
 	<CheckButton name="SpellFlyoutPopupButtonBaseTemplate" virtual="true">
 		<KeyValues>
@@ -66,10 +65,17 @@
 		</Scripts>
 	</CheckButton>
 
-	<Frame name="SpellFlyout" toplevel="true" hidden="true" frameStrata="DIALOG" frameLevel="10" inherits="SecureFrameTemplate, ResizeLayoutFrame, FlyoutPopupTemplate" mixin="SpellFlyoutMixin" enableMouse="true">
+	<Frame name="SpellFlyout" toplevel="true" hidden="true" frameStrata="DIALOG" frameLevel="10" inherits="SecureFrameTemplate, GridLayoutFrame, FlyoutPopupTemplate" mixin="SpellFlyoutMixin" enableMouse="true">
 		<KeyValues>
 			<KeyValue key="buttonTemplate" type="string" value="SpellFlyoutPopupButtonTemplate"/>
+			<KeyValue key="childXPadding" value="4" type="number"/>
+			<KeyValue key="childYPadding" value="4" type="number"/>
+			<KeyValue key="alwaysUpdateLayout" value="true" type="boolean"/>
+			<KeyValue key="stride" value="1" type="number"/>
 		</KeyValues>
+		<Frames>
+			<Frame parentKey="EditModeInputBlocker" setAllPoints="true" enableMouse="true" hidden="true"/>
+		</Frames>
 		<Scripts>
 			<OnLoad method="OnLoad"/>
 			<OnShow method="OnShow"/>

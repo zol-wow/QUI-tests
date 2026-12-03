@@ -24,6 +24,26 @@ local function ResetUltimateAnimationState(ultimateDecoration)
 	ultimateDecoration.isReady = nil;
 end
 
+local function UpdateUltimateProgress(self)
+	local ultimateDecoration = self.ultimateDecoration;
+	if not ultimateDecoration then
+		return;
+	end
+
+	local progressSwipe = ultimateDecoration.ProgressSwipe;
+	local percent = IsWoWHackUltimateAction(self.action) and C_ActionBar.GetWoWHackUltimateProgressPercent() or 100;
+	ultimateDecoration.ProgressText:SetText(PERCENTAGE_STRING:format(math.floor(percent)));
+	self:UpdateUltimateReadyState(percent >= 100);
+	if percent >= 100 then
+		progressSwipe:Hide();
+		return;
+	end
+
+	-- The dark region is the portion still remaining.
+	progressSwipe:SetRadialProgressBarPercent(1 - percent / 100);
+	progressSwipe:Show();
+end
+
 local function PlayUltimateReadyLoop(ultimateDecoration)
 	StopUltimateReadyAnimations(ultimateDecoration);
 	ultimateDecoration.ReadyLoopFrame:Show();
@@ -48,16 +68,41 @@ local function PlayUltimateUseAnimation(self)
 	ultimateDecoration.UseBurstFrame.Anim:Play();
 end
 
+-- Above the button art, below SpellTypeIconOverlay (+100).
+local ULTIMATE_BRANCHES_FRAME_LEVEL_OFFSET = 10;
+
 local function InitializeUltimateDecoration(self)
 	local ultimateDecoration = CreateFrame("Frame", nil, self, "WoWHackUltimateButtonDecorationTemplate");
 	self.ultimateDecoration = ultimateDecoration;
 	self:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player");
+	self:RegisterEvent("ULTIMATE_PROGRESS_CHANGED");
+	self:RegisterUnitEvent("UNIT_AURA", "player");
 	ultimateDecoration.owner = self;
 	ultimateDecoration:SetFrameLevel(self:GetFrameLevel());
 	ultimateDecoration:SetFrameStrata("LOW");
 	ultimateDecoration.IntroFrame:SetFrameLevel(ultimateDecoration:GetFrameLevel());
 	ultimateDecoration.ReadyLoopFrame:SetFrameLevel(ultimateDecoration:GetFrameLevel());
 	ultimateDecoration.UseBurstFrame:SetFrameLevel(ultimateDecoration:GetFrameLevel() + 1);
+
+	-- Lives on the button (not the LOW-strata decoration) so the branches draw over the button art.
+	local treeTopBranchesFrame = ultimateDecoration.TreeTopBranchesFrame;
+	treeTopBranchesFrame:SetParent(self);
+	treeTopBranchesFrame:SetFrameLevel(self:GetFrameLevel() + ULTIMATE_BRANCHES_FRAME_LEVEL_OFFSET);
+
+	-- Lives on the button (not the LOW-strata decoration) so it draws over the icon, clipped by the same mask.
+	local progressSwipe = self:CreateTexture(nil, "ARTWORK", nil, 3);
+	progressSwipe:SetAllPoints(self.icon);
+	progressSwipe:SetColorTexture(0, 0, 0, 0.64);
+	progressSwipe:AddMaskTexture(self.IconMask);
+	progressSwipe:SetRadialProgressBarStartOffset(0.5);
+	progressSwipe:SetRadialProgressBarReverse(true);
+	progressSwipe:Hide();
+	ultimateDecoration.ProgressSwipe = progressSwipe;
+
+	local progressText = self:CreateFontString(nil, "OVERLAY", "GameFontHighlightOutline", 7);
+	progressText:SetPoint("CENTER", self.icon);
+	progressText:Hide();
+	ultimateDecoration.ProgressText = progressText;
 
 	ultimateDecoration.IntroFrame.Anim:SetScript("OnFinished", function()
 		ultimateDecoration.IntroFrame:Hide();
@@ -78,8 +123,23 @@ local function InitializeUltimateDecoration(self)
 
 	ultimateDecoration:SetScript("OnShow", function()
 		ultimateDecoration.owner:UpdateUltimateReadyState();
+		UpdateUltimateProgress(ultimateDecoration.owner);
 	end);
 end
+
+EventRegistry:RegisterCallback("ActionButton.OnEnter", function(_owner, button)
+	local ultimateDecoration = button.ultimateDecoration;
+	if ultimateDecoration and IsWoWHackUltimateAction(button.action) then
+		ultimateDecoration.ProgressText:Show();
+	end
+end);
+
+EventRegistry:RegisterCallback("ActionButton.OnLeave", function(_owner, button)
+	local ultimateDecoration = button.ultimateDecoration;
+	if ultimateDecoration then
+		ultimateDecoration.ProgressText:Hide();
+	end
+end);
 
 local function GetUltimateDecoration(self)
 	if not self.ultimateDecoration then
@@ -112,7 +172,7 @@ EventUtil.RegisterOnceFrameEventAndCallback("PLAYER_ENTERING_WORLD", function()
 	InitializeWoWHackUltimateActionBar();
 end);
 
-function BaseActionButtonMixin:UpdateUltimateReadyState(isUsable, notEnoughMana)
+function BaseActionButtonMixin:UpdateUltimateReadyState(isProgressReady)
 	local ultimateDecoration = self.ultimateDecoration;
 	if not ultimateDecoration then
 		return;
@@ -123,15 +183,15 @@ function BaseActionButtonMixin:UpdateUltimateReadyState(isUsable, notEnoughMana)
 		return;
 	end
 
-	if isUsable == nil or notEnoughMana == nil then
-		isUsable, notEnoughMana = C_ActionBar.IsUsableAction(self.action);
+	if isProgressReady == nil then
+		isProgressReady = C_ActionBar.GetWoWHackUltimateProgressPercent() >= 100;
 	end
 
 	local cooldownInfo = C_ActionBar.GetActionCooldown(self.action);
 	local chargeInfo = C_ActionBar.GetActionCharges(self.action);
 	local lossOfControlInfo = C_ActionBar.GetActionLossOfControlCooldownInfo(self.action);
 	local hasCharge = not chargeInfo or chargeInfo.maxCharges == 0 or chargeInfo.currentCharges > 0;
-	local isReady = isUsable and not notEnoughMana and hasCharge and not cooldownInfo.isActive and not lossOfControlInfo.isActive;
+	local isReady = isProgressReady and hasCharge and not cooldownInfo.isActive and not lossOfControlInfo.isActive;
 	ultimateDecoration.isReady = isReady;
 	if ultimateDecoration.UseBurstFrame.Anim:IsPlaying() or not ultimateDecoration:IsVisible()  then
 		StopUltimateReadyAnimations(ultimateDecoration);
@@ -217,6 +277,7 @@ local function SetupUltimateButtonArt(self, parent)
 	ultimateDecoration.TreeTopBranchesFrame:Show();
 
 	self:UpdateUltimateReadyState();
+	UpdateUltimateProgress(self);
 end
 
 local function ResetUltimateButtonArt(self)
@@ -237,6 +298,8 @@ local function ResetUltimateButtonArt(self)
 	if ultimateDecoration then
 		ultimateDecoration.TreeTexture:Hide();
 		ultimateDecoration.TreeTopBranchesFrame:Hide();
+		ultimateDecoration.ProgressSwipe:Hide();
+		ultimateDecoration.ProgressText:Hide();
 		ResetUltimateAnimationState(ultimateDecoration);
 	end
 end
@@ -349,15 +412,19 @@ function ActionBarActionButtonMixin:OnEvent(event, ...)
 		end
 	elseif event == "SPELL_UPDATE_CHARGES" then
 		self:UpdateUltimateReadyState();
+	elseif event == "ULTIMATE_PROGRESS_CHANGED" or event == "UNIT_AURA" then
+		UpdateUltimateProgress(self);
 	end
 end
 
-local actionButtonUpdateUsable = ActionBarActionButtonMixin.UpdateUsable;
-function ActionBarActionButtonMixin:UpdateUsable(action, isUsable, notEnoughMana, isLevelLinkLocked)
-	actionButtonUpdateUsable(self, action, isUsable, notEnoughMana, isLevelLinkLocked);
-	if self.UpdateUltimateReadyState then
-		self:UpdateUltimateReadyState(isUsable, notEnoughMana);
+function ActionBarActionButtonMixin:AddOverrideTooltipInfo()
+	if not IsWoWHackUltimateAction(self.action) then
+		return false;
 	end
+
+	local percent = math.floor(C_ActionBar.GetWoWHackUltimateProgressPercent());
+	GameTooltip:AddLine(WOWHACK_ULTIMATE_PROGRESS:format(percent), HIGHLIGHT_FONT_COLOR:GetRGB());
+	return true;
 end
 
 local actionButtonUpdateCooldown = ActionButton_UpdateCooldown;

@@ -1,6 +1,6 @@
 -- tests/unit/cdm_reanchor_runtime_batch_placement_test.lua
 -- Run: lua tests/unit/cdm_reanchor_runtime_batch_placement_test.lua
-local ns = {}
+local ns = dofile("tools/_addon_env.lua").LoadCore()
 local loadChunk = dofile("tests/helpers/load_cdm_consolidated_chunk.lua")
 loadChunk("QUI_CDM/cdm/cdm_placement_planner.lua", "cdm_placement_planner.lua")("QUI", ns)
 loadChunk("QUI_CDM/cdm/cdm_reanchor_runtime.lua", "cdm_reanchor_runtime.lua")("QUI", ns)
@@ -150,6 +150,63 @@ do
         "the second same-container occurrence renders as exactly one owned mirror")
     assert(#sameRuntime:GetPlacementsForFrame(sameFrame) == 2,
         "same-container duplicates remain distinct logical consumers")
+end
+
+do
+    loadChunk("QUI_CDM/cdm/cdm_reanchor.lua", "cdm_reanchor.lua")("QUI", ns)
+    loadChunk("QUI_CDM/cdm/cdm_reanchor_wiring.lua", "cdm_reanchor_wiring.lua")("QUI", ns)
+    local allowed, writes, releases, mirrorPasses = true, 0, 0, 0
+    local native = setmetatable({ CanBeAccessedInContext = function() return allowed end }, {
+        __index = function(_, key)
+            assert(allowed, "access-denied CDM item was inspected: " .. key)
+            if key == "GetCooldownID" or key == "GetSpellID" then return function() return 100 end end
+        end,
+    })
+    local nativeViewer = { GetItemFrames = function() return { native } end }
+    local bridge = ns.CDMReanchor.New({
+        raw = {
+            SetPoint = function() writes = writes + 1 end,
+            ClearAllPoints = function() end,
+            SetAlpha = function() end,
+        },
+        hooksecurefunc = function() end,
+    })
+    local queried = { essential = { id = 100, type = "spell" }, utility = { id = 100, type = "spell" } }
+    local actualRuntime = R.New({
+        bridge = bridge,
+        wiring = ns.CDMReanchorWiring.New({
+            bridge = bridge,
+            getViewerForKey = function() return nativeViewer end,
+            resolveEntryCooldownID = function(entry) return entry.id end,
+        }),
+        getContainer = function(key) return containers[key] end,
+        getSettings = function() return { enabled = true } end,
+        getCurated = function(key) return { queried[key] } end,
+        buildLayout = runtime._deps.buildLayout,
+        mintOwned = function(entry) return { entry = entry } end,
+        releaseOwned = function() releases = releases + 1; return true end,
+        positionOwned = function() end,
+        beginAuraMirrorPass = function() mirrorPasses = mirrorPasses + 1 end,
+    })
+    local keys = { "essential", "utility" }
+    actualRuntime:RefreshContainers(keys)
+    local placements = actualRuntime:GetPlacementsForFrame(native)
+    assert(writes == 2 and #placements == 2, "fixture has one native owner and two logical placements")
+    assert(mirrorPasses == 2, "both accessible container passes ran")
+
+    allowed = false
+    actualRuntime:RefreshContainers(keys)
+    actualRuntime:RefreshContainer("utility")
+    assert(writes == 2 and mirrorPasses == 2 and releases == 0,
+        "an unreadable native item neither tears down the prior layout nor mints a replacement")
+    assert(actualRuntime:GetPlacementsForFrame(native) == placements
+        and actualRuntime:GetEntryForFrame(native) == queried.essential,
+        "access denial preserves the live placement registry")
+
+    allowed = true
+    actualRuntime:DrainPendingCombatRefresh()
+    assert(writes == 4 and mirrorPasses == 4 and releases == 1,
+        "the normal post-combat drain rebuilds each placement once when native access returns")
 end
 
 print("OK: cdm_reanchor_runtime_batch_placement_test")

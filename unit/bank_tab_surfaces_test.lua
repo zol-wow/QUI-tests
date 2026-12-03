@@ -62,7 +62,11 @@ function panel:GetSelectedTabID() return self.selectedTabID end
 panel.RefreshBankTabs=_G.BankPanelMixin.RefreshBankTabs
 local locked,maxTabs,canPurchase=false,false,false
 function panel:IsBankTypeLocked() return locked end
-_G.C_Bank={ShouldUsePlayerBagsInBank=function() return false end,HasMaxBankTabs=function() return maxTabs end,CanPurchaseBankTab=function() return canPurchase end}
+_G.C_Bank={
+ ShouldUsePlayerBagsInBank=function() return false end,
+ HasMaxBankTabs=function() return maxTabs end,
+ CanPurchaseBankTab=function() return canPurchase end,
+}
 _G.C_Container={IsContainerFiltered=function(id) return id==2 end}
 _G.TextureKitConstants.UseAtlasSize=true
 _G.QUESTION_MARK_ICON="question"

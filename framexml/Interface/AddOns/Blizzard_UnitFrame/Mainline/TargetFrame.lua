@@ -373,15 +373,11 @@ end
 
 function TargetFrameMixin:CheckBattlePet()
 	if (UnitIsWildBattlePet(self.unit) or UnitIsBattlePetCompanion(self.unit)) then
-		if (ShouldShowBattlePetIcon()) then
-			local petType = UnitBattlePetType(self.unit);
-			self.TargetFrameContent.TargetFrameContentContextual.PetBattleIcon:SetTexture("Interface\\TargetingFrame\\PetBadge-"..PET_TYPE_SUFFIX[petType]);
-			self.TargetFrameContent.TargetFrameContentContextual.PetBattleIcon:Show();
-		else
-			self.TargetFrameContent.TargetFrameContentMain.LevelBackgroundCircle:Hide();
-			self.TargetFrameContent.TargetFrameContentMain.LevelText:Hide();
-			self.TargetFrameContent.TargetFrameContentContextual.PetBattleIcon:Hide();
-		end
+		local petType = UnitBattlePetType(self.unit);
+		self.TargetFrameContent.TargetFrameContentContextual.PetBattleIcon:SetTexture("Interface\\TargetingFrame\\PetBadge-"..PET_TYPE_SUFFIX[petType]);
+		self.TargetFrameContent.TargetFrameContentContextual.PetBattleIcon:Show();
+	else
+		self.TargetFrameContent.TargetFrameContentContextual.PetBattleIcon:Hide();
 	end
 end
 
@@ -1045,6 +1041,10 @@ function BossTargetFrameMixin:BossTarget_OnHide()
 end
 
 function BossTargetFrameMixin:ShouldShow()
+	if not BossFrameUtil.UseLegacyBossFrames() then
+		return false;
+	end
+
 	return BossTargetFrameContainer.isInEditMode or ShouldShowTargetFrame(self);
 end
 
@@ -1078,6 +1078,10 @@ BossTargetFrameContainerMixin = { };
 function BossTargetFrameContainerMixin:OnLoad()
 	EditModeSystemMixin.OnSystemLoad(self);
 	self:RegisterEvent("PLAYER_ENTERING_WORLD");
+end
+
+function BossTargetFrameContainerMixin:IsBossFrameSystemEnabled()
+	return BossFrameUtil.UseLegacyBossFrames();
 end
 
 function BossTargetFrameContainerMixin:OnEvent(event, ...)

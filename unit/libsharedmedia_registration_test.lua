@@ -1,11 +1,15 @@
 local libraryPath = arg[1] or "libs/LibSharedMedia-3.0/LibSharedMedia-3.0.lua"
 local assetPath = "Interface\\AddOns\\QUI\\assets\\"
 local locale
+local diagnostics
 
 GetLocale = function() return locale end
 getfenv = getfenv or function() return _G end
 strmatch = string.match
 securecallfunction = function(fn, ...) return fn(...) end
+geterrorhandler = function()
+    return function(message) diagnostics[#diagnostics + 1] = message end
+end
 bit = { band = function(a, b)
     local result, place = 0, 1
     while a > 0 and b > 0 do
@@ -46,6 +50,7 @@ end }
 
 for _, currentLocale in ipairs({ "enUS", "ruRU", "koKR", "zhCN", "zhTW" }) do
     locale, LibStub = currentLocale, nil
+    diagnostics = {}
     assert(loadfile("libs/LibStub/LibStub.lua"))()
     assert(loadfile("libs/CallbackHandler-1.0/CallbackHandler-1.0.lua"))()
     assert(loadfile(libraryPath))()
@@ -57,7 +62,10 @@ for _, currentLocale in ipairs({ "enUS", "ruRU", "koKR", "zhCN", "zhTW" }) do
     end)
     for _, kind in ipairs({ "font", "background", "border", "statusbar", "sound" }) do
         local missing = assetPath .. (kind == "sound" and "missing.ogg" or "missing.ttf")
+        local previousCount = #diagnostics
         assert(not lsm:Register(kind, "Missing", missing, 255), kind .. " must reject unknown assets")
+        assert(#diagnostics == previousCount + 1 and diagnostics[#diagnostics]:find(missing, 1, true),
+            kind .. " rejection must report the missing asset")
         assert(not lsm:IsValid(kind, "Missing"))
         assert(lsm:Fetch(kind, "Missing", true) == nil)
     end
@@ -100,6 +108,7 @@ for _, currentLocale in ipairs({ "enUS", "ruRU", "koKR", "zhCN", "zhTW" }) do
     assert(lsm:List("font") == list)
     for i = 2, #list do assert(list[i - 1] < list[i]) end
     assert(#callbacks == oldCount + 3, "Only successful new registrations fire callbacks")
+    assert(#diagnostics == 5, "Only the deliberately missing assets should report diagnostics")
 end
 
 print("OK: LibSharedMedia rejects unknown assets and preserves every eligible QUI registration across five locales")

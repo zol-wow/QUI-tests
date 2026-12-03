@@ -9,6 +9,7 @@
 AsyncCallbackAPIType = {
 	ASYNC_QUEST = 1,
 	ASYNC_ITEM = 2,
+	-- SpellSparseRemoval - Spell data is always loaded; ASYNC_SPELL and SpellEventListener resolve synchronously and are kept for addon compatibility.
 	ASYNC_SPELL = 3,
 }
 
@@ -108,5 +109,6 @@ local function CreateListener(apiType)
 end
 
 ItemEventListener = CreateListener(AsyncCallbackAPIType.ASYNC_ITEM);
+-- SpellSparseRemoval - Resolves synchronously through C_Spell.RequestLoadSpellData; kept for addon compatibility.
 SpellEventListener = CreateListener(AsyncCallbackAPIType.ASYNC_SPELL);
 QuestEventListener = CreateListener(AsyncCallbackAPIType.ASYNC_QUEST);

@@ -110,10 +110,6 @@ function SpellBookItemMixin:UpdateSpellData(forceUpdate)
 end
 
 function SpellBookItemMixin:ClearSpellData()
-	if self.cancelSpellLoadCallback then
-		self.cancelSpellLoadCallback();
-	end
-
 	self.spellBookItemInfo = nil;
 	self.isOffSpec = nil;
 	self.slotIndex = nil;
@@ -189,14 +185,7 @@ function SpellBookItemMixin:UpdateVisuals()
 	else
 		self.SubName:SetText("");
 		if self.spellBookItemInfo.spellID then
-			local spell = Spell:CreateFromSpellID(self.spellBookItemInfo.spellID);
-			self.cancelSpellLoadCallback = spell:ContinueWithCancelOnSpellLoad(function()
-				local spellSubName = spell:GetSpellSubtext();
-				self:UpdateSubName(spellSubName);
-				self.cancelSpellLoadCallback = nil;
-
-				self:UpdateTextContainer();
-			end);
+			self:UpdateSubName(C_Spell.GetSpellSubtext(self.spellBookItemInfo.spellID));
 		end
 	end
 

@@ -782,6 +782,7 @@ function CooldownViewerCooldownItemMixin:OnCooldownDone()
 		self:RefreshData();
 	else
 		self:RefreshIconDesaturation();
+		self:RefreshOverlayGlow();
 	end
 
 	-- CDMDebugGetDebugger():CheckDisplayCooldownState("OnCooldownDone", self);
@@ -1296,6 +1297,10 @@ function CooldownViewerCooldownItemMixin:RefreshOverlayGlow(desiredShowStateFrom
 		needShow = spellID and C_SpellActivationOverlay.IsSpellOverlayed(spellID) or false;
 	end
 
+	if needShow and self:IsOnCooldown() then
+		needShow = false;
+	end
+
 	-- CDMDebugGetDebugger():LogCooldownItem(self, "RefreshOverlayGlow", "desiredShowStateFromEvent: %s, needShow: %s", tostring(desiredShowStateFromEvent), tostring(needShow));
 
 	if needShow then
@@ -1325,6 +1330,7 @@ function CooldownViewerCooldownItemMixin:RefreshCooldownOnly()
 	self:ClearVisualDataSource();
 	self:RefreshSpellCooldownInfo();
 	self:RefreshIconDesaturation();
+	self:RefreshOverlayGlow();
 	self:RefreshActive();
 end
 

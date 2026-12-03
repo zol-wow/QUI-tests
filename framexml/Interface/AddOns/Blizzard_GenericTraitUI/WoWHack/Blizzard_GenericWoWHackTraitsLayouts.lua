@@ -26,6 +26,8 @@ local WoWHackDefaultLayout = {
 		IconHeight = 14,
 	},
 	CurrencyBackgroundAtlas = "Talebound-Vendor-Talent-Point-Frame",
+	CurrencyBackgroundPadding = 16,
+	CurrencyBackgroundHeight = 52,
 	UseCurrencyTooltip = true,
 	PanOffset = { x = 0, y = 0 },
 	ButtonPurchaseFXIDs = { 150, 142, 143 },
@@ -71,6 +73,12 @@ GenericTraitUtil.AddFrameLayoutInfo(1261, {
 	end,
 	OnLeaveDisplayCallback = function()
 		EventRegistry:TriggerEvent("PlayerChoiceOption.OnOptionLeave");
+	end,
+	OnConfigCommittedCallback = function(configID)
+		C_WoWHackCharacterStats.AddPendingStatPointsFromConfig(configID);
+	end,
+	OnConfigCommitFailedCallback = function(_configID)
+		C_WoWHackCharacterStats.ClearPendingStatPoints();
 	end,
 	OnShowCallback = function()
 		EventRegistry:TriggerEvent("OutfitterFrame.Opened");

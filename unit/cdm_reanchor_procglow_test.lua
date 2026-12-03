@@ -8,7 +8,8 @@
 -- on the LIVE (secret) frame are SetAlpha/Hide on its SpellActivationAlert region.
 -- It NEVER writes strata/level/ignore-alpha on the live frame, and the glow is
 -- applied to the own overlay, never the live frame.
-local ns = {}
+local env = dofile("tools/_addon_env.lua")
+local ns = env.LoadCore()
 local loadChunk = dofile("tests/helpers/load_cdm_consolidated_chunk.lua")
 loadChunk("QUI_CDM/cdm/cdm_reanchor_hooks.lua", "cdm_reanchor_hooks.lua")("QUI", ns)
 
@@ -29,6 +30,7 @@ local function makeLiveFrame()
     }
     local frame = setmetatable({ SpellActivationAlert = alert }, {
         __index = function(_, k)
+            if k == "CanBeAccessedInContext" or k == "IsForbidden" then return nil end
             -- Any method call on the live frame is recorded so the test can prove
             -- the hook makes no forbidden state writes on the secret frame.
             return function() liveCalls[#liveCalls + 1] = k end
@@ -306,6 +308,34 @@ do
     inst:_OnShowAlert(frame)
     assert(#rec.startGlow == 2, "a fresh proc can start after native pool release")
     ns._cdmReanchorProcGlow = nil
+end
+
+do
+    local inst, rec = buildInstance({ getEntryForFrame = function(f) return f._entry end })
+    inst:Install({ ShowAlert = function() end, HideAlert = function() end })
+    local frame, alert = makeLiveFrame()
+    frame._entry = { spellID = 100, viewerType = "essential" }
+    fireHook(rec, "ShowAlert", {}, frame)
+    assert(#rec.startGlow == 1, "accessible alert starts the configured glow")
+
+    local accessible = false
+    function alert:CanBeAccessedInContext() return accessible end
+    function alert:SetAlpha(alpha)
+        assert(accessible, "cannot set alpha on a restricted Blizzard alert")
+        self.alpha = alpha
+    end
+    function alert:Hide()
+        assert(accessible, "cannot hide a restricted Blizzard alert")
+        self.shown = false
+    end
+    alert.alpha, alert.shown = 1, true
+    fireHook(rec, "ShowAlert", {}, frame)
+    assert(alert.alpha == 1 and alert.shown, "restricted alert keeps the Blizzard glow")
+    assert(#rec.startGlow == 1 and #rec.stopGlow == 1, "restricted alert clears the custom glow latch")
+
+    accessible = true
+    fireHook(rec, "ShowAlert", {}, frame)
+    assert(not alert.shown and #rec.startGlow == 2, "later accessible alerts still use the configured glow")
 end
 
 print("OK: cdm_reanchor_procglow_test")

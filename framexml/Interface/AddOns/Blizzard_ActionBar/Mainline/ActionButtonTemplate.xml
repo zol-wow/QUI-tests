@@ -1,12 +1,11 @@
-<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/
-..\..\Blizzard_SharedXML\UI.xsd">
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
 
 	<CheckButton name="ActionButtonTemplate" inherits="ActionButtonSpellFXTemplate, FlyoutButtonTemplate, PingableActionButtonTemplate" mixin="BaseActionButtonMixin" virtual="true">
 		<KeyValues>
 			<KeyValue key="enableSpellFX" value="true" type="boolean"/>
 			<KeyValue key="enableLOCCooldown" value="true" type="boolean"/>
 			<KeyValue key="popupDirection" value="UP" type="string"/>
-			<KeyValue key="popupOffset" value="-4" type="number"/>
+			<KeyValue key="popupOffset" value="9" type="number"/>
 			<KeyValue key="popupCrossAxisSize" value="47" type="number"/>
 			<KeyValue key="openArrowOffset" value="2" type="number"/>
 			<KeyValue key="closedArrowOffset" value="4" type="number"/>

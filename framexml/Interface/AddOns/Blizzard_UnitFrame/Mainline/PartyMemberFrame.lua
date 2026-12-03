@@ -366,8 +366,14 @@ function PartyMemberFrameMixin:Setup(optionalUnitToken, optionalPetUnitToken)
 		self.showBuffs = true;
 	end
 
-	self.AuraFramePool = CreateFramePool("BUTTON", self.AuraFrameContainer, "PartyAuraFrameTemplate", PartyAuraFrameResetter);
-	self.PetFrame.AuraFramePool = CreateFramePool("BUTTON", self.PetFrame.AuraFrameContainer, "PartyAuraFrameTemplate", PartyAuraFrameResetter);
+	-- Setup runs on every PartyFrame show; recreating the pools would orphan active aura frames in the containers.
+	if not self.AuraFramePool then
+		self.AuraFramePool = CreateFramePool("BUTTON", self.AuraFrameContainer, "PartyAuraFrameTemplate", PartyAuraFrameResetter);
+	end
+
+	if not self.PetFrame.AuraFramePool then
+		self.PetFrame.AuraFramePool = CreateFramePool("BUTTON", self.PetFrame.AuraFrameContainer, "PartyAuraFrameTemplate", PartyAuraFrameResetter);
+	end
 
 	self.statusCounter = 0;
 	self.statusSign = -1;

@@ -472,22 +472,6 @@ local FriendList =
 			},
 		},
 		{
-			Name = "BnCustomMessageChanged",
-			Type = "Event",
-			LiteralName = "BN_CUSTOM_MESSAGE_CHANGED",
-			SynchronousEvent = true,
-			Payload =
-			{
-				{ Name = "id", Type = "number", Nilable = true },
-			},
-		},
-		{
-			Name = "BnCustomMessageLoaded",
-			Type = "Event",
-			LiteralName = "BN_CUSTOM_MESSAGE_LOADED",
-			SynchronousEvent = true,
-		},
-		{
 			Name = "BnDisconnected",
 			Type = "Event",
 			LiteralName = "BN_DISCONNECTED",

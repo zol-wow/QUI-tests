@@ -1,5 +1,4 @@
-<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/
-..\..\AddOns\Blizzard_SharedXML\UI.xsd">
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
 	<ScopedModifier addToSecureEnv="true">
 		<Frame name="ScriptErrorsFrame" inherits="UIPanelDialogTemplate, DefaultDialogPanelTemplate" mixin="ScriptErrorsFrameMixin" secureMixin="ScriptErrorsFrameSecureMixin" frameStrata="TOOLTIP" movable="true" clampedToScreen="true" hidden="true" toplevel="true">
 			<Size x="784" y="260"/>

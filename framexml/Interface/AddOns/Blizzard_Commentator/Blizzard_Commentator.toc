@@ -3,6 +3,7 @@
 ## Dep: Blizzard_UIModes
 ## Dep: Blizzard_GameMenuEsc
 ## LoadOnDemand: 1
+## BindingsFile: Bindings.xml
 
 Blizzard_Commentator_Bootstrap.lua [Bootstrap]
 FadeToBlack.lua
@@ -26,5 +27,6 @@ Blizzard_CommentatorNamePlate.lua
 [Family]/Blizzard_CommentatorNamePlate.xml
 [Family]/Blizzard_CommentatorEventAlerts.lua [AllowLoadGameType classic]
 [Family]/Blizzard_CommentatorEventAlerts.xml [AllowLoadGameType classic]
+Blizzard_Commentator.lua
 [Family]/Blizzard_Commentator.lua
 [Family]/Blizzard_Commentator.xml

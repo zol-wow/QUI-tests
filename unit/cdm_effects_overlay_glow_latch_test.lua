@@ -62,6 +62,12 @@ local HOL = 427453    -- override that procs; the overlay GLOW_SHOW fires for th
 -- Blizzard's override resolver. Flipped to "blind" to model the transient
 -- mid-SPELLS_CHANGED window where QueryOverrideSpell(WAKE) stops returning HOL.
 local overrideResolves = true
+local secretID = {}
+local invalidations = 0
+local aurasRestricted = false
+Enum = { AddOnRestrictionState = { Inactive = 0, Active = 2 } }
+C_Secrets = { ShouldAurasBeSecret = function() return aurasRestricted end }
+function issecretvalue(value) return value == secretID end
 
 -- One overlay-driven essential icon (no procOnUsable, no per-spell glow override:
 -- the glow comes purely from the spell-activation overlay).
@@ -107,9 +113,13 @@ local ns = {
             return containerKey == "buff" or containerKey == "trackedBar"
         end,
     },
+    CDMRuntimeQueries = {
+        ClearStableCaches = function() invalidations = invalidations + 1 end,
+    },
     CDMSources = {
         -- Override resolution: blind during the transient. HOL has no base/override.
         QueryOverrideSpell = function(spellID)
+            assert(spellID ~= secretID, "restricted overlay ID reached the override API")
             if spellID == WAKE and overrideResolves then return HOL end
             return nil
         end,
@@ -162,6 +172,12 @@ Glows.ScheduleGlowScan()
 assert(glowStarts == 1, "overlay GLOW_SHOW should start the icon glow once; got " .. glowStarts)
 assert(Glows.activeGlowIcons[icon] == true, "icon should be tracked as glowing")
 
+local beforeRestricted = invalidations
+eventFrame.OnEvent(eventFrame, "SPELL_ACTIVATION_OVERLAY_SHOW", secretID)
+eventFrame.OnEvent(eventFrame, "SPELL_ACTIVATION_OVERLAY_HIDE", secretID)
+assert(invalidations == beforeRestricted, "restricted overlay IDs must be ignored")
+assert(Glows.activeGlowIcons[icon] == true, "restricted HIDE must preserve the visible glow")
+
 -- TRANSIENT: mid-SPELLS_CHANGED the override stops resolving. A routine scan now
 -- cannot re-link the icon (QueryOverrideSpell(WAKE) -> nil, so FindAllowedOverlayGlow
 -- misses 427453) -- but the overlay itself is still active. The latch must keep the
@@ -191,5 +207,18 @@ Glows.ScheduleGlowScan()
 assert(glowStops == stopsBefore + 1,
     "GLOW_HIDE must let the next scan stop the glow; got " .. (glowStops - stopsBefore) .. " stop(s)")
 assert(Glows.activeGlowIcons[icon] == nil, "icon should no longer be tracked after GLOW_HIDE")
+
+fireGlowShow(HOL)
+eventFrame.OnEvent(eventFrame, "SPELL_ACTIVATION_OVERLAY_HIDE")
+assert(Glows.activeGlowIcons[icon] == nil, "a nil HIDE must still clear the overlay")
+
+eventFrame.OnEvent(eventFrame, "SPELL_ACTIVATION_OVERLAY_SHOW", HOL)
+aurasRestricted = true
+eventFrame.OnEvent(eventFrame, "SPELL_ACTIVATION_OVERLAY_HIDE", secretID)
+eventFrame.OnEvent(eventFrame, "ADDON_RESTRICTION_STATE_CHANGED", 1, Enum.AddOnRestrictionState.Inactive)
+assert(Glows.activeGlowIcons[icon] == true, "a remaining aura restriction should preserve the previous glow")
+aurasRestricted = false
+eventFrame.OnEvent(eventFrame, "ADDON_RESTRICTION_STATE_CHANGED", 1, Enum.AddOnRestrictionState.Inactive)
+assert(Glows.activeGlowIcons[icon] == nil, "a stale glow must clear when aura access returns")
 
 print("OK: cdm_effects_overlay_glow_latch_test")

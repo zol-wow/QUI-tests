@@ -2727,6 +2727,14 @@ function EncounterJournal_OpenToJourney(factionID)
 	end
 end
 
+function EncounterJournal_GetDisplayedJourneyFactionID()
+	if not EncounterJournal_IsJourneysTabSelected(EncounterJournal) then
+		return nil;
+	end
+
+	return EncounterJournal.JourneysFrame:GetDisplayedMajorFactionID();
+end
+
 function EncounterJournal_OpenToTieredEntrance(instanceID, difficultyID)
 	assertsafe(instanceID, "A valid instanceID is required to open to a tiered entrance.");
 	ShowUIPanel(EncounterJournal);

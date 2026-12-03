@@ -20,6 +20,11 @@ EDIT_MODE_MODERN_SYSTEM_MAP =
 				[Enum.EditModeActionBarSetting.HideBarArt] = 1,
 				[Enum.EditModeActionBarSetting.HideBarScrolling] = 1,
 				[Enum.EditModeActionBarSetting.AlwaysShowButtons] = 1,
+				[Enum.EditModeActionBarSetting.CustomizeFlyouts] = 0,
+				[Enum.EditModeActionBarSetting.FlyoutOrientation] = Enum.ActionBarFlyoutOrientation.Vertical,
+				[Enum.EditModeActionBarSetting.FlyoutsStride] = 25,
+				[Enum.EditModeActionBarSetting.FlyoutsIconSize] = 3,
+				[Enum.EditModeActionBarSetting.FlyoutsIconPadding] = 4,
 			},
 			anchorInfo = {
 				point = "BOTTOMRIGHT",
@@ -41,6 +46,11 @@ EDIT_MODE_MODERN_SYSTEM_MAP =
 				[Enum.EditModeActionBarSetting.HideBarArt] = 1,
 				[Enum.EditModeActionBarSetting.VisibleSetting] = Enum.ActionBarVisibleSetting.Always,
 				[Enum.EditModeActionBarSetting.AlwaysShowButtons] = 1,
+				[Enum.EditModeActionBarSetting.CustomizeFlyouts] = 0,
+				[Enum.EditModeActionBarSetting.FlyoutOrientation] = Enum.ActionBarFlyoutOrientation.Vertical,
+				[Enum.EditModeActionBarSetting.FlyoutsStride] = 25,
+				[Enum.EditModeActionBarSetting.FlyoutsIconSize] = 3,
+				[Enum.EditModeActionBarSetting.FlyoutsIconPadding] = 4,
 			},
 			anchorInfo = {
 				point = "BOTTOMRIGHT",
@@ -60,6 +70,11 @@ EDIT_MODE_MODERN_SYSTEM_MAP =
 				[Enum.EditModeActionBarSetting.IconPadding] = 8,
 				[Enum.EditModeActionBarSetting.VisibleSetting] = Enum.ActionBarVisibleSetting.Always,
 				[Enum.EditModeActionBarSetting.AlwaysShowButtons] = 1,
+				[Enum.EditModeActionBarSetting.CustomizeFlyouts] = 0,
+				[Enum.EditModeActionBarSetting.FlyoutOrientation] = Enum.ActionBarFlyoutOrientation.Vertical,
+				[Enum.EditModeActionBarSetting.FlyoutsStride] = 25,
+				[Enum.EditModeActionBarSetting.FlyoutsIconSize] = 3,
+				[Enum.EditModeActionBarSetting.FlyoutsIconPadding] = 4,
 			},
 			anchorInfo = {
 				point = "BOTTOM",
@@ -79,6 +94,11 @@ EDIT_MODE_MODERN_SYSTEM_MAP =
 				[Enum.EditModeActionBarSetting.IconPadding] = 8,
 				[Enum.EditModeActionBarSetting.VisibleSetting] = Enum.ActionBarVisibleSetting.Always,
 				[Enum.EditModeActionBarSetting.AlwaysShowButtons] = 1,
+				[Enum.EditModeActionBarSetting.CustomizeFlyouts] = 0,
+				[Enum.EditModeActionBarSetting.FlyoutOrientation] = Enum.ActionBarFlyoutOrientation.Horizontal,
+				[Enum.EditModeActionBarSetting.FlyoutsStride] = 25,
+				[Enum.EditModeActionBarSetting.FlyoutsIconSize] = 3,
+				[Enum.EditModeActionBarSetting.FlyoutsIconPadding] = 4,
 			},
 			anchorInfo = {
 				point = "RIGHT",
@@ -98,6 +118,11 @@ EDIT_MODE_MODERN_SYSTEM_MAP =
 				[Enum.EditModeActionBarSetting.IconPadding] = 8,
 				[Enum.EditModeActionBarSetting.VisibleSetting] = Enum.ActionBarVisibleSetting.Always,
 				[Enum.EditModeActionBarSetting.AlwaysShowButtons] = 1,
+				[Enum.EditModeActionBarSetting.CustomizeFlyouts] = 0,
+				[Enum.EditModeActionBarSetting.FlyoutOrientation] = Enum.ActionBarFlyoutOrientation.Horizontal,
+				[Enum.EditModeActionBarSetting.FlyoutsStride] = 25,
+				[Enum.EditModeActionBarSetting.FlyoutsIconSize] = 3,
+				[Enum.EditModeActionBarSetting.FlyoutsIconPadding] = 4,
 			},
 			anchorInfo = {
 				point = "RIGHT",
@@ -118,6 +143,11 @@ EDIT_MODE_MODERN_SYSTEM_MAP =
 				[Enum.EditModeActionBarSetting.IconPadding] = 8,
 				[Enum.EditModeActionBarSetting.VisibleSetting] = Enum.ActionBarVisibleSetting.Always,
 				[Enum.EditModeActionBarSetting.AlwaysShowButtons] = 1,
+				[Enum.EditModeActionBarSetting.CustomizeFlyouts] = 0,
+				[Enum.EditModeActionBarSetting.FlyoutOrientation] = Enum.ActionBarFlyoutOrientation.Vertical,
+				[Enum.EditModeActionBarSetting.FlyoutsStride] = 25,
+				[Enum.EditModeActionBarSetting.FlyoutsIconSize] = 3,
+				[Enum.EditModeActionBarSetting.FlyoutsIconPadding] = 4,
 			},
 			anchorInfo = {
 				point = "LEFT",
@@ -138,6 +168,11 @@ EDIT_MODE_MODERN_SYSTEM_MAP =
 				[Enum.EditModeActionBarSetting.HideBarArt] = 1,
 				[Enum.EditModeActionBarSetting.VisibleSetting] = Enum.ActionBarVisibleSetting.Always,
 				[Enum.EditModeActionBarSetting.AlwaysShowButtons] = 1,
+				[Enum.EditModeActionBarSetting.CustomizeFlyouts] = 0,
+				[Enum.EditModeActionBarSetting.FlyoutOrientation] = Enum.ActionBarFlyoutOrientation.Vertical,
+				[Enum.EditModeActionBarSetting.FlyoutsStride] = 25,
+				[Enum.EditModeActionBarSetting.FlyoutsIconSize] = 3,
+				[Enum.EditModeActionBarSetting.FlyoutsIconPadding] = 4,
 			},
 			anchorInfo = {
 				point = "BOTTOMLEFT",
@@ -157,6 +192,11 @@ EDIT_MODE_MODERN_SYSTEM_MAP =
 				[Enum.EditModeActionBarSetting.IconPadding] = 8,
 				[Enum.EditModeActionBarSetting.VisibleSetting] = Enum.ActionBarVisibleSetting.Always,
 				[Enum.EditModeActionBarSetting.AlwaysShowButtons] = 1,
+				[Enum.EditModeActionBarSetting.CustomizeFlyouts] = 0,
+				[Enum.EditModeActionBarSetting.FlyoutOrientation] = Enum.ActionBarFlyoutOrientation.Vertical,
+				[Enum.EditModeActionBarSetting.FlyoutsStride] = 25,
+				[Enum.EditModeActionBarSetting.FlyoutsIconSize] = 3,
+				[Enum.EditModeActionBarSetting.FlyoutsIconPadding] = 4,
 			},
 			anchorInfo = {
 				point = "TOP",
@@ -316,7 +356,7 @@ EDIT_MODE_MODERN_SYSTEM_MAP =
 			},
 		},
 
-		[Enum.EditModeUnitFrameSystemIndices.Boss] = {
+		[Enum.EditModeUnitFrameSystemIndices.LegacyBoss] = {
 			settings = {
 				[Enum.EditModeUnitFrameSetting.UseLargerFrame] = 1,
 				[Enum.EditModeUnitFrameSetting.CastBarOnSide] = 0,
@@ -360,6 +400,22 @@ EDIT_MODE_MODERN_SYSTEM_MAP =
 				relativePoint = "CENTER",
 				offsetX = 0,
 				offsetY = 0,
+			},
+		},
+
+		[Enum.EditModeUnitFrameSystemIndices.Boss] = {
+			settings = {
+				[Enum.EditModeUnitFrameSetting.Opacity] = 100,
+				[Enum.EditModeUnitFrameSetting.Visibility] = Enum.EditModeUnitFrameVisibility.Always,
+				[Enum.EditModeUnitFrameSetting.Orientation] = Enum.BossFrameOrientation.Horizontal,
+				[Enum.EditModeUnitFrameSetting.GrowDirection] = Enum.BossFrameGrowDirection.Center,
+			},
+			anchorInfo = {
+				point = "TOP",
+				relativeTo = "UIParent",
+				relativePoint = "TOP",
+				offsetX = 0,
+				offsetY = -50,
 			},
 		},
 	},

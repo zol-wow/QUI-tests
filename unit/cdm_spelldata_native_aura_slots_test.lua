@@ -5,6 +5,11 @@ _G.IsSpellKnown = function() return true end
 _G.IsPlayerSpell = function() return true end
 _G.issecretvalue = function() return false end
 _G.wipe = function(t) for k in pairs(t) do t[k] = nil end end
+_G.EnumUtil = { MakeEnum = function(...)
+    local values = {}
+    for index, name in ipairs({...}) do values[name] = index end
+    return values
+end }
 _G.CreateFrame = function()
     return { RegisterEvent = noop, RegisterUnitEvent = noop, SetScript = noop,
         UnregisterEvent = noop, UnregisterAllEvents = noop }

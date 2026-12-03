@@ -250,6 +250,9 @@ function InterfaceOverrides.CreateHousingSettings(category, layout)
 		selectedDecorInitializer:SetParentInitializer(lightRadiusIndicatorInitializer, IsModifiable);
 		otherDecorInitializer:SetParentInitializer(lightRadiusIndicatorInitializer, IsModifiable);
 	end
+
+	local _, copyDyeConfirmationInitializer = Settings.SetupCVarCheckbox(category, "housingDecorDyeCopyConfirmationEnabled", HOUSING_DECOR_COPY_DYE_CONFIRMATION_SETTING, OPTION_TOOLTIP_HOUSING_DECOR_COPY_DYE_CONFIRMATION_SETTING);
+	copyDyeConfirmationInitializer:AddSearchTags(HOUSING_SETTINGS_LABEL, BINDING_TAG_HOUSE, BINDING_TAG_DECOR);
 end
 
 -- These popups have a "Don't show this again" checkbox that the player can click to skip them in the future.
@@ -327,7 +330,9 @@ function InterfaceOverrides.CreateQuestSettings(category, layout)
 end
 
 function InterfaceOverrides.CreateToastSettings(category, layout)
-	layout:AddInitializer(CreateSettingsListSectionHeaderInitializer(TOAST_SETTINGS_LABEL));
+	local sectionTooltip = nil;
+	local sectionNewTagID = "TOAST_SETTINGS_LABEL";
+	layout:AddInitializer(CreateSettingsListSectionHeaderInitializer(TOAST_SETTINGS_LABEL, sectionTooltip, sectionNewTagID));
 
 	if C_CVar.GetCVar("enableLootToasts") then
 		-- Loot toasts

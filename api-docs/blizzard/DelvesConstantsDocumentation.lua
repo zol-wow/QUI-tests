@@ -43,6 +43,19 @@ local DelvesConstants =
 			},
 		},
 		{
+			Name = "PlayerCompanionRole",
+			Type = "Enumeration",
+			NumValues = 3,
+			MinValue = 0,
+			MaxValue = 2,
+			Fields =
+			{
+				{ Name = "Dps", Type = "PlayerCompanionRole", EnumValue = 0 },
+				{ Name = "Heal", Type = "PlayerCompanionRole", EnumValue = 1 },
+				{ Name = "Tank", Type = "PlayerCompanionRole", EnumValue = 2 },
+			},
+		},
+		{
 			Name = "TieredEntranceTierFlag",
 			Type = "Enumeration",
 			NumValues = 3,

@@ -1014,25 +1014,12 @@ do
 		return id1 > id2;
 	end
 
-	local function SortItemsByExtendedState(item1, item2)
-		local extended1, extended2 = item1:IsExtended(), item2:IsExtended();
-		if extended1 ~= extended2 then
-			return not extended1;
-		end
-
-		return SortItems(item1, item2);
-	end
-
 	local function UpdateItemSort(items)
 		if not ContainerFrameSettingsManager:IsUsingCombinedBags() then
 			return;
 		end
 
-		if not IsAccountSecured() then
-			table.sort(items, SortItemsByExtendedState);
-		else
-			table.sort(items, SortItems);
-		end
+		table.sort(items, SortItems);
 	end
 
 	local function GetBagSetupIndices(ascendingOrder)
@@ -1099,8 +1086,10 @@ do
 
 		UpdateItemSort(itemsToLayout);
 
-		AnchorUtil.GridLayout(itemsToLayout, self:GetInitialItemAnchor(), self:GetAnchorLayout());
+		local anchorLayout = self:GetAnchorLayout();
+		AnchorUtil.GridLayout(itemsToLayout, self:GetInitialItemAnchor(), anchorLayout);
 
+		self:LayoutBagEndDividers(itemsToLayout, anchorLayout.stride);
 		self:LayoutAddSlots();
 	end
 end
@@ -1263,6 +1252,10 @@ function ContainerFrameMixin:UpdateAddSlots()
 end
 
 function ContainerFrameMixin:LayoutAddSlots()
+	-- override if needed
+end
+
+function ContainerFrameMixin:LayoutBagEndDividers(sortedItems, columns)
 	-- override if needed
 end
 
@@ -1662,6 +1655,8 @@ function ContainerFrameItemButtonMixin:OnLoad()
 	self:SetItemLocationCallback(GetItemLocationCallback);
 
 	if InputUtil.IsGamepadUIEnabled() then
+		self:InitDropState();
+
 		self.Highlight:SetAtlas("ItemSlotState_Focused");
 		self.Highlight:SetAllPoints(self);
 		self.Highlight:Show();
@@ -1681,6 +1676,11 @@ function ContainerFrameItemButtonMixin:OnLoad()
 end
 
 function ContainerFrameItemButtonMixin:OnClick(button)
+	if self:IsExtended() and InputUtil.IsGamepadUIEnabled() then
+		StaticPopup_Show("BACKPACK_INCREASE_SIZE");
+		return;
+	end
+
 	local modifiedClick = IsModifiedClick();
 	-- If we can loot the item and autoloot toggle is active, then do a normal click
 	if ( button ~= "LeftButton" and modifiedClick and IsModifiedClick("AUTOLOOTTOGGLE") ) then
@@ -1705,6 +1705,12 @@ end
 function ContainerFrameItemButtonMixin:OnEnter()
 	self:OnUpdate();
 
+	if InputUtil.IsGamepadUIEnabled() then
+		EventRegistry:RegisterCallback("ItemSlotDropState.BagStatesUpdated", self.UpdateDropState, self);
+		self:SetDropFocused(true);
+		self:UpdateDropState();
+	end
+
 	if ArtifactFrame and self:HasItem() then
 		ArtifactFrame:OnInventoryItemMouseEnter(self:GetBagID(), self:GetID());
 	end
@@ -1720,6 +1726,12 @@ end
 
 function ContainerFrameItemButtonMixin:OnLeave()
 	GameTooltip_Hide();
+
+	if InputUtil.IsGamepadUIEnabled() then
+		EventRegistry:UnregisterCallback("ItemSlotDropState.BagStatesUpdated", self);
+		self:SetDropFocused(false);
+	end
+
 	if ( not SpellIsTargeting() ) then
 		ResetCursor();
 	end
@@ -1732,7 +1744,23 @@ function ContainerFrameItemButtonMixin:OnLeave()
 	EventRegistry:TriggerEvent("ContainerFrameItemButton.ExitButton", self);
 end
 
+function ContainerFrameItemButtonMixin:UpdateDropState()
+	-- Locked slots can't accept items.
+	if self:IsExtended() then
+		local dropState = ItemSlotDropStateBagRules:IsItemOnCursor() and ItemSlotDropState.Restricted or ItemSlotDropState.None;
+		self:SetDropState(dropState);
+		return;
+	end
+
+	self:SetDropState(ItemSlotDropStateBagRules:GetContainerSlotBagState(self:GetBagID(), self:GetID()));
+end
+
 function ContainerFrameItemButtonMixin:OnUpdate()
+	if self:IsExtended() and InputUtil.IsGamepadUIEnabled() then
+		ContainerFrameExtendedItemButton_OnEnter(self);
+		return;
+	end
+
 	GameTooltip:SetOwner(self, "ANCHOR_NONE");
 
 	C_NewItems.RemoveNewItem(self:GetBagID(), self:GetID());
@@ -2035,9 +2063,12 @@ function ContainerFrameItemButtonMixin:UpdateExtended()
 			if not self.extendedFrame then
 				self.extendedFrame = CreateFrame("FRAME", nil, self, "ContainerFrameExtendedItemButtonTemplate");
 				self.extendedFrame:SetAllPoints(self);
+				if InputUtil.IsGamepadUIEnabled() then
+					self.extendedFrame:EnableMouse(false);
+				end
 			end
 			self.extendedFrame:Show();
-			self:EnableMouse(false);
+			self:EnableMouse(InputUtil.IsGamepadUIEnabled());
 		else
 			if self.extendedFrame then
 				self.extendedFrame:Hide();
@@ -2692,6 +2723,10 @@ ContainerFrameSettingsManager:Init();
 ContainerFrameExtendedSlotPack = CreateFromMixins(ContainerFrameMixin);
 
 function ContainerFrameExtendedSlotPack:UpdateAddSlots()
+	if InputUtil.IsGamepadUIEnabled() then
+		return;
+	end
+
 	if not self.AddSlotsButton then
 		self.AddSlotsButton = CreateFrame("BUTTON", nil, self, "AddExtendedSlotsButtonTemplate");
 	end
@@ -2825,6 +2860,7 @@ function ContainerFrameCombinedBagsMixin:OnLoad()
 	ContainerFrame_OnLoad(self);
 	self:RegisterEvent("BAG_CONTAINER_UPDATE");
 	self.PortraitButton:SetPoint("CENTER", self:GetPortrait() , "CENTER", 3, -3);
+	self.bagEndDividerPool = CreateTexturePool(self, "ARTWORK", 0, "BagEndDividerTemplate");
 
 	self.PortraitButton:SetupMenu(function(dropdown, rootDescription)
 		rootDescription:SetTag("MENU_CONTAINER_FRAME_COMBINED");
@@ -2867,7 +2903,6 @@ function ContainerFrameCombinedBagsMixin:OnShow()
 		RunNextFrame(function()
 			if self:IsShown() then
 				SmartNavigation:RefreshButtonGroups(self); -- Do it one frame later to avoid race conditions when opened another panel's show.
-				self:ApplySmartNavOverrideForLeftmostButton();
 			end
 		end);
 	end
@@ -3060,6 +3095,34 @@ function ContainerFrameCombinedBagsMixin:SetItemsMatchingBagHighlighted(bagID, h
 	end
 end
 
+function ContainerFrameCombinedBagsMixin:LayoutBagEndDividers(sortedItems, columns)
+	self.bagEndDividerPool:ReleaseAll();
+	if not GamepadBagBar or not InputUtil.IsGamepadUIEnabled() then
+		return;
+	end
+
+	local bagSizes = {};
+	for index, item in ipairs(sortedItems) do
+		-- An item in the rightmost column has the frame edge so we avoid putting a bag divider.
+		local isRightmostButton = (index - 1) % columns == 0;
+		if not isRightmostButton and not item.isBag then
+			local bagID = item:GetBagID();
+			local bagSize = bagSizes[bagID];
+			if not bagSize then
+				bagSize = ContainerFrame_GetContainerNumSlots(bagID);
+				bagSizes[bagID] = bagSize;
+			end
+
+			if item:GetID() == bagSize then
+				local divider = self.bagEndDividerPool:Acquire();
+				divider:SetPoint("TOP", item, "TOPRIGHT", ITEM_SPACING_X / 2, 0);
+				divider:SetPoint("BOTTOM", item, "BOTTOMRIGHT", ITEM_SPACING_X / 2, 0);
+				divider:Show();
+			end
+		end
+	end
+end
+
 function ContainerFrameCombinedBagsMixin:ClearBagHighlights()
 	for i, item in self:EnumerateValidItems() do
 		item.BagIndicator:SetShown(false);
@@ -3160,8 +3223,9 @@ local function Gamepad_IsClickContextActionValid()
 	local isItem = button.hasItem;
 	local isClickableBag = button.isBag and not button.isBackpack;
 	local isItemMoving = CursorHasItem();
+	local isExtendedSlot = button.IsExtended and button:IsExtended();
 
-	if (isItem or isClickableBag or isItemMoving) and not InRepairMode() then
+	if (isItem or isClickableBag or isItemMoving or isExtendedSlot) and not InRepairMode() then
 		return true;
 	end
 	return false;
@@ -3255,6 +3319,10 @@ local function Gamepad_IsEquipItemActionValid()
 	return false;
 end
 
+local function Gamepad_IsBindableItemActionValid()
+	return Gamepad_IsUseItemActionValid() or Gamepad_IsEquipItemActionValid();
+end
+
 local function Gamepad_SplitFocusedItemStack()
 	GamepadMode.FrameControlsManager:UnsuspendAllFrames();
 
@@ -3329,9 +3397,8 @@ local function Gamepad_DestroyFocusedButtonItem(button)
 	C_Item.ConfirmDeleteItem(itemGUID);
 end
 
-local function Gamepad_IsShareItemInChatContextActionValid()
-	local currentButton = SmartNavigation:GetCurrentButton();
-	local item = currentButton and Item:CreateFromBagAndSlot(currentButton:GetBagID(), currentButton:GetID());
+local function Gamepad_IsShareItemInChatContextActionValid(button)
+	local item = button and Item:CreateFromBagAndSlot(button:GetBagID(), button:GetID());
 	return item and item:GetItemLink();
 end
 
@@ -3340,6 +3407,26 @@ local function Gamepad_ShareItemInChat(button)
 	local itemLink = item and item:GetItemLink();
 	if itemLink and not ChatFrameUtil.InsertLink(itemLink) then
 		ChatFrameUtil.OpenChat(itemLink);
+	end
+end
+
+local function Gamepad_DressUpItemValid(button)
+	if not button or not button.hasItem then
+		return false;
+	end
+
+	local itemLocation = ItemLocation:CreateFromBagAndSlot(button:GetBagID(), button:GetID());
+	return DressUpItemLocationValid(itemLocation);
+end
+
+local function Gamepad_DressUpItem(button)
+	if not button or not button.hasItem then
+		return false;
+	end
+
+	local itemLocation = ItemLocation:CreateFromBagAndSlot(button:GetBagID(), button:GetID());
+	if itemLocation then
+		DressUpItemLocation(itemLocation);
 	end
 end
 
@@ -3505,29 +3592,13 @@ function ContainerFrameCombinedBagsMixin:SetupGamepad()
 	local enterSearchBox = GamepadSharedUtility.CreatePromptedBinding(GAMEPAD_MENU_LEFT, function() BagItemSearchBox:SetFocus(); end, nil);
 	enterSearchBox:SetCustomPromptFrame(self.SearchBoxIcon);
 
-	local function maintainButtonHighlight(promptedBinding, menu)
-		local button = menu:GetOwnerRegion();
-		button:SetHighlightLocked(true);
-	end
-	local function clearButtonHighlight(promptedBinding, menu)
-		local button = menu:GetOwnerRegion();
-		button:SetHighlightLocked(false);
+	local function OpenContextMenu()
+		SmartNavigation:Signal("OpenContextMenu");
 	end
 
-	local itemMoreActions = GamepadSharedUtility.CreateMoreActionsPromptedBinding(GAMEPAD_FACE_TOP);
-	itemMoreActions:SetMenuOpenedCallback(maintainButtonHighlight);
-	itemMoreActions:SetMenuClosedCallback(clearButtonHighlight);
+	local itemMoreActions = GamepadSharedUtility.CreatePromptedBinding(GAMEPAD_FACE_TOP, OpenContextMenu, CONTEXT_ACTION_LABEL_MORE_ACTIONS);
 	itemMoreActions:SetVisibilityType(PromptedBindingMixin.VISIBILITY_TYPE.ONLY_IF_USABLE);
 	itemMoreActions:AddButtonContext("ButtonContext_ContainerFrameItemButton");
-	itemMoreActions:AddCondition(Gamepad_IsMoreActionsContextActionValid);
-	itemMoreActions:AddCondition(Gamepad_IsItemButtonContextValid);
-	if UnitClassBase("player") == "HUNTER" then
-		itemMoreActions:AddMoreActionsEntry(CONTEXT_ACTION_LABEL_FEED_TO_PET, Gamepad_FeedToPet, Gamepad_IsFeedToPetValid);
-	end
-	itemMoreActions:AddMoreActionsEntry(CONTEXT_ACTION_LABEL_BIND_TO_GAMEPAD_ACTION_BAR, Gamepad_BindItemToGamepadActionBar, Gamepad_IsUseItemActionValid);
-	itemMoreActions:AddMoreActionsEntry(CONTEXT_ACTION_LABEL_DESTROY_ITEM, Gamepad_DestroyFocusedButtonItem, nil);
-	itemMoreActions:AddMoreActionsEntry(SHARE_IN_CHAT, Gamepad_ShareItemInChat, Gamepad_IsShareItemInChatContextActionValid);
-	itemMoreActions:AddMoreActionsEntry(CONTEXT_ACTION_LABEL_SPLIT_ITEM_STACK, Gamepad_SplitFocusedItemStack, Gamepad_IsSplitItemStackButtonContextActionValid);
 
 	-- We need to additionally refresh on this action, since "back" can drop held items and change the hovered button state.
 	local backAction = GamepadSharedUtility.CreatePromptedBinding(GAMEPAD_FACE_RIGHT, GenerateFlatClosure(Gamepad_DoBackAction, self), FRAME_ACTION_CLOSE);
@@ -3556,41 +3627,36 @@ function ContainerFrameCombinedBagsMixin:SetupGamepad()
 	self.gamepadFooter:Finalize();
 end
 
-function ContainerFrameCombinedBagsMixin:ApplySmartNavOverrideForLeftmostButton()
-	local gamepadBagButton = GamepadBagBar and GamepadBagBar:GetBagButton(BACKPACK_CONTAINER);
-	if not gamepadBagButton then
-		return;
-	end
+local function ItemButtonContextMenuGenerator(owner, rootDescription)
+	local buttons = {
+		{ CONTEXT_ACTION_LABEL_FEED_TO_PET, Gamepad_FeedToPet, Gamepad_IsFeedToPetValid },
+		{ CONTEXT_ACTION_LABEL_BIND_TO_GAMEPAD_ACTION_BAR, Gamepad_BindItemToGamepadActionBar, Gamepad_IsBindableItemActionValid },
+		{ CONTEXT_ACTION_LABEL_DESTROY_ITEM, Gamepad_DestroyFocusedButtonItem, nil },
+		{ CONTEXT_ACTION_LABEL_VIEW_APPEARANCE, Gamepad_DressUpItem, Gamepad_DressUpItemValid },
+		{ SHARE_IN_CHAT, Gamepad_ShareItemInChat, Gamepad_IsShareItemInChatContextActionValid },
+		{ CONTEXT_ACTION_LABEL_SPLIT_ITEM_STACK, Gamepad_SplitFocusedItemStack, Gamepad_IsSplitItemStackButtonContextActionValid },
+	};
 
-	local leftmostButton = self.Items[1];
-	if not leftmostButton then
-		return
-	end
-
-	local buttonX, buttonY = leftmostButton:GetCenter();
-	for _, button in ipairs(self.Items) do
-		local testX, testY = button:GetCenter();
-		if testX ~= nil and buttonX ~= nil then
-			if testX < buttonX then
-				leftmostButton = button;
-				buttonX = testX;
-				buttonY = testY;
-			elseif testX == buttonX then
-				if testY > buttonY then
-					leftmostButton = button;
-					buttonX = testX;
-					buttonY = testY;
-				end
-			end
+	for _, button in ipairs(buttons) do
+		local label, action, condition = unpack(button);
+		if not condition or condition(owner) then
+			rootDescription:CreateButton(label, GenerateClosure(action, owner));
 		end
 	end
-	if leftmostButton ~= gamepadBagButton then
-		SmartNavigation_AddJumpNavigationOverride(leftmostButton, SMART_NAV_INPUT_DIRECTION.UP, self.PortraitButton);
+end
+
+function ContainerFrameItemButtonMixin:OnSignal(signal)
+	if signal == "OpenContextMenu" then
+		if Gamepad_IsMoreActionsContextActionValid() then
+			local menu = MenuUtil.CreateContextMenu(self, ItemButtonContextMenuGenerator);
+			self:LockHighlight();
+			menu:SetClosedCallback(GenerateClosure(self.UnlockHighlight, self));
+		end
 	end
 end
 
 function ContainerFrameCombinedBagsMixin:SmartNavPanelInfoAdded(panelInfo)
-	assert(InputUtil.IsGamepadUIEnabled(), "FindTopLeftButton called outside gamepad mode!");
+	assert(InputUtil.IsGamepadUIEnabled(), "SmartNavPanelInfoAdded called outside gamepad mode!");
 	SmartNavigation:SetUseGridNavigation(self, true);
 	SmartNavigation:SetWrapping(self, true);
 	SmartNavigation:SetGridHeightCompensation(self, true);

@@ -3,6 +3,18 @@ local EditModeManagerConstants =
 	Tables =
 	{
 		{
+			Name = "ActionBarFlyoutOrientation",
+			Type = "Enumeration",
+			NumValues = 2,
+			MinValue = 0,
+			MaxValue = 1,
+			Fields =
+			{
+				{ Name = "Horizontal", Type = "ActionBarFlyoutOrientation", EnumValue = 0 },
+				{ Name = "Vertical", Type = "ActionBarFlyoutOrientation", EnumValue = 1 },
+			},
+		},
+		{
 			Name = "ActionBarOrientation",
 			Type = "Enumeration",
 			NumValues = 2,
@@ -110,14 +122,28 @@ local EditModeManagerConstants =
 		{
 			Name = "BossFrameGrowDirection",
 			Type = "Enumeration",
-			NumValues = 3,
+			NumValues = 5,
 			MinValue = 0,
-			MaxValue = 2,
+			MaxValue = 4,
 			Fields =
 			{
 				{ Name = "Left", Type = "BossFrameGrowDirection", EnumValue = 0 },
 				{ Name = "Center", Type = "BossFrameGrowDirection", EnumValue = 1 },
 				{ Name = "Right", Type = "BossFrameGrowDirection", EnumValue = 2 },
+				{ Name = "Up", Type = "BossFrameGrowDirection", EnumValue = 3 },
+				{ Name = "Down", Type = "BossFrameGrowDirection", EnumValue = 4 },
+			},
+		},
+		{
+			Name = "BossFrameOrientation",
+			Type = "Enumeration",
+			NumValues = 2,
+			MinValue = 0,
+			MaxValue = 1,
+			Fields =
+			{
+				{ Name = "Horizontal", Type = "BossFrameOrientation", EnumValue = 0 },
+				{ Name = "Vertical", Type = "BossFrameOrientation", EnumValue = 1 },
 			},
 		},
 		{
@@ -262,9 +288,9 @@ local EditModeManagerConstants =
 		{
 			Name = "EditModeActionBarSetting",
 			Type = "Enumeration",
-			NumValues = 10,
+			NumValues = 15,
 			MinValue = 0,
-			MaxValue = 9,
+			MaxValue = 14,
 			Fields =
 			{
 				{ Name = "Orientation", Type = "EditModeActionBarSetting", EnumValue = 0 },
@@ -277,6 +303,11 @@ local EditModeManagerConstants =
 				{ Name = "DeprecatedSnapToSide", Type = "EditModeActionBarSetting", EnumValue = 7 },
 				{ Name = "HideBarScrolling", Type = "EditModeActionBarSetting", EnumValue = 8 },
 				{ Name = "AlwaysShowButtons", Type = "EditModeActionBarSetting", EnumValue = 9 },
+				{ Name = "FlyoutOrientation", Type = "EditModeActionBarSetting", EnumValue = 10 },
+				{ Name = "FlyoutsStride", Type = "EditModeActionBarSetting", EnumValue = 11 },
+				{ Name = "FlyoutsIconSize", Type = "EditModeActionBarSetting", EnumValue = 12 },
+				{ Name = "FlyoutsIconPadding", Type = "EditModeActionBarSetting", EnumValue = 13 },
+				{ Name = "CustomizeFlyouts", Type = "EditModeActionBarSetting", EnumValue = 14 },
 			},
 		},
 		{
@@ -612,9 +643,9 @@ local EditModeManagerConstants =
 		{
 			Name = "EditModePersonalResourceDisplaySetting",
 			Type = "Enumeration",
-			NumValues = 16,
+			NumValues = 17,
 			MinValue = 0,
-			MaxValue = 15,
+			MaxValue = 16,
 			Fields =
 			{
 				{ Name = "HideHealth", Type = "EditModePersonalResourceDisplaySetting", EnumValue = 0 },
@@ -632,7 +663,8 @@ local EditModeManagerConstants =
 				{ Name = "BarWidth", Type = "EditModePersonalResourceDisplaySetting", EnumValue = 12 },
 				{ Name = "ShowBarText", Type = "EditModePersonalResourceDisplaySetting", EnumValue = 13 },
 				{ Name = "HideAltPower", Type = "EditModePersonalResourceDisplaySetting", EnumValue = 14 },
-				{ Name = "AllowMouseoverThrough", Type = "EditModePersonalResourceDisplaySetting", EnumValue = 15 },
+				{ Name = "DeprecatedAllowMouseoverThrough", Type = "EditModePersonalResourceDisplaySetting", EnumValue = 15 },
+				{ Name = "AllowTargeting", Type = "EditModePersonalResourceDisplaySetting", EnumValue = 16 },
 			},
 		},
 		{
@@ -662,14 +694,15 @@ local EditModeManagerConstants =
 		{
 			Name = "EditModeSettingDisplayType",
 			Type = "Enumeration",
-			NumValues = 3,
+			NumValues = 4,
 			MinValue = 0,
-			MaxValue = 2,
+			MaxValue = 3,
 			Fields =
 			{
 				{ Name = "Dropdown", Type = "EditModeSettingDisplayType", EnumValue = 0 },
 				{ Name = "Checkbox", Type = "EditModeSettingDisplayType", EnumValue = 1 },
 				{ Name = "Slider", Type = "EditModeSettingDisplayType", EnumValue = 2 },
+				{ Name = "Divider", Type = "EditModeSettingDisplayType", EnumValue = 3 },
 			},
 		},
 		{
@@ -744,9 +777,9 @@ local EditModeManagerConstants =
 		{
 			Name = "EditModeSystem",
 			Type = "Enumeration",
-			NumValues = 31,
+			NumValues = 32,
 			MinValue = 0,
-			MaxValue = 30,
+			MaxValue = 31,
 			Fields =
 			{
 				{ Name = "ActionBar", Type = "EditModeSystem", EnumValue = 0 },
@@ -780,6 +813,7 @@ local EditModeManagerConstants =
 				{ Name = "LossOfControl", Type = "EditModeSystem", EnumValue = 28 },
 				{ Name = "SwingTimer", Type = "EditModeSystem", EnumValue = 29 },
 				{ Name = "GamepadMainActionBar", Type = "EditModeSystem", EnumValue = 30 },
+				{ Name = "GamepadInfoHud", Type = "EditModeSystem", EnumValue = 31 },
 			},
 		},
 		{
@@ -796,9 +830,9 @@ local EditModeManagerConstants =
 		{
 			Name = "EditModeUnitFrameSetting",
 			Type = "Enumeration",
-			NumValues = 25,
+			NumValues = 27,
 			MinValue = 0,
-			MaxValue = 24,
+			MaxValue = 26,
 			Fields =
 			{
 				{ Name = "HidePortrait", Type = "EditModeUnitFrameSetting", EnumValue = 0 },
@@ -826,14 +860,16 @@ local EditModeManagerConstants =
 				{ Name = "BuffIconSize", Type = "EditModeUnitFrameSetting", EnumValue = 22 },
 				{ Name = "UseHorizontalLayout", Type = "EditModeUnitFrameSetting", EnumValue = 23 },
 				{ Name = "GrowDirection", Type = "EditModeUnitFrameSetting", EnumValue = 24 },
+				{ Name = "Visibility", Type = "EditModeUnitFrameSetting", EnumValue = 25 },
+				{ Name = "Orientation", Type = "EditModeUnitFrameSetting", EnumValue = 26 },
 			},
 		},
 		{
 			Name = "EditModeUnitFrameSystemIndices",
 			Type = "Enumeration",
-			NumValues = 8,
+			NumValues = 9,
 			MinValue = 1,
-			MaxValue = 8,
+			MaxValue = 9,
 			Fields =
 			{
 				{ Name = "Player", Type = "EditModeUnitFrameSystemIndices", EnumValue = 1 },
@@ -841,9 +877,22 @@ local EditModeManagerConstants =
 				{ Name = "Focus", Type = "EditModeUnitFrameSystemIndices", EnumValue = 3 },
 				{ Name = "Party", Type = "EditModeUnitFrameSystemIndices", EnumValue = 4 },
 				{ Name = "Raid", Type = "EditModeUnitFrameSystemIndices", EnumValue = 5 },
-				{ Name = "Boss", Type = "EditModeUnitFrameSystemIndices", EnumValue = 6 },
+				{ Name = "LegacyBoss", Type = "EditModeUnitFrameSystemIndices", EnumValue = 6 },
 				{ Name = "Arena", Type = "EditModeUnitFrameSystemIndices", EnumValue = 7 },
 				{ Name = "Pet", Type = "EditModeUnitFrameSystemIndices", EnumValue = 8 },
+				{ Name = "Boss", Type = "EditModeUnitFrameSystemIndices", EnumValue = 9 },
+			},
+		},
+		{
+			Name = "EditModeUnitFrameVisibility",
+			Type = "Enumeration",
+			NumValues = 2,
+			MinValue = 0,
+			MaxValue = 1,
+			Fields =
+			{
+				{ Name = "Always", Type = "EditModeUnitFrameVisibility", EnumValue = 0 },
+				{ Name = "Hidden", Type = "EditModeUnitFrameVisibility", EnumValue = 1 },
 			},
 		},
 		{

@@ -129,6 +129,22 @@ local BattleNet =
 			},
 		},
 		{
+			Name = "GetDefaultTitleWhisperTarget",
+			Type = "Function",
+			MayReturnNothing = true,
+			SecretArguments = "AllowedWhenUntainted",
+
+			Arguments =
+			{
+				{ Name = "id", Type = "number", Nilable = false },
+			},
+
+			Returns =
+			{
+				{ Name = "whisperTarget", Type = "string", Nilable = false },
+			},
+		},
+		{
 			Name = "GetFriendAccountInfo",
 			Type = "Function",
 			SecretArguments = "AllowedWhenUntainted",
@@ -284,6 +300,21 @@ local BattleNet =
 			},
 		},
 		{
+			Name = "IsGameAccountOnSameRealm",
+			Type = "Function",
+			SecretArguments = "AllowedWhenUntainted",
+
+			Arguments =
+			{
+				{ Name = "id", Type = "number", Nilable = false },
+			},
+
+			Returns =
+			{
+				{ Name = "isOnSameRealm", Type = "bool", Nilable = false },
+			},
+		},
+		{
 			Name = "SearchFriends",
 			Type = "Function",
 			HasRestrictions = true,
@@ -381,22 +412,6 @@ local BattleNet =
 			{
 				{ Name = "bnetAccountID", Type = "number", Nilable = false },
 				{ Name = "block", Type = "bool", Nilable = false },
-			},
-		},
-		{
-			Name = "SetCustomMessage",
-			Type = "Function",
-			HasRestrictions = true,
-			SecretArguments = "AllowedWhenUntainted",
-
-			Arguments =
-			{
-				{ Name = "text", Type = "cstring", Nilable = false },
-			},
-
-			Returns =
-			{
-				{ Name = "success", Type = "bool", Nilable = false },
 			},
 		},
 		{
@@ -506,6 +521,7 @@ local BattleNet =
 				{ Name = "realmName", Type = "string", Nilable = true },
 				{ Name = "realmDisplayName", Type = "string", Nilable = true },
 				{ Name = "realmID", Type = "number", Nilable = true },
+				{ Name = "hasRealmInfo", Type = "bool", Nilable = false },
 				{ Name = "factionName", Type = "string", Nilable = true },
 				{ Name = "raceName", Type = "string", Nilable = true },
 				{ Name = "classID", Type = "number", Nilable = true },

@@ -541,7 +541,7 @@ function FriendsListSocialCardMixin:InitializeGameIcon()
 	end
 
 	local gameAccountInfo = self.elementData.accountInfo.gameAccountInfo;
-	C_Texture.SetTitleIconTexture(gameIconHolder.Icon, gameAccountInfo.clientProgram, Enum.TitleIconVersion.Small, gameAccountInfo.subIcon);
+	C_Texture.SetTitleIconTexture(gameIconHolder.Icon, gameAccountInfo.clientProgram, nil, gameAccountInfo.subIcon);
 
 	local friendIsPlayingDifferentWowProject = FriendsListUtil.IsPlayingDifferentWoWProject(gameAccountInfo);
 	gameIconHolder.Icon:SetAlpha(friendIsPlayingDifferentWowProject and 0.6 or 1);
@@ -823,6 +823,7 @@ function FriendsListSocialCardMixin:OpenMenu()
 		bnetIDAccount = accountInfo.bnetAccountID,
 		friendsList = true,
 		name = accountInfo.accountName,
+		displayName = BNet_GetAccountNameForDisplay(accountInfo.accountName, accountInfo.bnetAccountID),
 		titleColor = FriendsListUtil.GetFriendNameColorForFriendType(accountInfo),
 		menuMainTitlePreInitializer = SocialUIUtil.InitializeUserScaledDropdownMainTitle,
 		menuSubtitlePreInitializer = SocialUIUtil.InitializeUserScaledDropdownTitle,
@@ -961,16 +962,6 @@ local function TryAddFriendTagsToTooltip(tooltip, accountInfo)
 	local tagsFormat = accountInfo.gameAccountInfo.isOnline and SOCIAL_UI_FRIENDS_LIST_BATTLE_NET_FRIEND_TAGS_FORMAT or SOCIAL_UI_FRIENDS_LIST_BATTLE_NET_FRIEND_TAGS_OFFLINE_FORMAT;
 	local concatenatedTags = table.concat(tagLabels, LIST_DELIMITER);
 	GameTooltip_AddHighlightLine(tooltip, tagsFormat:format(concatenatedTags));
-end
-
-local function TryAddBroadcastToTooltip(tooltip, accountInfo)
-	local broadcastText = FriendsListUtil.BuildTooltipBroadcastText(accountInfo);
-	if not broadcastText then
-		return;
-	end
-
-	SocialUIUtil.AddSeparatorToTooltip(tooltip);
-	GameTooltip_AddColoredLine(tooltip, broadcastText, BATTLENET_FONT_COLOR);
 end
 
 local function TryAddLastOnlineToTooltip(tooltip, accountInfo)
@@ -1123,7 +1114,6 @@ function FriendsListSocialCardMixin:BuildTooltip(tooltip)
 	TryAddNoteToTooltip(tooltip, accountInfo);
 	TryAddFriendTagsToTooltip(tooltip, accountInfo);
 
-	TryAddBroadcastToTooltip(tooltip, accountInfo);
 	TryAddLastOnlineToTooltip(tooltip, accountInfo);
 	TryAddGameAccountsToTooltip(tooltip, self.elementData.friendIndex, accountInfo);
 end

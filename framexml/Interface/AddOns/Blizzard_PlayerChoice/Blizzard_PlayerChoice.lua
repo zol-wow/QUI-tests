@@ -179,14 +179,15 @@ local defaultTextureKitInfo = {
 	closeBorderX = -1,
 	closeBorderY = 1,
 	optionsTopPadding = 112,
+	optionsTopPaddingSolo = 130,
 	optionsBottomPadding = 69,
 	optionsSidePadding = 65,
 	optionsSpacing = 20,
 	frameYOffset = 0,
-	borderTopLeftAnchorX = -6, 
-	borderTopLeftAnchorY = 6, 
-	borderBottomRightAnchorX = 6, 
-	borderBottomRightAnchorY = -6, 
+	borderTopLeftAnchorX = -6,
+	borderTopLeftAnchorY = 6,
+	borderBottomRightAnchorX = 6,
+	borderBottomRightAnchorY = -6,
 };
 
 function PlayerChoiceGetTextureKitInfo(textureKit)
@@ -469,6 +470,10 @@ function PlayerChoiceFrameMixin:SetupOptions()
 	else
 		-- Any layout info derived from the choiceInfo that will apply to options.
 		local soloOption = playerChoiceLayout == Enum.PlayerChoiceLayout.List or (#choiceInfo.options == 1);
+		if soloOption then
+			self.topPadding = self.textureKitInfo.optionsTopPaddingSolo;
+		end
+
 		local layoutInfo = {
 			playerChoiceLayout = playerChoiceLayout,
 			soloOption = soloOption,

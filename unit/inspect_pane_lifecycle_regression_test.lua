@@ -39,7 +39,7 @@ assertContains(
 assertContains(
     inspectFrame,
     "ShowUIPanel(self);\n\t\t\tself:UpdateTabs();",
-    "FrameXML should still run UpdateTabs after InspectFrame OnShow during INSPECT_READY")
+    "FrameXML should run UpdateTabs after InspectFrame OnShow during INSPECT_READY")
 
 assertContains(
     paperDollDocs,

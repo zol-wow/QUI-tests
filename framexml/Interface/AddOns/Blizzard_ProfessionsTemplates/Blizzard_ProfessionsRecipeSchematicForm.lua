@@ -82,7 +82,8 @@ local ProfessionsRecipeFormEvents =
 	"TRACKED_RECIPE_UPDATE",
 	"TRADE_SKILL_ITEM_UPDATE",
 	"CRAFTING_DETAILS_UPDATE",
-	"TRADE_SKILL_FAVORITES_CHANGED"
+	"TRADE_SKILL_FAVORITES_CHANGED",
+	"PLAYER_TALENT_UPDATE"
 };
 
 function ProfessionsRecipeSchematicFormMixin:OnLoad()
@@ -244,6 +245,10 @@ function ProfessionsRecipeSchematicFormMixin:OnEvent(event, ...)
 			self.FavoriteButton:SetChecked(isFavorite);
 			self.FavoriteButton:SetIsFavorite(isFavorite);
 		end
+	elseif event == "PLAYER_TALENT_UPDATE" then
+		self:Init(self.currentRecipeInfo);
+
+		EventRegistry:TriggerEvent("ProfessionsRecipeListMixin.Event.RefreshCraftableCount");
 	end
 end
 
@@ -666,6 +671,7 @@ function ProfessionsRecipeSchematicFormMixin:Init(recipeInfo, isRecraftOverride)
 	if self.loader then
 		self.loader:Cancel();
 	end
+	self.OutputIcon.hasItem = false;
 	self.loader = CreateProfessionsRecipeLoader(self.recipeSchematic, function()
 		if not (minimized or self.isInspection or isRecraft) then
 			self:UpdateRecipeDescription();
@@ -684,11 +690,13 @@ function ProfessionsRecipeSchematicFormMixin:Init(recipeInfo, isRecraftOverride)
 
 		self.OutputIcon:SetScript("OnUpdate", function()
 			GameTooltip:SetRecipeResultItem(self.recipeSchematic.recipeID, reagentInfos, self.transaction:GetAllocationItemGUID(), self:GetCurrentRecipeLevel(), self:GetOutputOverrideQualityID());
+			InputUtil.CursorUpdate(self.OutputIcon);
 		end);
 	end);
 
 	self.OutputIcon:SetScript("OnLeave", function()
 		GameTooltip_Hide();
+		ResetCursor();
 		self.OutputIcon:SetScript("OnUpdate", nil);
 	end);
 

@@ -1,6 +1,6 @@
 -- tests/unit/cdm_reanchor_hooks_test.lua
 -- Run: lua tests/unit/cdm_reanchor_hooks_test.lua
-local ns = {}
+local ns = dofile("tools/_addon_env.lua").LoadCore()
 local loadChunk = dofile("tests/helpers/load_cdm_consolidated_chunk.lua")
 loadChunk("QUI_CDM/cdm/cdm_reanchor_hooks.lua", "cdm_reanchor_hooks.lua")("QUI", ns)
 local H = assert(ns.CDMReanchorHooks, "CDMReanchorHooks should be exported")
@@ -554,6 +554,40 @@ do
         assert(install.method ~= "OnShow" and install.method ~= "OnHide",
             "native Essential skips viewer visibility hooks during runtime state churn")
     end
+end
+
+do
+    local accessible, acquire = false, nil
+    local guarded, blanked = 0, 0
+    local item = setmetatable({ CanBeAccessedInContext = function() return accessible end }, {
+        __index = function(_, key)
+            assert(accessible, "access-denied CDM item hook examined " .. key)
+        end,
+    })
+    local viewer = {
+        RefreshLayout = function() end,
+        RefreshData = function() end,
+        OnAcquireItemFrame = function() end,
+        GetItemFrames = function() return { item } end,
+    }
+    local owner = H.New({
+        keys = { "essential" },
+        installGuardKeys = { essential = true },
+        blankKeys = { essential = true },
+        installGuard = function() guarded = guarded + 1 end,
+        blank = function() blanked = blanked + 1 end,
+        hooksecurefunc = function(_, method, callback)
+            if method == "OnAcquireItemFrame" then acquire = callback end
+        end,
+    })
+    owner:InstallViewerHooks(function() return viewer end)
+    acquire(viewer, item)
+    assert(guarded == 0 and blanked == 0 and not preparedFrames[item],
+        "a denied item is neither hooked nor hidden while Blizzard acquires it")
+    accessible = true
+    acquire(viewer, item)
+    assert(guarded == 1 and blanked == 1 and preparedFrames[item],
+        "the normal accessible acquisition still hooks, prepares and hides the item")
 end
 
 print("OK: cdm_reanchor_hooks_test")

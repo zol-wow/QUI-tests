@@ -31,6 +31,7 @@
 
 local createdByName = {}
 local eventFrame
+local secretVisibility, nativeVisibility
 
 local function noop() end
 
@@ -48,16 +49,24 @@ frameMeta.__index = function(frame, key)
         or key == "SetDrawEdge" or key == "SetHideCountdownNumbers"
         or key == "SetDrawBling" or key == "SetUseCircularEdge"
         or key == "SetTexture" or key == "SetVertexColor"
-        or key == "SetAlpha" or key == "SetSwipeTexture"
+        or key == "SetSwipeTexture"
         or key == "SetSwipeColor" or key == "SetReverse"
         or key == "SetAtlas" then
         return noop
+    elseif key == "SetAlpha" then
+        return function(self, alpha) self.alpha = alpha end
+    elseif key == "SetAlphaFromBoolean" then
+        return function(self, shown, shownAlpha, hiddenAlpha)
+            self.alphaInput = shown
+            if rawequal(shown, secretVisibility) then shown = nativeVisibility end
+            self.alpha = shown and shownAlpha or hiddenAlpha
+        end
     elseif key == "Show" then
         return function(self) self.shown = true end
     elseif key == "Hide" then
         return function(self) self.shown = false end
     elseif key == "IsShown" then
-        return function(self) return self.shown and true or false end
+        return function(self) return secretVisibility or self.shown == true end
     elseif key == "CreateTexture" then
         return function(self, _, drawLayer)
             local texture = setmetatable({ drawLayer = drawLayer, children = {}, scripts = {} }, frameMeta)
@@ -226,6 +235,20 @@ assert(ok, "OnEvent must not throw on the common case: " .. tostring(err))
 last = applyCalls[#applyCalls]
 assert(#applyCalls == before + 1 and last.spellID == 116 and last.ignoreGCD == nil,
     "the common-case cast must still route through the direct cooldown call")
+
+local ring = createdByName.QUI_Reticle.children[1]
+assert(math.abs(ring.alpha - 0.3 * 0.65) < 1e-9, "readable shown swipes must fade the ring")
+
+secretVisibility = SecretSentinel.MakeSecretSentinel()
+nativeVisibility = true
+onEvent(eventFrame, "UNIT_SPELLCAST_SUCCEEDED", "player", "guid-4", 116)
+assert(rawequal(ring.alphaInput, secretVisibility), "the alpha sink must receive the secret visibility directly")
+assert(math.abs(ring.alpha - 0.3 * 0.65) < 1e-9, "secret shown swipes must fade the ring")
+
+nativeVisibility = false
+onEvent(eventFrame, "SPELL_UPDATE_COOLDOWN")
+assert(rawequal(ring.alphaInput, secretVisibility) and ring.alpha == 0.3,
+    "a secret hidden swipe must restore base ring alpha")
 
 _G.issecretvalue = restoreIssecretvalue
 

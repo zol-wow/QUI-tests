@@ -2,7 +2,7 @@
 -- Run: lua tests/unit/cdm_reanchor_auraphase_test.lua
 -- Locks the hook contract of the re-anchor swipe colour owner.
 
-local ns = {}
+local ns = dofile("tools/_addon_env.lua").LoadCore()
 -- Task 45f: cdm_reanchor_auraphase.lua routes discarded-result pcall guards
 -- through ns.SafeCall. Additive stub (T1d/T1e precedent).
 ns.SafeCall = function(_policy, fn, ...) return pcall(fn, ...) end
@@ -35,7 +35,7 @@ end
 -- SetSwipeColor re-assert hook: calls reassertColor, re-entry guarded so the
 -- reassert's own SetSwipeColor (which re-fires the hook) cannot recurse.
 do
-    local calls = 0
+    local calls, accessible = 0, true
     local inst
     local deps = {
         reassertColor = function(f, cdw)
@@ -44,7 +44,10 @@ do
         end,
     }
     inst = M.New(deps)
-    local f = { cooldownUseAuraDisplayTime = false }
+    local f = {
+        cooldownUseAuraDisplayTime = false,
+        CanBeAccessedInContext = function() return accessible end,
+    }
     local cdw = {}
     inst:OnSwipeColor(f, cdw)
     assert(calls == 1, "OnSwipeColor must call reassertColor once (re-entry guarded)")
@@ -52,6 +55,12 @@ do
     assert(calls == 2, "guard must clear after each call so later re-colours re-assert")
     inst:OnSwipeColor(f, nil)
     assert(calls == 2, "nil cooldown frame must be a no-op")
+    accessible = false
+    inst:OnSwipeColor(f, cdw)
+    assert(calls == 2, "an installed native cooldown callback must not restyle a denied parent")
+    accessible = true
+    inst:OnSwipeColor(f, cdw)
+    assert(calls == 3, "native restyling resumes after access returns")
 end
 
 -- G13: :Hook ALSO installs a parallel SetDrawEdge hook so Blizzard's per-refresh

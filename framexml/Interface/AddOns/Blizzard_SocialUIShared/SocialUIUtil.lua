@@ -88,7 +88,7 @@ function SocialUIUtil.GetLabelForPresenceType(presenceType)
 end
 
 function SocialUIUtil.GetPresenceTypeSelf()
-	local _deprecatedPresenceID, _battleTag, _opaqueID, _broadcastText, isAFK, isBusy, _isRealIDEnabled, isAppearOffline = BNGetInfo();
+	local _deprecatedPresenceID, _battleTag, _opaqueID, _broadcastTextDeprecated, isAFK, isBusy, _isRealIDEnabled, isAppearOffline = BNGetInfo();
 
 	if isAppearOffline then
 		return Enum.SocialUIPresenceType.AppearOffline;

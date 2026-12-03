@@ -75,7 +75,7 @@ check("mirror ticker must call MirrorPairedBarVisuals",
 
 local loopStart = assert(string.find(src, 'barTimerGroup:SetScript("OnLoop"', 1, true),
     "timer loop should exist")
-local loopSkip = string.find(src, "GetPairedBlzChild(bar)", loopStart, true)
+local loopSkip = string.find(src, "if blz or accessDenied then", loopStart, true)
 local loopDurObj = assert(string.find(src, "local durObj = bar._durObj", loopStart, true),
     "durObj branch should exist in the timer loop")
 

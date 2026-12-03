@@ -152,6 +152,11 @@ local SecretPredicates =
 			Documentation = { "Guarded APIs and events produce secret values for power types not explicitly flagged as being never secret, unless the subject unit does not have a power of this type." },
 		},
 		{
+			Name = "SecretWhenUnitPredictedPowerCostRestricted",
+			Type = "Secret",
+			Documentation = { "Guarded APIs and events produce secret values if either the power type or the current spellcast of the unit would be secret. Unit tokens other than 'player', 'pet', and 'vehicle' always produce secret values." },
+		},
+		{
 			Name = "SecretWhenUnitStatsRestricted",
 			Type = "Secret",
 			Documentation = { "Guarded APIs and events produce secret values when access to unit stats would generally produce secret values." },

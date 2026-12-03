@@ -412,6 +412,19 @@ function Professions.SetupOutputIcon(outputIcon, transaction, outputItemInfo)
 	Professions.SetupOutputIconCommon(outputIcon, quantityMin, quantityMax, outputItemInfo.icon, outputItemInfo.hyperlink, quality);
 end
 
+function Professions.IsOutputPreviewable(itemLink)
+	if not itemLink then
+		return false;
+	end
+
+	if LinkUtil.IsDressUpLink(itemLink) then
+		return true;
+	end
+
+	-- Decor only: the catalog lookup starts housing storage tracking on first use.
+	return C_HousingCatalog ~= nil and C_Item.IsDecorItem(itemLink) and C_HousingCatalog.GetCatalogEntryInfoByItem(itemLink) ~= nil;
+end
+
 function Professions.SetupOutputIconCommon(outputIcon, quantityMin, quantityMax, icon, itemIDOrLink, quality)
 	if quantityMax > 1 then
 		if quantityMin == quantityMax then
@@ -429,7 +442,8 @@ function Professions.SetupOutputIconCommon(outputIcon, quantityMin, quantityMax,
 		outputIcon.CountShadow:Hide();
 	end
 	outputIcon.Icon:SetTexture(icon);
-	
+	outputIcon.hasItem = Professions.IsOutputPreviewable(itemIDOrLink);
+
 	SetItemButtonQuality(outputIcon, quality, itemIDOrLink);
 end
 
@@ -1464,7 +1478,7 @@ function Professions.CanTrackRecipe(recipeInfo)
 		return false;
 	end
 
-	if C_TradeSkillUI.IsRuneforging() then
+	if C_TradeSkillUI.HasNoReagentCost(recipeInfo.recipeID) then
 		return false;
 	end
 

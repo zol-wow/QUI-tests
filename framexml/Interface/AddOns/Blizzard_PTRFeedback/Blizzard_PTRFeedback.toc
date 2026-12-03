@@ -4,6 +4,7 @@
 ## Notes: Tool for gathering issues from PTR
 ## SavedVariables: Blizzard_PTRIssueReporter_Saved
 ## Dependencies: Blizzard_HelpPlate
+## BindingsFile: Bindings.xml
 
 Blizzard_PTRFeedback_FrameTemplates.xml
 Blizzard_PTRFeedback.lua

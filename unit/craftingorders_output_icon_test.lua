@@ -44,7 +44,9 @@ assert(loadstring(assert(native:match("(function CircularGiantItemButtonMixin:Se
 output.SetItemButtonQuality=_G.CircularGiantItemButtonMixin.SetItemButtonQuality
 _G.SetItemButtonQuality=function(button,...) button:SetItemButtonQuality(...) end
 _G.Professions={}
+_G.LinkUtil={IsDressUpLink=function(link) return link=="native-link" end}
 native=read("tests/framexml/Interface/AddOns/Blizzard_ProfessionsTemplates/Blizzard_Professions.lua")
+assert(loadstring(assert(native:match("(function Professions.IsOutputPreviewable%b().-\nend)"))))()
 assert(loadstring(assert(native:match("(function Professions.SetupOutputIconCommon%b().-\nend)"))))()
 _G.Lerp=function(a,b,t) return a+(b-a)*t end
 function output.Count:GetWidth() return self.wide and 50 or 20 end
@@ -61,7 +63,8 @@ assert(adds==2 and removes>=1 and output.IconBorder:GetAlpha()==0 and highlight.
  "native circle decoration must become rounded icon and highlight")
 local expectedR=cleared and skin.GetWindowColors() or .64
 assert(border._quiBorderR==expectedR and output.Icon.texture=="native-first-icon" and output.Count:GetText()=="2-5"
- and output.CountShadow:IsShown(),"pre-skin item art, quantity range and visible/cleared quality must remain")
+ and output.CountShadow:IsShown() and output.hasItem,
+ "pre-skin item art, quantity range, preview eligibility and visible/cleared quality must remain")
 _G.Professions.SetupOutputIconCommon(output,1,1,"native-second-icon","native-link",3)
 assert(border._quiBorderG==.44 and output.Icon.texture=="native-second-icon"
  and output.Count:GetText()=="" and not output.CountShadow:IsShown(),"native quality rebind and singleton quantity must remain")

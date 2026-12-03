@@ -401,18 +401,6 @@ local function Register()
 		end
 
 		Settings.SetupCVarCheckbox(category, "damageMeterEnabled", ENABLE_DAMAGE_METER, TooltipFn);
-
-		-- Damage Meter reset on new instance checkbox
-		local function AutoResetTooltipFn()
-			local isAvailable, failureReason = C_DamageMeter.IsDamageMeterAvailable();
-			if isAvailable then
-				return AUTO_RESET_DAMAGE_METER_TOOLTIP;
-			else
-				return format("%s|n|n%s", AUTO_RESET_DAMAGE_METER_TOOLTIP, failureReason);
-			end
-		end
-
-		Settings.SetupCVarCheckbox(category, "damageMeterResetOnNewInstance", AUTO_RESET_DAMAGE_METER, AutoResetTooltipFn);
 	end);
 
 	-- Spell Diminishing Returns

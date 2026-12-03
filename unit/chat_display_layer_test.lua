@@ -499,6 +499,7 @@ assert(smf1.fading == false, "fade re-disabled: SetFading(false) called")
 
 do
     ChatFrameConstants = { MaxRememberedWhisperTargets = 10 }
+    CVarCallbackRegistry = { RegisterCallback = function() end }
     assert(loadfile(addonRoot .. "Blizzard_ChatFrameBase/Shared/ChatFrameUtil.lua"))()
     local hoverEvent, hoverFrame
     EventRegistry = { TriggerEvent = function(_, event, source)

@@ -17,6 +17,10 @@ local function frame(kind,parent)
 end
 local trainer=frame()
 _G.ClassTrainerFrame=trainer
+_G.ClassTrainerFramePortrait=trainer:CreateTexture()
+_G.SetPortraitTexture=function(texture,unit) texture:SetTexture(unit) end
+_G.UnitName=function() return "Native trainer" end
+_G.FILTERS="Filters"
 trainer.selectedService=1
 trainer.FilterDropdown=frame("DropdownButton",trainer)
 trainer.ScrollBox=frame(nil,trainer)
@@ -97,25 +101,24 @@ local stepIndex,rank,maxRank,modifier=2,40,75,5
 local providers=0
 _G.GetNumTrainerServices=function() return 3 end
 _G.GetMoney=function() return 500 end
-_G.IsTradeskillTrainer=function() return true end
 _G.GetTrainerServiceStepIndex=function() return stepIndex end
 _G.GetTrainerTradeskillRankValues=function() return rank,maxRank,modifier end
-_G.SetPortraitTexture=function(_,unit) assert(unit=="npc") end
-_G.UnitName=function(unit) assert(unit=="npc"); return "Native trainer" end
 _G.CreateTreeDataProvider=function()
  providers=providers+1
- return {data={},SetSortComparator=function(self,compare) self.compare=compare end,
-  Insert=function(self,item)
-   local node={data=item}; self.data[#self.data+1]=node
-   table.sort(self.data,self.compare)
-   return node
+ return {
+  nodes={},
+  SetSortComparator=function(self,compare) self.compare=compare end,
+  Insert=function(self,item) self.nodes[#self.nodes+1]={data=item} end,
+  EnumerateEntireRange=function(self)
+   table.sort(self.nodes,self.compare)
+   return ipairs(self.nodes)
   end,
-  EnumerateEntireRange=function(self) return ipairs(self.data) end}
+ }
 end
 function trainer.ScrollBox:SetDataProvider(provider,retain)
  self.provider,self.retain=provider,retain
- _G.ClassTrainerFrame_InitServiceButton(first,provider.data[1].data)
- _G.ClassTrainerFrame_InitServiceButton(second,provider.data[2].data)
+ _G.ClassTrainerFrame_InitServiceButton(first,provider.nodes[1])
+ _G.ClassTrainerFrame_InitServiceButton(second,provider.nodes[2])
 end
 local callback,refresh
 skin.OnAddOnLoaded=function(name,fn) if name=="Blizzard_TrainerUI" then callback=fn end end
@@ -131,7 +134,8 @@ for _,suffix in ipairs({"Left","Right","Middle","Background"}) do
 end
 _G.ClassTrainerFrame_Update(true)
 assert(trainer.ScrollBox:GetHeight()==278 and trainer.bottomInset:IsShown() and step:IsShown()
- and trainer.ScrollBox.retain and #trainer.ScrollBox.provider.data==2,
+ and trainer.ScrollBox.retain and #trainer.ScrollBox.provider.nodes==2
+ and step:GetID()==2 and step.displayIndex==0,
  "native profession-step layout and retained provider scroll state must survive")
 assert(trainer.displayIndexToSkillIndex[0]==2 and trainer.skillIndexToDisplayIndex[2]==0
  and trainer.displayIndexToSkillIndex[2]==3 and second.displayIndex==2 and second:GetID()==3,
@@ -143,7 +147,8 @@ assert(bar:IsShown() and bar.minimum==1 and bar.maximum==75 and bar.value==40 an
 stepIndex=nil; modifier=0; rank=55
 _G.ClassTrainerFrame_Update(false)
 assert(trainer.ScrollBox:GetHeight()==330 and not trainer.bottomInset:IsShown() and not step:IsShown()
- and not trainer.ScrollBox.retain and providers==2 and #trainer.ScrollBox.provider.data==3,"native ordinary-list layout must replace provider and hide step row")
+ and not trainer.ScrollBox.retain and providers==2 and #trainer.ScrollBox.provider.nodes==3,
+ "native ordinary-list layout must replace provider and hide step row")
 assert(bar.rankText:GetText()=="55 / 75" and bar.value==55,"native rank reuse must clear modifier caption")
 rank=0
 _G.ClassTrainerFrame_Update(true)

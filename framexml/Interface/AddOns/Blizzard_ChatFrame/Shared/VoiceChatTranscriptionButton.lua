@@ -177,15 +177,7 @@ function VoiceChatTranscriptionButtonMixin:ShowTooltip()
 end
 
 function VoiceChatTranscriptionButtonMixin:ShouldEnable()
-	if C_VoiceChat.GetActiveVoiceProviderID() == Enum.VoiceProviderID.Discord then
-		return false;
-	end
-
-	if not C_VoiceChat.IsTranscriptionAllowed() then
-		return false;
-	end
-
-	if not GetCVarBool("speechToText") then
+	if not C_VoiceChat.IsTranscriptionAvailableAndEnabled() then
 		return false;
 	end
 

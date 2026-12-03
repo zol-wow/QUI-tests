@@ -16,6 +16,21 @@ assert(st ~= t and st.a == 1, "table must be shallow-copied")
 -- function/userdata-like -> placeholder string
 assert(type(ns.SanitizeArg(print)) == "string", "function -> placeholder")
 
+local oldIsSecretValue = _G.issecretvalue
+local restrictedSpellID = 424242
+local restrictedError = "restricted script error"
+_G.issecretvalue = function(value)
+    return value == restrictedSpellID or value == restrictedError
+end
+local function now() return 42 end
+local overlay = ns.BuildRecord(now, "SPELL_ACTIVATION_OVERLAY_GLOW_SHOW", restrictedSpellID)
+local scriptError = ns.BuildRecord(now, "SCRIPT_ERROR", restrictedError, "public", { detail = restrictedError })
+_G.issecretvalue = oldIsSecretValue
+assert(overlay.n == 1 and overlay.a[1] == "<secret>", "restricted number must be replaced before recording")
+assert(scriptError.n == 3 and scriptError.a[1] == "<secret>" and scriptError.a[2] == "public",
+    "restricted string must be replaced and public arguments retained")
+assert(scriptError.a[3].detail == "<secret>", "restricted table values must be replaced before recording")
+
 -- SanitizeArgs must swallow a throwing SanitizeArg and substitute a placeholder
 local realSanitize = ns.SanitizeArg
 ns.SanitizeArg = function() error("boom") end

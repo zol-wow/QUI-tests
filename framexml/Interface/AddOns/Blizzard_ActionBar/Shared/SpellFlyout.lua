@@ -1,8 +1,3 @@
-
-local SPELLFLYOUT_DEFAULT_SPACING = 4;
-local SPELLFLYOUT_INITIAL_SPACING = 9;
-local SPELLFLYOUT_FINAL_SPACING = 9;
-
 local BEAR_FORM_SPELL_ID = 5487;
 local DIRE_BEAR_FORM_SPELL_ID = 9634;
 
@@ -124,7 +119,7 @@ end
 function SpellFlyoutPopupButtonMixin:UpdateUsable()
 	local isUsable, notEnoughMana = C_Spell.IsSpellUsable(self.spellID);
 	local icon = self.icon;
-	if ( isUsable or not self.isActionBar) then
+	if ( isUsable or self.isEditing or not self.isActionBar) then
 		icon:SetVertexColor(1.0, 1.0, 1.0);
 	elseif ( notEnoughMana ) then
 		icon:SetVertexColor(0.5, 0.5, 1.0);
@@ -175,7 +170,13 @@ function SpellFlyoutPopupButtonMixin:GetActionButtonInfo()
 	return info;
 end
 
-SpellFlyoutMixin = {};
+SpellFlyoutMixin = {
+	-- Used when previewing spell flyouts in edit mode.
+	EDIT_MODE_SESSION = {
+		FlyoutSpellCount = 10;
+		FlyoutSpellInfo = { spellID = 0, overrideSpellID = nil, isKnownSlot = true, spellName = nil, slotSpecID = nil, spellLevel = 1 };
+	};
+};
 
 function SpellFlyoutMixin:IsButtonContextValid()
 	local button = SmartNavigation:GetCurrentButton();
@@ -275,28 +276,33 @@ function SpellFlyoutMixin:ShowAllRanks(isActionBar)
 	return not isActionBar and C_CVar.GetCVar("ShowAllSpellRanks") ~= "0";
 end
 
+-- Note that 'reason' is SpellFlyoutOpenReason enum
 function SpellFlyoutMixin:Toggle(flyoutButton, flyoutID, isActionBar, specID, showFullTooltip, reason)
-	if (self:IsShown() and self.glyphActivating) then
-		return;
-	end
+	if self:IsShown() then 
+		if self.glyphActivating then
+			return;
+		end
 
-	if self:IsShown() then
 		local sameButton = self:IsAttachedToButton(flyoutButton);
-
 		self:Close();
-
 		if sameButton then
 			return;
 		end
 	end
 
 	local offSpec = specID and (specID ~= 0);
-
 	local _, _, numSlots, isKnown = GetFlyoutInfo(flyoutID);
 	self.isActionBar = isActionBar;
 
+	local isEditing = EditModeManagerFrame:IsEditModeActive();
+	self.EditModeInputBlocker:SetShown(isEditing);
+	if isEditing then
+		numSlots = self.EDIT_MODE_SESSION.FlyoutSpellCount;
+	end
+
 	-- Make sure this flyout is known or we are showing an offSpec flyout
-	if ((not isKnown and not offSpec) or numSlots == 0) then
+	local canShow = isEditing or isKnown or offSpec;
+	if not canShow or numSlots == 0 then
 		return;
 	end
 
@@ -309,15 +315,37 @@ function SpellFlyoutMixin:Toggle(flyoutButton, flyoutID, isActionBar, specID, sh
 	local prevSpellName = nil;
 	local prevButton = nil;
 	local layoutIndex = 0;
+
 	for i=1, numSlots do
-		local spellID, overrideSpellID, isKnownSlot, spellName, slotSpecID = GetFlyoutSlotInfo(flyoutID, i);
-		local spellLevel = C_Spell.GetSpellLevelLearned(spellID);
+		local spellID, overrideSpellID, isKnownSlot, spellName, slotSpecID, spellLevel, spellIcon;
+		if isEditing then
+			local editModeSpell = self.EDIT_MODE_SESSION.FlyoutSpellInfo;
+			spellID = editModeSpell.spellID;
+			overrideSpellID = editModeSpell.overrideSpellID;
+			isKnownSlot = editModeSpell.isKnownSlot;
+			spellName = editModeSpell.spellName;
+			slotSpecID = editModeSpell.slotSpecID;
+			spellLevel = editModeSpell.spellLevel;
+
+			if not self.iconDataProvider then
+				local spellIconsOnly = true;
+				self.iconDataProvider = CreateAndInitFromMixin(IconDataProviderMixin, IconDataProviderExtraType.Spellbook, spellIconsOnly);
+			end
+
+			local iconDataProviderNumIcons = self.iconDataProvider:GetNumIcons();
+			spellIcon = self.iconDataProvider:GetIconByIndex(math.random(1, iconDataProviderNumIcons));
+		else
+			spellID, overrideSpellID, isKnownSlot, spellName, slotSpecID = GetFlyoutSlotInfo(flyoutID, i);
+			spellLevel = C_Spell.GetSpellLevelLearned(spellID);
+			spellIcon = C_Spell.GetSpellTexture(overrideSpellID);
+		end
+
 		local visible = true;
 
 		-- If we're not showing all ranks, increment the layout index whenever we reach a new
 		-- spell, whether or not it is known, so we can leave gaps in the right places for unknown
 		-- spells.
-		if showAllRanks or prevSpellName ~= spellName then
+		if isEditing or showAllRanks or prevSpellName ~= spellName then
 			-- Bear Form and Dire Bear Form should use the same layout index despite not being the
 			-- same spell as they behave in the same way as ranks do.
 			if prevSpellID ~= BEAR_FORM_SPELL_ID or spellID ~= DIRE_BEAR_FORM_SPELL_ID then
@@ -334,7 +362,7 @@ function SpellFlyoutMixin:Toggle(flyoutButton, flyoutID, isActionBar, specID, sh
 		if ( ((not offSpec or slotSpecID == 0) and visible and isKnownSlot) or (offSpec and slotSpecID == specID) ) then
 			local button;
 
-			if showAllRanks or not prevButton or prevButton.spellName ~= spellName then
+			if isEditing or showAllRanks or not prevButton or prevButton.spellName ~= spellName then
 				button = self.buttonPool:Acquire();
 				table.insert(self.buttons, button);
 			elseif prevButton.spellLevel < spellLevel then
@@ -346,9 +374,10 @@ function SpellFlyoutMixin:Toggle(flyoutButton, flyoutID, isActionBar, specID, sh
 				button:Show();
 				button.showFullTooltip = showFullTooltip;
 				button.isActionBar = isActionBar;
+				button.isEditing = isEditing;
 				button.layoutIndex = layoutIndex;
 
-				button.icon:SetTexture(C_Spell.GetSpellTexture(overrideSpellID));
+				button.icon:SetTexture(spellIcon);
 				button.icon:SetDesaturated(offSpec);
 				button.offSpec = offSpec;
 				button.spellID = spellID;
@@ -385,47 +414,37 @@ function SpellFlyoutMixin:Toggle(flyoutButton, flyoutID, isActionBar, specID, sh
 end
 
 function SpellFlyoutMixin:UpdateLayout(flyoutButton)
-	local buttonIndex = 1;
+	self:SetFrameStrata("DIALOG");
+	self:SetBorderColor(0.7, 0.7, 0.7);
+
 	local direction = flyoutButton:GetPopupDirection();
-	local prevButton = nil;
+	self.layoutFramesGoingRight = direction ~= "LEFT";
+	self.layoutFramesGoingUp = direction == "RIGHT" or direction == "UP";
 
-	for _, button in ipairs(self.buttons) do
-		button:ClearAllPoints();
+	local iconScale = 1;
 
-		if (direction == "UP") then
-			if (prevButton) then
-				button:SetPoint("BOTTOM", prevButton, "TOP", 0, SPELLFLYOUT_DEFAULT_SPACING);
-			else
-				button:SetPoint("BOTTOM", 0, SPELLFLYOUT_INITIAL_SPACING);
-			end
-		elseif (direction == "DOWN") then
-			if (prevButton) then
-				button:SetPoint("TOP", prevButton, "BOTTOM", 0, -SPELLFLYOUT_DEFAULT_SPACING);
-			else
-				button:SetPoint("TOP", 0, -SPELLFLYOUT_INITIAL_SPACING);
-			end
-		elseif (direction == "LEFT") then
-			if (prevButton) then
-				button:SetPoint("RIGHT", prevButton, "LEFT", -SPELLFLYOUT_DEFAULT_SPACING, 0);
-			else
-				button:SetPoint("RIGHT", -SPELLFLYOUT_INITIAL_SPACING, 0);
-			end
-		elseif (direction == "RIGHT") then
-			if (prevButton) then
-				button:SetPoint("LEFT", prevButton, "RIGHT", SPELLFLYOUT_DEFAULT_SPACING, 0);
-			else
-				button:SetPoint("LEFT", SPELLFLYOUT_INITIAL_SPACING, 0);
-			end
-		end
+	-- Get the information from whatever action bar this spell is on.
+	if self.isActionBar and flyoutButton.bar then
+		self.stride = flyoutButton.bar:GetSettingValue(Enum.EditModeActionBarSetting.FlyoutsStride);
+		self.isHorizontal = flyoutButton.bar:GetSettingValue(Enum.EditModeActionBarSetting.FlyoutOrientation) == Enum.ActionBarFlyoutOrientation.Horizontal;
 
-		prevButton = button;
+		local padding = flyoutButton.bar:GetSettingValue(Enum.EditModeActionBarSetting.FlyoutsIconPadding);
+		self.childXPadding = padding;
+		self.childYPadding = padding;
+
+		local iconSizeSetting = flyoutButton.bar:GetSettingValue(Enum.EditModeActionBarSetting.FlyoutsIconSize);
+		iconScale = iconSizeSetting * .01;
+	else
+		self.stride = #self.buttons;
+		self.isHorizontal = direction == "LEFT" or direction == "RIGHT";
 	end
 
-	self:SetFrameStrata("DIALOG");
-	self:SetWidthPadding(8);
-	self:SetHeightPadding(8);
+	for _, button in ipairs(self.buttons) do
+		button:SetScale(iconScale);
+	end
+
+	self:Show();
 	self:Layout();
-	self:SetBorderColor(0.7, 0.7, 0.7);
 end
 
 function SpellFlyoutMixin:CloseIfWorldMapMaximized()

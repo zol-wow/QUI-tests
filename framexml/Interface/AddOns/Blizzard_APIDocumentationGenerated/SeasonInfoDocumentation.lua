@@ -34,6 +34,15 @@ local SeasonInfo =
 				{ Name = "timeInSeconds", Type = "number", Nilable = false },
 			},
 		},
+		{
+			Name = "SeasonUsesPrimaryAffixScoring",
+			Type = "Function",
+
+			Returns =
+			{
+				{ Name = "usesPrimaryAffixScoring", Type = "bool", Nilable = false },
+			},
+		},
 	},
 
 	Events =

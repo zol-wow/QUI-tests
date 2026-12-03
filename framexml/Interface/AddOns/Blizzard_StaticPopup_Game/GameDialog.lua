@@ -228,6 +228,7 @@ function GameDialogMixin:SetupConfirmation(dialogInfo)
 
 	self.ConfirmText:SetText("");
 	self.GamepadSequence:Hide();
+	self.GamepadSequence:ResetButtons();
 
 	if dialogInfo.requiresConfirmation then
 		if InputUtil.IsGamepadUIEnabled() then

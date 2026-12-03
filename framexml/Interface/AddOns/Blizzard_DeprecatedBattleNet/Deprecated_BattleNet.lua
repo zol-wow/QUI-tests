@@ -14,6 +14,10 @@ BNSendWhisper = function(bnetAccountID, text)
 	C_BattleNet.SendWhisper(bnetAccountID, text);
 end
 
+C_BattleNet.SetCustomMessage = function(_text)
+	return false;
+end
+
 BNSetCustomMessage = function(text)
 	C_BattleNet.SetCustomMessage(text);
 end

@@ -171,7 +171,6 @@ end
 
 function CommunitiesEditStreamDialogMixin:ShowCreateDialog(clubId)
 	self:SetWidth(350);
-	self.Description.EditBox:SetWidth(283);
 	self.Delete:Hide();
 	self.Accept:SetPoint("BOTTOM", -56, 20);
 	self.Cancel:SetPoint("BOTTOM", 56, 20);
@@ -193,7 +192,6 @@ end
 
 function CommunitiesEditStreamDialogMixin:ShowEditDialog(clubId, stream)
 	self:SetWidth(400);
-	self.Description.EditBox:SetWidth(333);
 	self.Delete:Show();
 	self.Accept:SetPoint("BOTTOM", -111, 20);
 	self.Cancel:SetPoint("BOTTOM", 111, 20);

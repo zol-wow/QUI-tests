@@ -4,8 +4,7 @@
 
 function VoiceTranscriptionFrame_UpdateVisibility(self)
 	local id = self:GetID();
-	local isDiscord = C_VoiceChat.GetActiveVoiceProviderID() == Enum.VoiceProviderID.Discord;
-	local showVoice = not isDiscord and ((GetCVarBool("speechToText") and self.isTranscribing) or C_VoiceChat.IsSpeakForMeActive());
+	local showVoice = C_VoiceChat.ShouldShowVoiceTranscriptionFrame();
 	local shown, _, docked = select(7, GetChatWindowInfo(id));
 	local update = false;
 
@@ -106,7 +105,7 @@ end
 function VoiceTranscriptionFrame_UpdateVoiceTab(self)
 	-- Determine tab color based on channel type
 	local _, chatInfo = VoiceTranscription_GetChatTypeAndInfo();
-	
+
 	-- Set tab texture vertex colors
 	local tab = self.Tab;
 	tab.selectedColorTable = { r = chatInfo.r, g = chatInfo.g, b = chatInfo.b };
