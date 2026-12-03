@@ -97,6 +97,7 @@ Wrath\QuestPOI.xml						[AllowLoadGameType wrath, cata, mists]
 Cata\QuestLogFrame.lua					[AllowLoadGameType cata, mists]
 [Game]\QuestLogFrame.xml				[AllowLoadGameType vanilla, tbc, wrath]
 Cata\QuestLogFrame.xml					[AllowLoadGameType cata, mists]
+Shared\QuestInfo.xml
 [Family]\QuestInfo.lua					[AllowLoadGameType mainline]
 [Game]\QuestInfo.lua					[AllowLoadGameType vanilla, tbc]
 Wrath\QuestInfo.lua						[AllowLoadGameType wrath, cata, mists]

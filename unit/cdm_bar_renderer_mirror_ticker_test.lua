@@ -27,9 +27,10 @@ function CreateFrame()
     function frame:IsShown() return self.shown end
     function frame:CreateAnimationGroup()
         local group = {}
+        self.group = group
         function group:CreateAnimation() return { SetDuration = function() end } end
         function group:SetLooping() end
-        function group:SetScript() end
+        function group:SetScript(script, callback) self[script] = callback end
         function group:IsPlaying() return false end
         function group:Play() end
         function group:Stop() end
@@ -42,6 +43,9 @@ local ns = {
     Helpers = {
         GetGeneralFont = function() return "Fonts\\FRIZQT__.TTF" end,
         GetGeneralFontOutline = function() return "" end,
+        CanAccessFrame = function(frame)
+            return frame and (not frame.CanBeAccessedInContext or frame:CanBeAccessedInContext())
+        end,
         IsSecretValue = function(value) return value == SECRET end,
         IsEditModeActive = function() return false end,
         IsLayoutModeActive = function() return false end,
@@ -186,6 +190,60 @@ tick()
 
 assert(bar.written.name == BROADSIDE_NAME,
     "re-pairing must scan the item pool and match on cooldownID")
+
+---------------------------------------------------------------------------
+local canAccess = false
+local restricted = setmetatable({
+    CanBeAccessedInContext = function() return canAccess end,
+}, {
+    __index = function(_, key)
+        assert(canAccess, "mirror read a denied native buff bar field: " .. key)
+        return blz[key]
+    end,
+})
+bar._blzChild = restricted
+bar.written.value = 9
+_G.BuffBarCooldownViewer = newViewer()
+tick()
+assert(bar.written.value == 9 and mirrorFrame.shown,
+    "a denied cached pairing must preserve the last visual and let the ticker retry")
+bar._active = true
+bar._hideDurationText = true
+bar.IsShown = function() return true end
+createdFrames[1].group.OnLoop()
+assert(bar.written.value == 9, "the generic timer must leave the last native fill intact while access is denied")
+
+now = now + 1
+_G.BuffBarCooldownViewer = newViewer(restricted)
+createdFrames[1].group.OnLoop()
+createdFrames[1].group.OnLoop()
+assert(bar.written.value == 9, "a denied pool item must preserve the native fill through the retry window")
+bar._active = false
+bar._hideDurationText = nil
+
+now = now + 1
+_G.BuffBarCooldownViewer = newViewer(restricted, blz)
+tick()
+assert(bar._blzChild == blz and bar.written.value == 12,
+    "pool lookup must skip denied items and recover with an accessible match")
+
+now = now + 1
+bar._blzChild = restricted
+bar.written.value = 9
+canAccess = true
+tick()
+assert(bar.written.value == 12, "mirroring must resume when access to the cached item returns")
+
+bar._blzChild = nil
+bar._blzChildMissAt = nil
+bar._active = true
+bar._hideDurationText = true
+bar.written.value = 9
+_G.BuffBarCooldownViewer = newViewer()
+createdFrames[1].group.OnLoop()
+assert(bar.written.value == 1, "a genuinely absent pair must let the generic timer render the fallback")
+bar._active = false
+bar._hideDurationText = nil
 
 ---------------------------------------------------------------------------
 now = now + 1

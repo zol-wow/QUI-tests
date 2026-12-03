@@ -1047,13 +1047,13 @@ function EditModeManagerFrameMixin:InvokeOnAnyEditModeSystemAnchorChanged(force)
 
 	-- BUILD FIXME
 	-- An error encountered while iterating handlers via secureexecuterange causes the dirty flag to never be set.
-	local success = pcall(function()
+	local success, err = pcall(function()
 		local function callOnAnyEditModeSystemAnchorChanged(index, systemFrame)
 			systemFrame:OnAnyEditModeSystemAnchorChanged();
 		end
 		secureexecuterange(self.registeredSystemFrames, callOnAnyEditModeSystemAnchorChanged);
 	end);
-	assertsafe(success, "EditMode: Error invoking anchor changed callbacks.");
+	assertsafe(success, "EditMode: Error invoking anchor changed callbacks: %s.", tostring(err));
 
 	self.editModeSystemAnchorDirty = nil;
 end
@@ -2157,8 +2157,40 @@ function EditModeAccountSettingsMixin:SetVehicleLeaveButtonMouseOver(...)
 	MainMenuBarVehicleLeaveButton:ShowEditInstructions(...);
 end
 
+-- Both the legacy and the CompactUnitFrame based boss containers can be loaded, but only one is enabled at a time.
+local function GetBossFrameContainers()
+	local containers = {};
+
+	if BossTargetFrameContainer then
+		table.insert(containers, BossTargetFrameContainer);
+	end
+
+	if BossFrameContainer then
+		table.insert(containers, BossFrameContainer);
+	end
+
+	return containers;
+end
+
+-- Switching implementations must also move the edit mode state and highlight over to the newly enabled container.
+local function OnUseLegacyBossFramesChanged()
+	if EditModeManagerFrame:IsEditModeActive() then
+		EditModeManagerFrame.AccountSettings:RefreshBossFrames();
+	else
+		for _, bossFrameContainer in ipairs(GetBossFrameContainers()) do
+			bossFrameContainer:UpdateShownState();
+		end
+	end
+end
+
+CVarCallbackRegistry:RegisterCallback("useLegacyBossFrames", OnUseLegacyBossFramesChanged);
+
 function EditModeAccountSettingsMixin:SetBossFramesMouseOver(...)
-	BossTargetFrameContainer:ShowEditInstructions(...);
+	for _, bossFrameContainer in ipairs(GetBossFrameContainers()) do
+		if bossFrameContainer:IsBossFrameSystemEnabled() then
+			bossFrameContainer:ShowEditInstructions(...);
+		end
+	end
 end
 
 function EditModeAccountSettingsMixin:SetArenaFramesMouseOver(...)
@@ -2474,15 +2506,11 @@ end
 
 function EditModeAccountSettingsMixin:RefreshBossFrames()
 	local showBossFrames = self.settingsCheckButtons.BossFrames:IsControlChecked();
-	if showBossFrames then
-		BossTargetFrameContainer.isInEditMode = true;
-		BossTargetFrameContainer:HighlightSystem();
-	else
-		BossTargetFrameContainer.isInEditMode = false;
-		BossTargetFrameContainer:ClearHighlight();
+	for _, bossFrameContainer in ipairs(GetBossFrameContainers()) do
+		-- Only the boss frame implementation selected by the useLegacyBossFrames CVar participates in edit mode.
+		local isInEditMode = showBossFrames and bossFrameContainer:IsBossFrameSystemEnabled();
+		bossFrameContainer:SetIsInEditMode(isInEditMode);
 	end
-
-	BossTargetFrameContainer:UpdateShownState();
 end
 
 function EditModeAccountSettingsMixin:SetArenaFramesShown(shown, isUserInput)

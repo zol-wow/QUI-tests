@@ -192,6 +192,11 @@ function SmartNavigationMixin:InitializeGamepad()
 	end
 
 	self.enabled = true;
+
+	EventRegistry:RegisterCallback("UI.AlternateTopLevelParentChanged", function(_, frame)
+		SetAppropriateTopLevelParent(self);
+		self:SetFrameStrata("TOOLTIP");
+	end, self);
 end
 
 function SmartNavigationMixin:UninitializeGamepad()
@@ -205,6 +210,8 @@ function SmartNavigationMixin:UninitializeGamepad()
 
 	GamepadMode.DeactivateBindingGroup(self.navigationBindings);
 	GamepadMode.DeactivateBindingGroup(self.rightStickScrollBindings);
+
+	EventRegistry:UnregisterCallback("UI.AlternateTopLevelParentChanged", self);
 end
 
 function SmartNavigationMixin:SetupInputBindings()
@@ -941,9 +948,9 @@ end
 
 function SmartNavigationMixin:SelectFirstButton(forceReselect)
 	if self.activeInfo then
-		if self.activeInfo.lastButton then
+		if self.activeInfo.lastButton and self:IsButtonValid(self.activeInfo.lastButton) then
 			self:SelectButton(self.activeInfo.lastButton, forceReselect);
-		elseif self.activeInfo.targetButton then
+		elseif self.activeInfo.targetButton and self:IsButtonValid(self.activeInfo.targetButton) then
 			self:SelectButton(self.activeInfo.targetButton, forceReselect);
 		else
 			self:SelectButton(self:FindTopLeftButton(self.activeInfo), forceReselect);

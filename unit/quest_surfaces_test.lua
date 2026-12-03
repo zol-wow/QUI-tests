@@ -111,6 +111,10 @@ panels[4].titleButtonPool = {
         index = index + 1; if index <= acquiredIndex then return greetRows[index] end end end,
 }
 _G.GetGreetingText = function() return "Native greeting" end
+_G.GetCVar = function(name)
+    assert(name == "instantQuestText")
+    return "1"
+end
 _G.GetNumActiveQuests, _G.GetNumAvailableQuests = function() return 1 end, function() return 1 end
 local completed, trivial = true, true
 _G.GetActiveTitle = function() return "Active quest", completed end

@@ -117,6 +117,12 @@ function PersonalResourceDisplayMixin:OnLoad()
 	CVarCallbackRegistry:RegisterCallback(PRD_ENABLED_CVAR, self.UpdateShownState, self);
 	EventRegistry:RegisterCallback("EditMode.RefreshPersonalResourceDisplay", self.OnEditModeRefreshPersonalResourceDisplay, self);
 
+	-- The PRD acts as the player's own unit frame for mouseover and click casting.
+	SecureUnitButton_OnLoad(self, "player");
+
+	-- No context menu on right click.
+	self:SetAttribute("*type2", nil);
+
 	self.defaultBarWidth = self:GetWidth();
 	EditModeSystemMixin.OnSystemLoad(self);
 end
@@ -650,13 +656,13 @@ function PersonalResourceDisplayMixin:SetShowBarText(showBarText)
 	self.AlternatePowerBar:SetForceShow(showBarText);
 end
 
-function PersonalResourceDisplayMixin:SetAllowMouseoverThrough(allowMouseoverThrough)
-	-- Only the status bars enable mouse motion, so they are the only frames which can block mouseover.
-	local mouseMotionEnabled = not allowMouseoverThrough;
-
-	self.healthbar:SetMouseMotionEnabled(mouseMotionEnabled);
-	self.PowerBar:SetMouseMotionEnabled(mouseMotionEnabled);
-	self.AlternatePowerBar:SetMouseMotionEnabled(mouseMotionEnabled);
+function PersonalResourceDisplayMixin:SetAllowTargeting(allowTargeting)
+	-- The frame and the status bars are the only regions which enable mouse input, so they are the only ones which can block mouseover.
+	self:SetMouseMotionEnabled(allowTargeting);
+	self:SetMouseClickEnabled(allowTargeting);
+	self.healthbar:SetMouseMotionEnabled(allowTargeting);
+	self.PowerBar:SetMouseMotionEnabled(allowTargeting);
+	self.AlternatePowerBar:SetMouseMotionEnabled(allowTargeting);
 end
 
 function PersonalResourceDisplayMixin:SetHideClassInfoOnPlayerFrame(hideClassInfoOnPlayerFrame)
@@ -667,17 +673,7 @@ function PersonalResourceDisplayMixin:UpdatePredictedPowerCost(queryCurrentCasti
 	local cost = 0;
 
 	if queryCurrentCastingInfo then
-		local spellID = select(9, UnitCastingInfo("player"));
-
-		if spellID then
-			local costTable = C_Spell.GetSpellPowerCost(spellID) or {};
-			for _, costInfo in pairs(costTable) do
-				if costInfo.type == self.powerType then
-					cost = costInfo.cost;
-					break;
-				end
-			end
-		end
+		cost = UnitPredictedPowerCost("player", self.powerType);
 	end
 
 	self.predictedPowerCost = cost;

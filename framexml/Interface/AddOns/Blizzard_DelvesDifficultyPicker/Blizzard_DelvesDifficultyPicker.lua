@@ -202,6 +202,11 @@ end
 function DelvesDifficultyPickerFrameMixin:CheckAndSetDisplayMode()
 	local displayMode = DelvesDisplayMode.Default;
 	local traitTreeID = C_DelvesUI.GetTieredEntranceOptionalAffixTraitTreeID();
+	local selectedTierInfo = self.selectedTierInfo;
+	if selectedTierInfo and selectedTierInfo.traitSystemDisabled then
+		traitTreeID = nil;
+	end
+
 	if traitTreeID then
 		displayMode = DelvesDisplayMode.Traits;
 	end
@@ -509,8 +514,11 @@ function DelvesDifficultyPickerFrameMixin:CheckForActiveDelveAndUpdate()
 	end
 	self:UpdatePortalButtonState();
 	self:CheckAndSetDisplayMode();
+	self:UpdateDividingLine();
+end
 
-	-- update the DividingLine here, has to be done after widgets are updated and displayMode is set
+-- Has to be called after widgets are updated and displayMode is set
+function DelvesDifficultyPickerFrameMixin:UpdateDividingLine()
 	local hasAnyWidgetsShowing = self.DelveModifiersWidgetContainer:HasAnyWidgetsShowing();
 	self.DividingLine:SetShown(hasAnyWidgetsShowing and self.displayMode == DelvesDisplayMode.Traits);
 end
@@ -525,7 +533,8 @@ local function SetSelected(tierInfo)
 	DelvesDifficultyPickerFrame:SetSelectedTierInfo(tierInfo);
 	DelvesDifficultyPickerFrame:UpdateWidgets();
 	DelvesDifficultyPickerFrame.DelveRewardsContainerFrame:SetRewards();
-	DelvesDifficultyPickerFrame:UpdatePortalButtonState();
+	DelvesDifficultyPickerFrame:CheckAndSetDisplayMode();
+	DelvesDifficultyPickerFrame:UpdateDividingLine();
 	local pdeID = C_DelvesUI.GetTieredEntrancePDEID();
 	SetCVarTableValue(LAST_TIER_SELECTED_CVAR, pdeID, tierInfo.tier);
 end
@@ -571,10 +580,10 @@ local function SetupTierButton(rootDescription, tierInfo, isLocked, newTiers, en
 		else
 			if tierInfo.overrideTooltipSpellID > 0 then
 				-- A spell may be passed to provide an override tooltip description.
-				local spell = Spell:CreateFromSpellID(tierInfo.overrideTooltipSpellID);
-				spell:ContinueOnSpellLoad(function()
-					GameTooltip_AddNormalLine(tooltip, spell:GetSpellDescription());
-				end);
+				local description = C_Spell.GetSpellDescription(tierInfo.overrideTooltipSpellID);
+				if description then
+					GameTooltip_AddNormalLine(tooltip, description);
+				end
 			else
 				local tooltipText = GetTieredEntranceText(entranceTypeData.unlockedTooltipText, tierInfo);
 				if tooltipText then
@@ -637,6 +646,11 @@ function DelvesDifficultyPickerFrameMixin:CanEnterDelve()
 		end
 
 		if UnitInParty("player") and not UnitIsGroupLeader("player") then
+			if self.entranceType == Enum.TieredEntranceType.Tale then
+				-- Allow party members to join the leader if the leader is currently in the tale instance
+				return C_DelvesUI.IsPartyLeaderInTaleInstance();
+			end
+
 			return false;
 		end
 	end

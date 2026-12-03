@@ -81,8 +81,12 @@ function LibStub()
     }
 end
 
+local nativeRestricted = false
 local nativeFrame = {
-    IsShown = function() return true end,
+    IsShown = function()
+        assert(not nativeRestricted, "denied native frame must not be queried")
+        return true
+    end,
 }
 local lateNativeFrame = {
     IsShown = function() return true end,
@@ -170,6 +174,7 @@ local containerSettings = {
 
 local ns = {
     Helpers = {
+        CanAccessFrame = function(frame) return frame ~= nativeFrame or not nativeRestricted end,
         AssetPath = "",
         CreateDBGetter = function(key)
             return function()
@@ -257,6 +262,13 @@ assert(type(highlighter.OnReanchoredFrameRelease) == "function", "highlighter sh
 highlighter.OnReanchoredFrameRelease(nativeFrame)
 assert(stops[#stops] == nativeTarget, "reanchor release should stop the active highlight")
 assert(timers[1].cancelled == true, "reanchor release should cancel its highlight timer")
+
+nativeRestricted = true
+highlighter.PrepareReanchoredFrame(nativeFrame, "essential")
+local allowedTarget = ns._OwnedGlows.FindIconBySpellID(1001)
+assert(allowedTarget and allowedTarget.parent == buffIcon,
+    "highlight lookup should skip a denied native item and use the owned icon")
+nativeRestricted = false
 
 highlighterSettings.glowType = "Button Glow"
 customIcon._ButtonGlow = { proc = true }

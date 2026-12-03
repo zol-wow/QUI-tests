@@ -22,11 +22,12 @@ end
 
 function RogueComboPointBarMixin:UpdateMaxPower()
 	local maxPoints = UnitPowerMax(self:GetUnit(), self.powerType);
-	if maxPoints <= DefaultMaxPoints then
-		self.leftPadding = DefaultLeftPadding;
-	else
+	-- Only left-anchored hosts (the player frame) shift left; centered hosts (PRD) must keep zero padding.
+	if self.shiftLeftForExtraPoints and maxPoints > DefaultMaxPoints then
 		local pointsOverDefault = maxPoints - DefaultMaxPoints;
 		self.leftPadding = pointsOverDefault * LeftPaddingPerPointOverDefault;
+	else
+		self.leftPadding = DefaultLeftPadding;
 	end
 
 	ClassResourceBarMixin.UpdateMaxPower(self);

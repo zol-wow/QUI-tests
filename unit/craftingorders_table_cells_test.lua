@@ -14,7 +14,10 @@ _G.ProfessionsCustomerTableCellItemNameMixin={}
 _G.ProfessionsCustomerTableCellStatusMixin={}
 _G.ProfessionsTableCellTextMixin={}
 native=read("tests/framexml/Interface/AddOns/Blizzard_ProfessionsTemplates/Blizzard_ProfessionsTemplates.lua")
-for _,pair in ipairs({{"ProfessionsCustomerTableCellItemNameMixin","Populate"},{"ProfessionsCustomerTableCellStatusMixin","Populate"},{"ProfessionsTableCellTextMixin","SetText"}}) do
+local itemNamePopulate=assert(native:match("(function ProfessionsCustomerTableCellItemNameMixin:Populate%b().-\nend)"))
+local orderOutputHelpers=assert(native:match("(local function CreateItemFromOutputInfo.-)\nProfessionsCrafterTableCellItemNameMixin ="))
+assert(loadstring(orderOutputHelpers.."\n"..itemNamePopulate))()
+for _,pair in ipairs({{"ProfessionsCustomerTableCellStatusMixin","Populate"},{"ProfessionsTableCellTextMixin","SetText"}}) do
  assert(loadstring(assert(native:match("(function "..pair[1]..":"..pair[2].."%b().-\nend)"))))()
 end
 _G.Enum={CraftingOrderState={Creating=1,Created=2,Claiming=3,Claimed=4,Crafting=5,Recrafting=6,Expiring=7,Expired=8,Fulfilling=9,Fulfilled=10,Rejecting=11,Rejected=12,Canceling=13,Canceled=14}}
@@ -22,7 +25,10 @@ for _,key in ipairs({"LISTED","IN_PROGRESS","EXPIRED","COMPLETED","REJECTED","CA
  _G["PROFESSIONS_CRAFTING_ORDER_"..key]="Native "..key
 end
 _G.PROFESSIONS_RECRAFT_ORDER_NAME_FMT="Recraft %s"
-_G.C_TradeSkillUI={GetRecipeItemQualityInfo=function() return {} end}
+_G.C_TradeSkillUI={
+ GetRecipeItemQualityInfo=function() return {} end,
+ GetRecipeOutputItemData=function(recipeID) assert(recipeID==456); return {} end,
+}
 _G.Professions={GetChatIconMarkupForQuality=function() return "|A:native-rank:12:12|a" end}
 local callbacks={}
 _G.Item={CreateFromItemID=function(_,id)

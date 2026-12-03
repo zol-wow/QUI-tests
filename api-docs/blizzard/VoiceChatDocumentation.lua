@@ -30,6 +30,7 @@ local VoiceChat =
 		{
 			Name = "BeginLocalCapture",
 			Type = "Function",
+			HasRestrictions = true,
 			SecretArguments = "AllowedWhenUntainted",
 
 			Arguments =
@@ -550,6 +551,15 @@ local VoiceChat =
 			},
 		},
 		{
+			Name = "IsPartyLeaderInVoiceChat",
+			Type = "Function",
+
+			Returns =
+			{
+				{ Name = "isPartyLeaderInVoiceChat", Type = "bool", Nilable = false },
+			},
+		},
+		{
 			Name = "IsPlayerUsingVoice",
 			Type = "Function",
 			SecretArguments = "AllowedWhenUntainted",
@@ -607,6 +617,15 @@ local VoiceChat =
 			Returns =
 			{
 				{ Name = "isAllowed", Type = "bool", Nilable = false },
+			},
+		},
+		{
+			Name = "IsTranscriptionAvailableAndEnabled",
+			Type = "Function",
+
+			Returns =
+			{
+				{ Name = "isAvailableAndEnabled", Type = "bool", Nilable = false },
 			},
 		},
 		{
@@ -848,6 +867,15 @@ local VoiceChat =
 			Returns =
 			{
 				{ Name = "shouldDiscoverChannels", Type = "bool", Nilable = false },
+			},
+		},
+		{
+			Name = "ShouldShowVoiceTranscriptionFrame",
+			Type = "Function",
+
+			Returns =
+			{
+				{ Name = "shouldShow", Type = "bool", Nilable = false },
 			},
 		},
 		{

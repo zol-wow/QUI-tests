@@ -1,7 +1,7 @@
 # Vendored FrameXML Source
 
 This directory holds Blizzard's FrameXML — the XML frame templates and Lua
-behavior for the World of Warcraft 12.1.7 PTR client UI. Together with the
+behavior for the World of Warcraft 12.2.0 PTR client UI. Together with the
 `C_*` API doc corpus at `tests/api-docs/blizzard/`, it gives QUI's
 skinning gap audits, taint analyzer, and template-aware tools the
 information needed to reason about Blizzard frames without a WoW install.
@@ -31,10 +31,10 @@ branch has the intended patch, rather than assuming `live` or `ptr` is newer.
 
 ## Current snapshot
 
-- **Patch:** 12.1.7.70740 (Midnight 12.1.7 PTR)
-- **Source branch:** `ptr` (Gethe/wow-ui-source)
-- **Source commit:** `e927c305f67ed6b3b460bc00d0c39055747b9119`
-- **Vendored on:** 2026-11-07
+- **Patch:** 12.2.0.71269 (Midnight 12.2.0 PTR)
+- **Source branch:** `ptr2` (Gethe/wow-ui-source)
+- **Source commit:** `74ed16a8532cde358ea16129af4d0af5678182a6`
+- **Vendored on:** 2026-12-03
 
 The exact patch version is recorded in `version.txt` at the root of this
 directory and should always match the snapshot.
@@ -46,7 +46,7 @@ When WoW patches, FrameXML files change. To refresh:
 ```sh
 # From repo root; choose the branch after comparing its version.txt values.
 stage_dir=$(mktemp -d /tmp/qui-wow-ui-source.XXXXXX)
-git clone --depth 1 --branch ptr https://github.com/Gethe/wow-ui-source.git "$stage_dir"
+git clone --depth 1 --branch ptr2 https://github.com/Gethe/wow-ui-source.git "$stage_dir"
 rsync -a --delete "$stage_dir/Interface/" tests/framexml/Interface/
 rsync -a --delete --exclude='README.md' --exclude='*.toc' \
   "$stage_dir/Interface/AddOns/Blizzard_APIDocumentationGenerated/" \
@@ -56,7 +56,7 @@ cp "$stage_dir/version.txt" tests/framexml/version.txt
 
 After refreshing:
 
-1. Update the **Patch** and **Vendored on** fields in this README.
+1. Update the **Patch**, **Source branch**, **Source commit**, and **Vendored on** fields in this README.
 2. Run `lua tools/test_taint.lua --update-index` and
    `lua tools/generate_lua_definitions.lua`.
 3. Verify the diff is sensible (`git diff --stat tests/framexml/ tests/api-docs/`).

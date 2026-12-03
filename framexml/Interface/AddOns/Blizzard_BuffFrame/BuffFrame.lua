@@ -1,4 +1,3 @@
-BUFF_WARNING_TIME = 31;
 BUFF_MAX_DISPLAY = 32;
 DEBUFF_MAX_DISPLAY = 16;
 
@@ -11,6 +10,7 @@ CVarCallbackRegistry:SetCVarCachable("consolidateBuffs");
 CVarCallbackRegistry:SetCVarCachable("collapseExpandBuffs");
 CVarCallbackRegistry:SetCVarCachable("displayTemporaryEnchantIcon");
 CVarCallbackRegistry:SetCVarCachable("GamepadShowAutoAuraTooltip");
+CVarCallbackRegistry:SetCVarCachable("buffWarningTime");
 
 local s_spellIDToHelpTipInfo = {
 	-- Pandaria remix Timerunner's Advantage
@@ -67,7 +67,7 @@ function AuraContainerMixin:OnLoad()
 end
 
 function AuraContainerMixin:GetAuraWarningAlphaForDuration(duration)
-	if (duration and duration < BUFF_WARNING_TIME) then
+	if (duration and duration < CVarCallbackRegistry:GetCVarNumberOrDefault("buffWarningTime")) then
 		return self.WarningFader:GetSmoothAlpha();
 	else
 		return self.auraWarningMaxAlpha;

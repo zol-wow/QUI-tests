@@ -491,10 +491,7 @@ function ProfessionSpellButtonMixin:UpdateButton()
 	self.spellString:SetText(spellBookItemInfo.name);
 	self.subSpellString:SetText("");
 	if spellBookItemInfo.spellID then
-		local spell = Spell:CreateFromSpellID(spellBookItemInfo.spellID);
-		spell:ContinueOnSpellLoad(function()
-			self.subSpellString:SetText(spell:GetSpellSubtext());
-		end);
+		self.subSpellString:SetText(C_Spell.GetSpellSubtext(spellBookItemInfo.spellID));
 	end
 	self.IconTexture:SetTexture(spellBookItemInfo.iconID);
 	self:UpdateOverlay();

@@ -1,5 +1,6 @@
 local STAT_LINE_TEMPLATE = "ScenarioTrackerStatLineTemplate";
 local STAT_LINE_SPACING = 15;
+local STAT_LINE_VALUE_MAX_WIDTH = 100;
 local STAT_LIST_TOP_PADDING = 14;
 local STAT_LIST_BOTTOM_PADDING = 8;
 local STAT_LIST_RIGHT_PADDING = 4;
@@ -17,16 +18,29 @@ local CHARACTER_STAT_LIST_EVENTS = {
 	"UNIT_MAXPOWER",
 	"UNIT_STATS",
 	"PLAYER_DAMAGE_DONE_MODS",
+	-- Aura-point stats (crit damage, guard, absorb, evade) are hidden from UNIT_AURA.
+	"WOW_HACK_STAT_POINTS_CHANGED",
+};
+
+local CHARACTER_STAT_LIST_UNIT_EVENTS = {
+	"UNIT_ATTACK_POWER",
 };
 
 ScenarioTrackerStatLineMixin = {};
+
+function ScenarioTrackerStatLineMixin:OnLoad()
+	self.truncatedTooltipScriptText = self.Name;
+end
 
 function ScenarioTrackerStatLineMixin:SetName(statName)
 	self.Name:SetText(statName);
 end
 
 function ScenarioTrackerStatLineMixin:SetValue(value)
+	-- Width 0 lets the string size to its text so the max can be applied.
+	self.Value:SetWidth(0);
 	self.Value:SetText(value);
+	self.Value:SetWidth(math.min(self.Value:GetUnboundedStringWidth(), STAT_LINE_VALUE_MAX_WIDTH));
 end
 
 ScenarioTrackerCharacterStatsBlockMixin = {};
@@ -45,6 +59,10 @@ function ScenarioTrackerCharacterStatsBlockMixin:OnLoad()
 		-- Registers delta changes from player choice
 		EventRegistry:RegisterCallback("PlayerChoiceOption.OnOptionEnter", self.SetStatDeltas, self);
 		EventRegistry:RegisterCallback("PlayerChoiceOption.OnOptionLeave", self.ClearStatDeltas, self);
+
+		-- The outfitter overlaps the tracker at low resolutions.
+		EventRegistry:RegisterCallback("OutfitterFrame.Opened", self.RaiseAboveOutfitter, self);
+		EventRegistry:RegisterCallback("OutfitterFrame.Closed", self.ResetFrameStrata, self);
 	end
 
 	self.Header:SetText(PAPERDOLL_SIDEBAR_STATS);
@@ -53,15 +71,25 @@ end
 
 function ScenarioTrackerCharacterStatsBlockMixin:OnShow()
 	FrameUtil.RegisterFrameForEvents(self, CHARACTER_STAT_LIST_EVENTS);
+	FrameUtil.RegisterFrameForUnitEvents(self, CHARACTER_STAT_LIST_UNIT_EVENTS, "player");
 	self:UpdateStats();
 end
 
 function ScenarioTrackerCharacterStatsBlockMixin:OnHide()
 	FrameUtil.UnregisterFrameForEvents(self, CHARACTER_STAT_LIST_EVENTS);
+	FrameUtil.UnregisterFrameForEvents(self, CHARACTER_STAT_LIST_UNIT_EVENTS);
 end
 
 function ScenarioTrackerCharacterStatsBlockMixin:OnEvent(_event)
 	self:UpdateStats();
+end
+
+function ScenarioTrackerCharacterStatsBlockMixin:RaiseAboveOutfitter()
+	self:SetFrameStrata("HIGH");
+end
+
+function ScenarioTrackerCharacterStatsBlockMixin:ResetFrameStrata()
+	self:SetFrameStrata(self:GetParent():GetFrameStrata());
 end
 
 function ScenarioTrackerCharacterStatsBlockMixin:InitStatLines()

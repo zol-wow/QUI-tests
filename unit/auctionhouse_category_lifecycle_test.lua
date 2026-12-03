@@ -24,6 +24,7 @@ _G.ScrollBoxConstants={RetainScrollPosition=1,AlignBegin=2}
 _G.CreateDataProvider=function(data) return data end
 _G.tinsert=table.insert
 _G.AuctionFrame_DoesCategoryHaveFlag=function() return false end
+_G.C_WowTokenUI={ShouldDisplayInAuctionHouse=function() return true end}
 _G.AuctionHouseFrameMixin={Event={CategorySelected=1}}
 _G.AuctionHouseFrameDisplayMode={WoWTokenBuy=1,Buy=2,ItemBuy=3,CommoditiesBuy=4}
 local mode=2

@@ -1,6 +1,6 @@
 -- tests/unit/cdm_reanchor_guard_test.lua
 -- Run: lua tests/unit/cdm_reanchor_guard_test.lua
-local ns = {}
+local ns = dofile("tools/_addon_env.lua").LoadCore()
 local loadChunk = dofile("tests/helpers/load_cdm_consolidated_chunk.lua")
 loadChunk("QUI_CDM/cdm/cdm_reanchor.lua", "cdm_reanchor.lua")("QUI", ns)
 local CDMReanchor = assert(ns.CDMReanchor)
@@ -64,6 +64,14 @@ frame:SetPoint("LEFT", blizzGrid, "LEFT", 0, 0)
 local corrections = 0
 for i = n1 + 1, #setCalls do if setCalls[i].rel == container then corrections = corrections + 1 end end
 assert(corrections == 2, "guard installs at most once per frame (single two-point correction)")
+
+frame.CanBeAccessedInContext = function() return false end
+local beforeRestriction = #setCalls
+frame:SetPoint("LEFT", blizzGrid, "LEFT", 0, 0)
+assert(#setCalls == beforeRestriction + 1, "the installed guard leaves restricted anchors to Blizzard")
+frame.CanBeAccessedInContext = function() return true end
+frame:SetPoint("LEFT", blizzGrid, "LEFT", 0, 0)
+assert(#setCalls == beforeRestriction + 4, "the installed guard recovers when native access returns")
 
 do
     local calls = {}

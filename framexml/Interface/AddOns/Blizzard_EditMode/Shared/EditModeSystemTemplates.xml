@@ -1,5 +1,4 @@
-<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/
-..\..\Blizzard_SharedXML\UI.xsd">
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
 
 	<Frame name="EditModeSystemTemplate" mixin="EditModeSystemMixin" virtual="true" clampedToScreen="true">
 		<Scripts>
@@ -75,6 +74,16 @@
 		</Frames>
 	</Frame>
 
+	<Frame name="EditModeGamepadInfoHUDSystemTemplate" inherits="EditModeSystemTemplate" mixin="EditModeSystemMixin" virtual="true">
+		<KeyValues>
+			<KeyValue key="system" value="Enum.EditModeSystem.GamepadInfoHud" type="global"/>
+			<KeyValue key="systemNameString" value="HUD_EDIT_MODE_GAMEPAD_INFO_HUD_LABEL" type="global"/>
+		</KeyValues>
+		<Frames>
+			<Frame inherits="EditModeSystemSelectionTemplate" setAllPoints="true" hidden="true"/>
+		</Frames>
+	</Frame>
+
 	<Frame name="EditModeUnitFrameSystemTemplate" inherits="EditModeSystemTemplate" mixin="EditModeUnitFrameSystemMixin" virtual="true">
 		<KeyValues>
 			<KeyValue key="system" value="Enum.EditModeSystem.UnitFrame" type="global"/>
@@ -85,6 +94,15 @@
 	</Frame>
 
 	<Frame name="EditModeBossUnitFrameSystemTemplate" inherits="EditModeUnitFrameSystemTemplate" mixin="EditModeBossUnitFrameSystemMixin" virtual="true">
+		<KeyValues>
+			<KeyValue key="systemIndex" value="Enum.EditModeUnitFrameSystemIndices.LegacyBoss" type="global"/>
+			<KeyValue key="systemNameString" value="HUD_EDIT_MODE_BOSS_FRAMES_LABEL" type="global"/>
+			<KeyValue key="defaultHideSelection" value="true" type="boolean"/>
+			<KeyValue key="breakSnappedFramesOnSave" value="true" type="boolean"/>
+		</KeyValues>
+	</Frame>
+
+	<Frame name="EditModeBossFrameSystemTemplate" inherits="EditModeUnitFrameSystemTemplate" mixin="EditModeBossFrameSystemMixin" virtual="true">
 		<KeyValues>
 			<KeyValue key="systemIndex" value="Enum.EditModeUnitFrameSystemIndices.Boss" type="global"/>
 			<KeyValue key="systemNameString" value="HUD_EDIT_MODE_BOSS_FRAMES_LABEL" type="global"/>

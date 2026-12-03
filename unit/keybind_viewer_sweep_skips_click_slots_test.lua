@@ -16,7 +16,7 @@ local function extract(name)
 end
 
 local chunk = table.concat({
-    "local _G = ...",
+    "local _G, CanAccessFrame = ...",
     extract("viewer_children_sweep"),
     "return GetViewerChildren",
 }, "\n")
@@ -43,7 +43,7 @@ local function build(container, reanchored)
         QUI_GetCDMViewerFrame = container and function() return container end or nil,
         QUI_GetReanchoredCDMFrames = reanchored and function() return reanchored end or nil,
     }
-    return assert(loadstring(chunk, "viewer_children_sweep"))(fakeG)
+    return assert(loadstring(chunk, "viewer_children_sweep"))(fakeG, function() return true end)
 end
 
 local shell = { _quiCdmClickSlot = true, _spellEntry = { spellID = 1234 } }

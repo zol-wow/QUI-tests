@@ -1125,20 +1125,11 @@ function StablePetAbilityMixin:OnEnter()
 	end
 
 	GameTooltip:SetOwner(self, "ANCHOR_RIGHT");
-	local spell = Spell:CreateFromSpellID(self.spellID);
-	self.spellCancelFunc = spell:ContinueWithCancelOnSpellLoad(function()
-		if GameTooltip:GetOwner() == self then
-			GameTooltip:SetSpellByID(self.spellID, true, true);
-			GameTooltip:Show();
-		end
-	end);
+	GameTooltip:SetSpellByID(self.spellID, true, true);
+	GameTooltip:Show();
 end
 
 function StablePetAbilityMixin:OnLeave()
-	if self.spellCancelFunc then
-		self.spellCancelFunc();
-		self.spellCancelFunc = nil;
-	end
 	GameTooltip:Hide();
 end
 

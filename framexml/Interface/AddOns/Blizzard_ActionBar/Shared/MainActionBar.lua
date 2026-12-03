@@ -159,7 +159,7 @@ end
 MainActionBarUpButtonMixin = {};
 
 function MainActionBarUpButtonMixin:OnClick()
-	if ( not KeybindFrames_InQuickKeybindMode() ) then
+	if ( not KeybindFrames_InQuickKeybindMode() and not EditModeManagerFrame:IsEditModeActive()) then
 		ActionBar_PageUp();
 		PlaySound(SOUNDKIT.U_CHAT_SCROLL_BUTTON);
 	end
@@ -172,7 +172,7 @@ end
 MainActionBarDownButtonMixin = {};
 
 function MainActionBarDownButtonMixin:OnClick()
-	if ( not KeybindFrames_InQuickKeybindMode() ) then
+	if ( not KeybindFrames_InQuickKeybindMode() and not EditModeManagerFrame:IsEditModeActive()) then
 		ActionBar_PageDown();
 		PlaySound(SOUNDKIT.U_CHAT_SCROLL_BUTTON);
 	end

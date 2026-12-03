@@ -92,7 +92,7 @@ local PlayerInteractionManagerConstants =
 				{ Name = "TieredEntrance", Type = "PlayerInteractionType", EnumValue = 79 },
 				{ Name = "PetUntrainer", Type = "PlayerInteractionType", EnumValue = 80 },
 				{ Name = "RewardsShop", Type = "PlayerInteractionType", EnumValue = 81 },
-				{ Name = "ReservedFuture", Type = "PlayerInteractionType", EnumValue = 82 },
+				{ Name = "TrainingRoomConsole", Type = "PlayerInteractionType", EnumValue = 82 },
 			},
 		},
 	},

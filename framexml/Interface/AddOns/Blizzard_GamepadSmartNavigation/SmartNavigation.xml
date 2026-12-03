@@ -1,5 +1,4 @@
-<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/
-..\..\..\Interface\AddOns\Blizzard_SharedXML\UI.xsd">
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
 	<Frame name="SmartNavigationIgnoredTemplate" virtual="true" >
 		<KeyValues>
 			<KeyValue key="smartNavigationIgnored" value="true" type="boolean"/>
@@ -77,6 +76,14 @@
 			<OnHide method="OnHide"/>
 			<OnEvent method="OnEvent"/>
 			<OnUpdate method="OnUpdate"/>
+			<OnSignal method="OnSignal"/>
+
+			<!--
+				The mouse events are used to forward click actions to the currently selected button.
+				We don't want the handlers to invoke on *actual* mouse clicks.
+			-->
+			<OnMouseDown method="OnMouseDown" autoEnableInput="false"/>
+			<OnMouseUp method="OnMouseUp" autoEnableInput="false"/>
 		</Scripts>
 	</Frame>
 </Ui>

@@ -76,23 +76,36 @@ function SettingsNewTagMixin:MarkSettingAsSeen()
 	end
 end
 
-SettingsListSectionHeaderMixin = CreateFromMixins(DefaultTooltipMixin, SettingsNewTagMixin);
-
-function SettingsListSectionHeaderMixin:OnLoad()
-	DefaultTooltipMixin.OnLoad(self);
-	self:RegisterEvent("SETTINGS_HEADER_TEXT_UPDATE");
-end
-
-function SettingsListSectionHeaderMixin:OnEvent(event, ...)
-	if event == "SETTINGS_HEADER_TEXT_UPDATE" then
-		if (self.customNameUpdateFunc) then
-			self.Title:SetTextToFit(self.customNameUpdateFunc());
+-- Registers the initializer's OnGameEvent callbacks when the control is acquired (Init). They are unregistered through control.cbrHandles when the control is released.
+-- Callbacks receive the control followed by the event arguments.
+local function RegisterInitializerGameEventCallbacks(control, initializer)
+	local gameEventCallbacks = initializer:GetGameEventCallbacks();
+	if gameEventCallbacks then
+		for index, gameEventCallback in ipairs(gameEventCallbacks) do
+			local function OnGameEvent(owner, ...)
+				gameEventCallback.callback(control, ...);
+			end
+			-- No owner is passed so the registry generates a unique one; a shared owner would replace other callbacks for the same event.
+			control.cbrHandles:AddHandle(EventRegistry:RegisterFrameEventAndCallbackWithHandle(gameEventCallback.event, OnGameEvent));
 		end
 	end
 end
 
-function SettingsListSectionHeaderMixin:EvaluateState()
-	SettingsListElementMixin.EvaluateState(self);
+SettingsListSectionHeaderMixin = CreateFromMixins(DefaultTooltipMixin, SettingsNewTagMixin);
+
+function SettingsListSectionHeaderMixin:OnLoad()
+	DefaultTooltipMixin.OnLoad(self);
+	self.cbrHandles = Settings.CreateCallbackHandleContainer();
+end
+
+function SettingsListSectionHeaderMixin:UpdateTitle()
+	local initializer = self:GetElementData();
+	local customNameUpdateFunc = initializer.customNameUpdateFunc;
+	self.Title:SetTextToFit(customNameUpdateFunc and customNameUpdateFunc() or initializer:GetName());
+end
+
+function SettingsListSectionHeaderMixin:Release()
+	self.cbrHandles:Unregister();
 end
 
 function SettingsListSectionHeaderMixin:NarrationGetName()
@@ -106,14 +119,10 @@ function SettingsListSectionHeaderMixin:NarrationGetIndexInfo()
 end
 
 function SettingsListSectionHeaderMixin:Init(initializer)
-	local name = initializer:GetName();
+	assert(self.cbrHandles:IsEmpty());
+	RegisterInitializerGameEventCallbacks(self, initializer);
 
-	if (initializer.customNameUpdateFunc) then
-		self.customNameUpdateFunc = initializer.customNameUpdateFunc;
-		name = self.customNameUpdateFunc();
-	end
-
-	self.Title:SetTextToFit(name);
+	self:UpdateTitle();
 
 	NarrationUtil.SetStaticDescription(self, initializer:GetTooltip());
 
@@ -185,6 +194,18 @@ function SettingsElementHierarchyMixin:AddEvaluateStateFrameEvent(event)
 		self.evaluateStateFrameEvents = {};
 	end
 	table.insert(self.evaluateStateFrameEvents, event);
+end
+
+function SettingsElementHierarchyMixin:GetGameEventCallbacks()
+	return self.gameEventCallbacks;
+end
+
+-- The callback is invoked as callback(control, ...) only while a control is acquired for this initializer.
+function SettingsElementHierarchyMixin:OnGameEvent(event, callback)
+	if not self.gameEventCallbacks then
+		self.gameEventCallbacks = {};
+	end
+	table.insert(self.gameEventCallbacks, {event = event, callback = callback});
 end
 
 function SettingsElementHierarchyMixin:GetEvaluateStateCVars()
@@ -345,6 +366,8 @@ function SettingsListElementMixin:Init(initializer)
 			self.cbrHandles:AddHandle(EventRegistry:RegisterFrameEventAndCallbackWithHandle(event, self.EvaluateState, self));
 		end
 	end
+
+	RegisterInitializerGameEventCallbacks(self, initializer);
 
 	local evaluateStateCVars = initializer:GetEvaluateStateCVars();
 	if evaluateStateCVars then
@@ -821,8 +844,6 @@ end
 function SettingsDropdownControlMixin:OnLoad()
 	SettingsControlMixin.OnLoad(self);
 
-	self:RegisterEvent("SETTINGS_HEADER_TEXT_UPDATE");
-
 	local dropdownType = self.dropdownType or "SettingsDropdownWithButtonsTemplate";
 	self.Control = CreateFrame("Frame", nil, self, dropdownType);
 	self.Control:SetPoint("LEFT", self, "CENTER", -48, 3);
@@ -872,11 +893,10 @@ function SettingsDropdownControlMixin:Init(initializer)
 	self:EvaluateState();
 end
 
-function SettingsDropdownControlMixin:OnEvent(event, ...)
-	if event == "SETTINGS_HEADER_TEXT_UPDATE" then
-		self.Control.Dropdown:SetSelectionText(self.getSelectionTextFunc);
-		self.Control.Dropdown:UpdateToMenuSelections(self.Control.Dropdown:GetMenuDescription());
-	end
+function SettingsDropdownControlMixin:UpdateSelectionText()
+	local initializer = self:GetElementData();
+	self.Control.Dropdown:SetSelectionText(initializer.getSelectionTextFunc);
+	self.Control.Dropdown:UpdateToMenuSelections(self.Control.Dropdown:GetMenuDescription());
 end
 
 function SettingsDropdownControlMixin:InitDropdown()
@@ -894,8 +914,7 @@ function SettingsDropdownControlMixin:InitDropdown()
 		self.Control:SetSteppersShown(hasOnlyRadioDescriptions);
 	end
 
-	self.Control.Dropdown:SetSelectionText(initializer.getSelectionTextFunc);
-	self.Control.Dropdown:UpdateToMenuSelections(self.Control.Dropdown:GetMenuDescription());
+	self:UpdateSelectionText();
 end
 
 function SettingsDropdownControlMixin:SetupDropdownMenu(button, setting, options, initTooltip, initializer)

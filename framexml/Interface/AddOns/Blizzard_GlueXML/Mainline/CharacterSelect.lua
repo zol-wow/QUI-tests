@@ -647,9 +647,7 @@ function CharacterSelectFrameMixin:OnEvent(event, ...)
 		local swapping = ...;
 		self.autoRealmSwap = swapping;
 	elseif (event == "SUBSCRIPTION_INTERSTITIAL_AVAILABLE") then
-		if not InputUtil.IsGamepadUIEnabled() then
-			SubscriptionInterstitial_ShowSubscriptionPeriod();
-		end
+		SubscriptionInterstitial_ShowSubscriptionPeriod();
 	elseif (event == "ALL_WARBAND_GROUP_SCENES_UPDATED") then
 		-- Clear search to correct visual issues with the camp/map scene when we refresh things.
 		CharacterSelectCharacterFrame:ClearSearch();
@@ -1385,6 +1383,7 @@ function CharacterSelectRewardsButtonMixin:OnClick()
 	SetCVar("hasClickedGlueRewardsButton", true);
 	self:UpdateGlow();
 
+	CatalogShopFrame.isRewardsShopInteraction = true;
 	CatalogShopFrame.shoppingSessionUUIDStr = C_CatalogShop.OpenCatalogShopInteractionFromRewards();
 	CharacterSelect_ToggleStoreUI();
 end
@@ -3288,7 +3287,6 @@ function CharacterSelectFrameMixin:UninitializeGamepad()
 	CharSelectUndeleteCharacterButton:Show();
 	CharacterSelectUI.VisibilityToggleButton:Show();
 	CharacterSelectUI.VisibilityFramesContainer.ListToggle:Show();
-	CharacterSelectUI.VisibilityFramesContainer.ConfigurationWarnings:Show();
 	CharacterSelectCharacterFrame.DeleteCharacterButton:Show();
 
 	CharacterSelectUI.VisibilityFramesContainer.CharacterList.SearchBox.FocusIcon:Hide();

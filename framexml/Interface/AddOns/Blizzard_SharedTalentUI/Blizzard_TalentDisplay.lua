@@ -27,13 +27,7 @@ local SubTypeToColor = {
 TalentDisplayMixin = CreateFromMixins(TalentDisplayAnimationStateControllerMixin);
 
 function TalentDisplayMixin:OnEnter()
-	local spellID = self:GetSpellID();
-	local spell = (spellID ~= nil) and Spell:CreateFromSpellID(spellID) or nil;
-	if spell and not spell:IsSpellEmpty() then
-		self.spellLoadCancel = spell:ContinueWithCancelOnSpellLoad(GenerateFlatClosure(self.SetTooltipInternal, self));
-	else
-		self:SetTooltipInternal();
-	end
+	self:SetTooltipInternal();
 
 	self:OnEnterVisuals();
 
@@ -49,16 +43,6 @@ function TalentDisplayMixin:OnLeave()
 	if self.updateMouseInfoTimer then
 		self.updateMouseInfoTimer:Cancel();
 		self.updateMouseInfoTimer = nil;
-	end
-
-	if self.spellLoadCancel then
-		self.spellLoadCancel();
-		self.spellLoadCancel = nil;
-	end
-
-	if self.overrideSpellLoadCancel then
-		self.overrideSpellLoadCancel();
-		self.overrideSpellLoadCancel = nil;
 	end
 
 	self:OnLeaveVisuals();
@@ -83,7 +67,6 @@ function TalentDisplayMixin:OnRelease()
 	-- We don't do a full reset for efficency. The next time the button is acquired it'll end up being updated.
 
 	self.visualState = nil;
-	self.spellLoadCancel = nil;
 	self.matchType = nil;
 	self.shouldGlow = nil;
 	self.isGhosted = nil;
@@ -306,13 +289,11 @@ function TalentDisplayMixin:AddTooltipInfo(tooltip)
 	if spellID then
 		local overrideSpellID = C_Spell.GetOverrideSpell(spellID);
 		if overrideSpellID ~= spellID then
-			local overrideSpell = Spell:CreateFromSpellID(overrideSpellID);
-			if overrideSpell and not overrideSpell:IsSpellDataCached() then
-				self.overrideSpellLoadCancel = overrideSpell:ContinueWithCancelOnSpellLoad(GenerateFlatClosure(self.SetTooltipInternal, self));
-			elseif strcmputf8i(self:GetName(), overrideSpell:GetSpellName()) ~= 0 then
+			local overrideSpellName = C_Spell.GetSpellName(overrideSpellID);
+			if overrideSpellName and strcmputf8i(self:GetName(), overrideSpellName) ~= 0 then
 				GameTooltip_AddBlankLineToTooltip(tooltip);
 				
-				GameTooltip_AddColoredLine(tooltip, TALENT_BUTTON_TOOLTIP_REPLACED_BY_FORMAT:format(overrideSpell:GetSpellName()), SPELL_LINK_COLOR);
+				GameTooltip_AddColoredLine(tooltip, TALENT_BUTTON_TOOLTIP_REPLACED_BY_FORMAT:format(overrideSpellName), SPELL_LINK_COLOR);
 			end
 		end
 	end

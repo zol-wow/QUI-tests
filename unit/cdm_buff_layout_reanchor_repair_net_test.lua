@@ -61,9 +61,12 @@ assert(not region:find("if iconViewer then", 1, true),
 
 do
     local nativeBar = { Layout = function() end }
+    local ownedBarViewer
+    local refreshes = 0
     local env = setmetatable({
         BuffBarCooldownViewer = nativeBar,
-        QUI_GetCDMViewerFrame = function() return nil end,
+        QUI_GetCDMViewerFrame = function(key) if key == "buffBar" then return ownedBarViewer end end,
+        QUI_HasFrameAnchor = function() return true end,
         C_CooldownViewer = { IsCooldownViewerAvailable = function() return true end },
         C_Timer = { After = function() end },
         InCombatLockdown = function() return false end,
@@ -85,12 +88,64 @@ do
             GetCore = function() return nil end,
             CreateStateTable = function() return {} end,
             CreateDBGetter = function() return function() return nil end end,
+            CanAccessFrame = function(frame)
+                return not frame.CanBeAccessedInContext or frame:CanBeAccessedInContext()
+            end,
+        },
+        CDMBars = {
+            Refresh = function(_, viewer, _, _, key, entries)
+                assert(viewer == ownedBarViewer and key == "trackedBar")
+                assert(#entries == 2 and entries[1].cooldownID == 100 and entries[2].cooldownID == 200)
+                refreshes = refreshes + 1
+            end,
         },
     }
     local chunk = assert(loadfile("QUI_CDM/cdm/cdm_buff_layout.lua"))
     setfenv(chunk, env)
     chunk("QUI_CDM", runtimeNS)
     runtimeNS.CDMBuffLayout.Initialize()
+
+    local canAccess = true
+    local function nativeItem(cooldownID, layoutIndex)
+        return {
+            cooldownID = cooldownID,
+            layoutIndex = layoutIndex,
+            cooldownInfo = { spellID = cooldownID, name = "Native aura" },
+            IsObjectType = function(_, kind) return kind == "Frame" end,
+            Bar = { IsObjectType = function(_, kind) return kind == "StatusBar" end },
+            IsShown = function() return true end,
+        }
+    end
+    local visible = nativeItem(100, 1)
+    local conditional = nativeItem(200, 2)
+    local restricted = setmetatable({
+        CanBeAccessedInContext = function() return canAccess end,
+    }, {
+        __index = function(_, key)
+            assert(canAccess, "layout read a denied native buff bar field: " .. key)
+            return conditional[key]
+        end,
+    })
+    nativeBar.itemFramePool = {
+        EnumerateActive = function()
+            local nextItem = visible
+            return function()
+                local item = nextItem
+                nextItem = item == visible and restricted or nil
+                return item
+            end
+        end,
+    }
+    ownedBarViewer = {}
+    local layout = runtimeNS.CDMBuffLayout
+    layout.LayoutBars()
+    assert(refreshes == 1, "a complete native pool must build the tracked bar layout")
+    canAccess = false
+    layout.LayoutBars()
+    assert(refreshes == 1, "a partially inaccessible pool must preserve the existing tracked bars")
+    canAccess = true
+    layout.LayoutBars()
+    assert(refreshes == 2, "layout must resume when the complete native pool is accessible")
 end
 
 do

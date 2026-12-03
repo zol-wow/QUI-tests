@@ -1893,6 +1893,10 @@ function C_BattleNet.IsBattleNetFriendsListSupported(...) end
 ---@param ... any
 ---@return boolean isFriendTagSupportedForCurrentGameType
 function C_BattleNet.IsFriendTagSupportedForCurrentGameType(friendTag, ...) end
+---@param id? number
+---@param ... any
+---@return boolean isOnSameRealm
+function C_BattleNet.IsGameAccountOnSameRealm(id, ...) end
 ---@param searchInfo? any
 ---@param ... any
 ---@return table friendsData
@@ -9895,6 +9899,9 @@ function C_Mail.GetCraftingOrderMailInfo(inboxIndex, ...) end
 ---@return boolean inboxItemHasMoneyAttached
 function C_Mail.HasInboxMoney(inboxIndex, ...) end
 ---@param ... any
+---@return boolean isCODEnabled
+function C_Mail.IsCODEnabled(...) end
+---@param ... any
 ---@return boolean isCommandPending
 function C_Mail.IsCommandPending(...) end
 ---@param openingAll? boolean
@@ -15754,6 +15761,10 @@ function C_TradeSkillUI.GetTradeSkillDisplayName(skillLineID, ...) end
 ---@return boolean hasFavorites
 function C_TradeSkillUI.HasFavoriteOrderRecipes(...) end
 ---@param recipeID? number
+---@param ... any
+---@return boolean hasNoReagentCost
+function C_TradeSkillUI.HasNoReagentCost(recipeID, ...) end
+---@param recipeID? number
 ---@param itemGUID? string
 ---@param craftingReagents? table
 ---@param ... any
@@ -16599,9 +16610,10 @@ function C_TransmogOutfitInfo.GetOutfitsInfo(...) end
 ---@return number modifierFlags
 function C_TransmogOutfitInfo.GetPendingTransmogCost(...) end
 ---@param slot? any
+---@param option? any
 ---@param ... any
 ---@return boolean state
-function C_TransmogOutfitInfo.GetSecondarySlotState(slot, ...) end
+function C_TransmogOutfitInfo.GetSecondarySlotState(slot, option, ...) end
 ---@param transmogSetID? number
 ---@param slot? any
 ---@param ... any
@@ -16708,9 +16720,10 @@ function C_TransmogOutfitInfo.SetPendingTransmog(slot, type, option, transmogID,
 ---@param ... any
 function C_TransmogOutfitInfo.SetPendingTransmogSheatheCategory(slot, option, category, ...) end
 ---@param slot? any
+---@param option? any
 ---@param state? boolean
 ---@param ... any
-function C_TransmogOutfitInfo.SetSecondarySlotState(slot, state, ...) end
+function C_TransmogOutfitInfo.SetSecondarySlotState(slot, option, state, ...) end
 ---@param slot? any
 ---@param option? any
 ---@param ... any

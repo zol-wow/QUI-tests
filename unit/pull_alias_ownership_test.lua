@@ -19,6 +19,7 @@ local function session(loaded)
         return { Hide = function() end, RegisterEvent = function() end, SetScript = function() end }
     end
     env.ChatFrameConstants = { MaxRememberedWhisperTargets = 0 }
+    env.CVarCallbackRegistry = { RegisterCallback = function() end }
     env.ChatTypeInfo, env.ChatTypeGroup = {}, {}
     env.MAXEMOTEINDEX = 0
     env.DevTools_AddMessageHandler = function() end

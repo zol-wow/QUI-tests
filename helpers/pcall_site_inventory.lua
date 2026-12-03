@@ -5,6 +5,7 @@
 return {
     "QUI_ActionBars/actionbars/actionbars_helpers.lua::2",
     "QUI_ActionBars/actionbars/actionbars_layout.lua::4",
+    "QUI_ActionBars/actionbars/actionbars_uprank.lua::1",
     "QUI_ActionBars/actionbars/actionbars_usability.lua::3",
     "QUI_ActionBars/actionbars/settings/action_bars_preview_driver.lua::2",
     "QUI_ActionBars/actionbars/totems.lua::4",
@@ -35,7 +36,7 @@ return {
     "QUI_Chat/chat/settings/chat_frame1_provider.lua::3",
     "QUI_DamageMeter/damage_meter/damage_meter.lua::6",
     "QUI_Debug/aura_probe.lua::3",
-    "QUI_Debug/cdm_debug.lua::22",
+    "QUI_Debug/cdm_debug.lua::21",
     "QUI_Debug/editmode_diagnose.lua::1",
     "QUI_Debug/memaudit.lua::13",
     "QUI_Debug/performance.lua::6",

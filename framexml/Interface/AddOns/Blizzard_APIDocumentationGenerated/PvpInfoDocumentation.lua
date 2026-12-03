@@ -358,6 +358,15 @@ local PvpInfo =
 			},
 		},
 		{
+			Name = "GetCurrentPVPSeasonJourneyFactionID",
+			Type = "Function",
+
+			Returns =
+			{
+				{ Name = "currentPVPSeasonJourneyFactionID", Type = "number", Nilable = true },
+			},
+		},
+		{
 			Name = "GetCustomVictoryStatID",
 			Type = "Function",
 
@@ -482,16 +491,6 @@ local PvpInfo =
 			Returns =
 			{
 				{ Name = "deserterPenalty", Type = "RatedMatchDeserterPenalty", Nilable = true },
-			},
-		},
-		{
-			Name = "GetPVPSeasonRewardAchievementID",
-			Type = "Function",
-			MayReturnNothing = true,
-
-			Returns =
-			{
-				{ Name = "achievementID", Type = "number", Nilable = false },
 			},
 		},
 		{
@@ -954,6 +953,36 @@ local PvpInfo =
 			Returns =
 			{
 				{ Name = "isBrawlSoloShuffle", Type = "bool", Nilable = false },
+			},
+		},
+		{
+			Name = "IsFactionForAnyPVPSeasonJourney",
+			Type = "Function",
+			SecretArguments = "AllowedWhenUntainted",
+
+			Arguments =
+			{
+				{ Name = "factionID", Type = "number", Nilable = false },
+			},
+
+			Returns =
+			{
+				{ Name = "isFactionForAnyPVPSeasonJourney", Type = "bool", Nilable = false },
+			},
+		},
+		{
+			Name = "IsFactionForCurrentPVPSeasonJourney",
+			Type = "Function",
+			SecretArguments = "AllowedWhenUntainted",
+
+			Arguments =
+			{
+				{ Name = "factionID", Type = "number", Nilable = false },
+			},
+
+			Returns =
+			{
+				{ Name = "isFactionForCurrentPVPSeasonJourney", Type = "bool", Nilable = false },
 			},
 		},
 		{

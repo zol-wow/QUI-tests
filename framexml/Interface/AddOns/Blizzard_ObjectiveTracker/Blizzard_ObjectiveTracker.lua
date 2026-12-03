@@ -16,6 +16,11 @@ function ObjectiveTrackerFrameMixin:OnLoad()
 	self:RegisterEvent("ZONE_CHANGED_NEW_AREA");
 	self:RegisterEvent("ZONE_CHANGED");
 	self:RegisterEvent("QUEST_ACCEPTED");
+	self:RegisterEvent("ENTERED_TRAINING_ROOM");
+	self:RegisterEvent("EXITED_TRAINING_ROOM");
+
+	EventRegistry:RegisterCallback("EditMode.Enter", self.Update, self);
+	EventRegistry:RegisterCallback("EditMode.Exit", self.Update, self);
 
 	self:RegisterForTransitions();
 end
@@ -36,6 +41,8 @@ function ObjectiveTrackerFrameMixin:OnEvent(event, ...)
 				C_QuestLog.AddQuestWatch(questID);
 			end
 		end
+	elseif event == "ENTERED_TRAINING_ROOM" or event == "EXITED_TRAINING_ROOM" then
+		self:Update();
 	end
 end
 
@@ -60,6 +67,13 @@ function ObjectiveTrackerFrameMixin:UpdateHeaderPosition()
 end
 
 function ObjectiveTrackerFrameMixin:Update(dirtyUpdate)
+	local isInTrainingRoom = C_TrainingRoom and C_TrainingRoom.IsInTrainingRoom();
+	local isEditModeActive = EditModeManagerFrame:IsEditModeActive();
+	if isInTrainingRoom and not isEditModeActive then
+		self:Hide();
+		return false;
+	end
+
 	if not self:ShouldShowHeader() then
 		self.Header:Hide();
 		return false;

@@ -1,5 +1,4 @@
-<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/
-..\..\Blizzard_SharedXML\UI.xsd">
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
 	<CheckButton name="PetActionButtonTemplate" inherits="QuickKeybindButtonTemplate, SecureFrameTemplate, SmallActionButtonTemplate" mixin="PetActionButtonMixin" virtual="true">
 		<Layers>
 			<Layer level="OVERLAY">
@@ -26,7 +25,6 @@
 			<OnReceiveDrag method="PetActionButtonMixin_OnReceiveDrag"/>
 			<OnEnter method="PetActionButtonMixin_OnEnter"/>
 			<OnLeave method="PetActionButtonMixin_OnLeave"/>
-			<OnUpdate method="PetActionButtonMixin_OnUpdate"/>
 		</Scripts>
 	</CheckButton>
 

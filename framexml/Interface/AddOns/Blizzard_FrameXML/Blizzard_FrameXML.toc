@@ -17,6 +17,7 @@
 ## Dep: Blizzard_ManagedFrameSystem
 ## Dep: Blizzard_MirrorTimer [AllowLoadGameType classic]
 ## Dep: Blizzard_GamepadSoftCursor [AllowLoadGameType mainline]
+## BindingsFile: Bindings_[Game].xml
 ## LoadFirst: 1
 Shared\Localization.lua
 AchievementDisplayFrame.lua [AllowLoadGameType mainline]

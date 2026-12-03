@@ -283,7 +283,7 @@ local SpellBook =
 
 			Returns =
 			{
-				{ Name = "description", Type = "string", Nilable = false, Documentation = { "May be empty if spell's data isn't loaded yet; Listen for SPELL_TEXT_UPDATE event, or use SpellMixin to load asynchronously" } },
+				{ Name = "description", Type = "string", Nilable = false, Documentation = { "May be empty if the spell has no description" } },
 			},
 		},
 		{
@@ -390,7 +390,7 @@ local SpellBook =
 			Returns =
 			{
 				{ Name = "name", Type = "string", Nilable = false },
-				{ Name = "subName", Type = "string", Nilable = false, Documentation = { "May be empty if spell's data isn't loaded yet; Listen for SPELL_TEXT_UPDATE event, or use SpellMixin to load asynchronously" } },
+				{ Name = "subName", Type = "string", Nilable = false, Documentation = { "May be empty if the spell has no subtext" } },
 			},
 		},
 		{
@@ -1017,7 +1017,7 @@ local SpellBook =
 				{ Name = "spellID", Type = "number", Nilable = true, Documentation = { "May be nil if item is not a spell; Will be the overriding spellID if spell is overriden, otherwise will match actionID" } },
 				{ Name = "itemType", Type = "SpellBookItemType", Nilable = false },
 				{ Name = "name", Type = "string", Nilable = false },
-				{ Name = "subName", Type = "string", Nilable = false, Documentation = { "May be empty if flyout, or if spell's data isn't loaded yet; Listen for SPELL_TEXT_UPDATE event, or use SpellMixin to load asynchronously" } },
+				{ Name = "subName", Type = "string", Nilable = false, Documentation = { "May be empty if flyout, or if the spell has no subtext" } },
 				{ Name = "iconID", Type = "fileID", Nilable = false },
 				{ Name = "isPassive", Type = "bool", Nilable = false, Documentation = { "True if the item is a passive spell; Will always be false if it is not a spell" } },
 				{ Name = "isOffSpec", Type = "bool", Nilable = false, Documentation = { "True if the item belongs to a non-active specialization" } },

@@ -209,10 +209,29 @@ function ActionBar_PageDown()
 	C_ActionBar.SetActionBarPage(prevPage);
 end
 
+local BUTTON_SHOWN_ONLY_EVENTS = tInvert({ "ACTIONBAR_UPDATE_COOLDOWN", "PLAYER_MOUNT_DISPLAY_CHANGED" });
+local ACTION_SHOWN_ONLY_EVENTS = tInvert({ "LOSS_OF_CONTROL_ADDED", "LOSS_OF_CONTROL_UPDATE", "SPELL_UPDATE_ICON" });
+
+local SPELLCAST_EVENTS = tInvert({
+	"UNIT_SPELLCAST_INTERRUPTED",
+	"UNIT_SPELLCAST_SUCCEEDED",
+	"UNIT_SPELLCAST_START",
+	"UNIT_SPELLCAST_STOP",
+	"UNIT_SPELLCAST_CHANNEL_START",
+	"UNIT_SPELLCAST_CHANNEL_STOP",
+	"UNIT_SPELLCAST_RETICLE_TARGET",
+	"UNIT_SPELLCAST_RETICLE_CLEAR",
+	"UNIT_SPELLCAST_EMPOWER_START",
+	"UNIT_SPELLCAST_EMPOWER_STOP",
+	"UNIT_SPELLCAST_SENT",
+	"UNIT_SPELLCAST_FAILED",
+});
+
 ActionBarButtonEventsFrameMixin = {};
 
 function ActionBarButtonEventsFrameMixin:OnLoad()
 	self.frames = {};
+	self.shownFrames = {};
 	self:RegisterEvent("PLAYER_ENTERING_WORLD");
 	self:RegisterEvent("ACTIONBAR_SLOT_CHANGED");
 	self:RegisterEvent("UPDATE_BINDINGS");
@@ -230,7 +249,8 @@ end
 
 function ActionBarButtonEventsFrameMixin:OnEvent(event, ...)
 	-- pass event down to the buttons
-	for k, frame in pairs(self.frames) do
+	local frames = BUTTON_SHOWN_ONLY_EVENTS[event] and self.shownFrames or self.frames;
+	for k, frame in pairs(frames) do
 		frame:OnEvent(event, ...);
 	end
 end
@@ -245,6 +265,14 @@ function ActionBarButtonEventsFrameMixin:RegisterFrame(frame)
 	tinsert(self.frames, frame);
 end
 
+function ActionBarButtonEventsFrameMixin:RegisterShownFrame(frame)
+	self.shownFrames[frame] = frame;
+end
+
+function ActionBarButtonEventsFrameMixin:UnregisterShownFrame(frame)
+	self.shownFrames[frame] = nil;
+end
+
 function ActionBarButtonEventsFrameMixin:ForEachFrame(func)
 	for k, frame in pairs(self.frames) do
 		func(frame);
@@ -255,6 +283,7 @@ ActionBarActionEventsFrameMixin = {};
 
 function ActionBarActionEventsFrameMixin:OnLoad()
 	self.frames = {};
+	self.shownFrames = {};
 	--self:RegisterEvent("ACTIONBAR_UPDATE_USABLE");		replaced with ACTION_USABLE_CHANGED
 	self:RegisterEvent("SPELL_UPDATE_CHARGES");
 	self:RegisterEvent("UPDATE_INVENTORY_ALERTS");
@@ -298,33 +327,13 @@ function ActionBarActionEventsFrameMixin:OnLoad()
 	end);
 end
 
-
-function ActionBarActionEventsFrameMixin:IsSpellcastEvent(event)
-	if ( event == "UNIT_SPELLCAST_INTERRUPTED" or
-	event == "UNIT_SPELLCAST_SUCCEEDED" or
-	event == "UNIT_SPELLCAST_START" or
-	event == "UNIT_SPELLCAST_STOP" or
-	event == "UNIT_SPELLCAST_CHANNEL_START" or
-	event == "UNIT_SPELLCAST_CHANNEL_STOP" or
-	event == "UNIT_SPELLCAST_RETICLE_TARGET" or
-	event == "UNIT_SPELLCAST_RETICLE_CLEAR" or
-	event == "UNIT_SPELLCAST_EMPOWER_START" or
-	event == "UNIT_SPELLCAST_EMPOWER_STOP" or
-	event == "UNIT_SPELLCAST_SENT" or
-	event == "UNIT_SPELLCAST_FAILED") then
-		return true;
-	else
-		return false;
-	end
-end
-
 function ActionBarActionEventsFrameMixin:OnEvent(event, ...)
 	if ( event == "UNIT_INVENTORY_CHANGED" ) then
 		local unit = ...;
 		if ( unit == "player" and self.tooltipOwner and GameTooltip:GetOwner() == self.tooltipOwner ) then
 			self.tooltipOwner:SetTooltip();
 		end
-	elseif ( self:IsSpellcastEvent(event) ) then
+	elseif SPELLCAST_EVENTS[event] then
 		for k, frame in pairs(self.frames) do
 			local spellID;
 			local unit = ...;
@@ -336,6 +345,13 @@ function ActionBarActionEventsFrameMixin:OnEvent(event, ...)
 			end
 
 			if (unit == "player" and frame:MatchesActiveButtonSpellID(spellID)) then
+				frame:OnEvent(event, ...);
+			end
+		end
+	elseif ACTION_SHOWN_ONLY_EVENTS[event] then
+		local actionFrames = self.frames;
+		for frame in pairs(self.shownFrames) do
+			if actionFrames[frame] then
 				frame:OnEvent(event, ...);
 			end
 		end
@@ -352,6 +368,14 @@ end
 
 function ActionBarActionEventsFrameMixin:UnregisterFrame(frame)
 	self.frames[frame] = nil;
+end
+
+function ActionBarActionEventsFrameMixin:RegisterShownFrame(frame)
+	self.shownFrames[frame] = frame;
+end
+
+function ActionBarActionEventsFrameMixin:UnregisterShownFrame(frame)
+	self.shownFrames[frame] = nil;
 end
 
 ActionBarButtonUpdateFrameMixin = {};
@@ -498,6 +522,9 @@ function ActionBarActionButtonMixin:OnLoad()
 	self.QuickKeybindHighlightTexture:SetSize(46, 45);
 
 	ActionButton_UpdateCooldownNumberHidden(self);
+
+	local onCooldownDone = GenerateClosure(self.RefreshSpellAlert, self);
+	self.cooldown:SetScript("OnCooldownDone", onCooldownDone);
 end
 
 function ActionBarActionButtonMixin:UpdateHotkeys(actionButtonType)
@@ -894,14 +921,36 @@ end
 function ActionBarActionButtonMixin:UpdateSpellAlert()
 	local spellType, id, subType  = GetActionInfo(self.action);
 
-	local show = (spellType == "spell" or spellType == "macro") and C_SpellActivationOverlay.IsSpellOverlayed(id);
-	if show then
+	self.spellAlertRequested = (spellType == "spell" or spellType == "macro") and C_SpellActivationOverlay.IsSpellOverlayed(id);
+	self:RefreshSpellAlert();
+
+	self:EvaluateTutorials(spellType, id);
+end
+
+function ActionBarActionButtonMixin:RequestSpellAlert()
+	self.spellAlertRequested = true;
+	self:RefreshSpellAlert();
+end
+
+function ActionBarActionButtonMixin:ClearSpellAlertRequest()
+	self.spellAlertRequested = false;
+	self:RefreshSpellAlert();
+end
+
+-- A requested alert is hidden while the action's own cooldown is active; the global cooldown does not count.
+function ActionBarActionButtonMixin:RefreshSpellAlert()
+	local showAlert = false;
+	if self.spellAlertRequested then
+		local ignoreGCD = true;
+		local cooldownDuration = C_ActionBar.GetActionCooldownDuration(self.action, ignoreGCD);
+		showAlert = not cooldownDuration:IsActive();
+	end
+
+	if showAlert then
 		ActionButtonSpellAlertManager:ShowAlert(self);
 	else
 		ActionButtonSpellAlertManager:HideAlert(self);
 	end
-
-	self:EvaluateTutorials(spellType, id);
 end
 
 function ActionBarActionButtonMixin:UpdateAssistedCombatRotationFrame()
@@ -992,6 +1041,7 @@ function ActionBarActionButtonMixin:OnEvent(event, ...)
 		ActionButton_UpdateCooldown(self);
 	elseif ( event == "ACTIONBAR_UPDATE_COOLDOWN" or event == "LOSS_OF_CONTROL_ADDED" ) then
 		ActionButton_UpdateCooldown(self);
+		self:RefreshSpellAlert();
 		-- Update tooltip
 		if ( GameTooltip:GetOwner() == self ) then
 			self:SetTooltip();
@@ -1020,27 +1070,29 @@ function ActionBarActionButtonMixin:OnEvent(event, ...)
 	elseif ( event == "SPELL_ACTIVATION_OVERLAY_GLOW_SHOW" ) then
 		local actionType, id, subType = GetActionInfo(self.action);
 		if ( actionType == "spell" and id == arg1 ) then
-			ActionButtonSpellAlertManager:ShowAlert(self);
+			self:RequestSpellAlert();
 		elseif ( actionType == "macro" and subType == "spell" ) then
 			if ( id == arg1 ) then
-				ActionButtonSpellAlertManager:ShowAlert(self);
+				self:RequestSpellAlert();
 			end
 		elseif (actionType == "flyout" and FlyoutHasSpell(id, arg1)) then
-			ActionButtonSpellAlertManager:ShowAlert(self);
+			self:RequestSpellAlert();
 		end
 	elseif ( event == "SPELL_ACTIVATION_OVERLAY_GLOW_HIDE" ) then
 		local actionType, id, subType = GetActionInfo(self.action);
 		if ( actionType == "spell" and id == arg1 ) then
-			ActionButtonSpellAlertManager:HideAlert(self);
+			self:ClearSpellAlertRequest();
 		elseif ( actionType == "macro" and subType == "spell" ) then
 			if (id == arg1 ) then
-				ActionButtonSpellAlertManager:HideAlert(self);
+				self:ClearSpellAlertRequest();
 			end
 		elseif (actionType == "flyout" and FlyoutHasSpell(id, arg1)) then
-			ActionButtonSpellAlertManager:HideAlert(self);
+			self:ClearSpellAlertRequest();
 		end
 	elseif ( event == "SPELL_UPDATE_CHARGES" ) then
 		self:UpdateCount();
+		-- Spending the last charge can put the action on cooldown without a cooldown event.
+		self:RefreshSpellAlert();
 	elseif ( event == "UPDATE_SUMMONPETS_ACTION" ) then
 		local actionType, id = GetActionInfo(self.action);
 		if (actionType == "summonpet") then
@@ -1110,9 +1162,17 @@ function ActionBarActionButtonMixin:SetTooltip()
 	end
 	if ( GameTooltip:SetAction(self.action) ) then
 		self.UpdateTooltip = self.SetTooltip;
+		if ( ActionBarActionButtonMixin.AddOverrideTooltipInfo(self) ) then
+			GameTooltip:Show();
+		end
 	else
 		self.UpdateTooltip = nil;
 	end
+end
+
+-- Overridden for various game flavors. Return true if lines were added so the tooltip is re-shown to resize.
+function ActionBarActionButtonMixin:AddOverrideTooltipInfo()
+	return false;
 end
 
 function ActionBarActionButtonMixin:CheckNeedsUpdate()
@@ -1164,6 +1224,7 @@ function ActionBarActionButtonMixin:OnUpdate(elapsed)
 end
 
 function ActionBarActionButtonMixin:OnShow()
+	self:RegisterShownEvents();
 	self:CheckNeedsUpdate();
 	if self.action then
 		self:Update();
@@ -1179,6 +1240,17 @@ function ActionBarActionButtonMixin:OnHide()
 	if self.action then
 		self:UnregisterActionBarButtonCheckFrames(self.action);
 	end
+	self:UnregisterShownEvents();
+end
+
+function ActionBarActionButtonMixin:RegisterShownEvents()
+	ActionBarButtonEventsFrame:RegisterShownFrame(self);
+	ActionBarActionEventsFrame:RegisterShownFrame(self);
+end
+
+function ActionBarActionButtonMixin:UnregisterShownEvents()
+	ActionBarButtonEventsFrame:UnregisterShownFrame(self);
+	ActionBarActionEventsFrame:UnregisterShownFrame(self);
 end
 
 function ActionBarActionButtonMixin:SpellFXEnabled()
@@ -1207,6 +1279,11 @@ end
 
 function ActionBarActionButtonMixin:PlaySpellCastAnim(actionButtonCastType, progressToCurrentElapsed)
 	if (not self:SpellFXEnabled()) then
+		return;
+	end
+
+	-- Re-running Setup on a playing anim restarts it, which flickers on buttons that refresh often (Single-Button Assistant).
+	if (progressToCurrentElapsed and self.actionButtonCastType == actionButtonCastType and self.SpellCastAnimFrame.Fill.CastingAnim:IsPlaying()) then
 		return;
 	end
 
@@ -1412,12 +1489,12 @@ function ActionBarActionButtonMixin:TriggerSecureClick(button, down)
 	SecureActionButton_OnClick(self, button, down, isKeyPress, isSecureAction);
 end
 
-function ActionBarActionButtonMixin:HandleInsufficientResourceFlash(down) 
+function ActionBarActionButtonMixin:HandleInsufficientResourceFlash(down)
 	if down and C_GameRules.IsGameRuleActive(Enum.GameRule.FlashActionButtonOnInsufficientResource) and self.action then
 		if IsActionLackingRequirements(self.action) then
 			if not self.InsufficientResourceFlash:IsShown() then
 				self.InsufficientResourceFlash:Show();
-				C_Timer.After(0.5, function() 
+				C_Timer.After(0.5, function()
 					self.InsufficientResourceFlash:Hide();
 				end);
 			end
@@ -1499,6 +1576,8 @@ function ActionBarActionButtonMixin:OnEnter()
 	end
 
 	C_ActionBar.EnterActionButton(self.action);
+
+	EventRegistry:TriggerEvent("ActionButton.OnEnter", self);
 end
 
 function ActionBarActionButtonMixin:OnLeave()
@@ -1510,6 +1589,8 @@ function ActionBarActionButtonMixin:OnLeave()
 	end
 
 	C_ActionBar.LeaveActionButton(self.action);
+
+	EventRegistry:TriggerEvent("ActionButton.OnLeave", self);
 end
 
 -- Override for BaseActionButtonInfoMixin.
@@ -1750,7 +1831,7 @@ end
 function BaseActionButtonMixin:UpdateFlyoutPopup(actionType)
 	if actionType == "flyout" and SpellFlyout then
 		self:SetPopup(SpellFlyout);
-	else
+	elseif not EditModeManagerFrame:IsEditModeActive() then -- Edit mode fakes flyout previewing, don't clear it here.
 		self:ClearPopup();
 	end
 end
@@ -1858,8 +1939,6 @@ function ActionButtonCastingAnimFrameMixin:Setup(actionButtonCastType, progressT
 	local castingAnim = self.Fill.CastingAnim;
 	local finishCastAnim = self.EndBurst.FinishCastAnim;
 
-	local castingAnimCurrentElapsed = castingAnim:GetElapsed();
-
 	castingAnim:Stop();
 	finishCastAnim:Stop();
 	self:SetupAnimAtlases(isChannelCast);
@@ -1874,8 +1953,9 @@ function ActionButtonCastingAnimFrameMixin:Setup(actionButtonCastType, progressT
 
 	castingAnim.CastFillTranslation:SetDuration(totalTimeInSeconds);
 
-	if (progressToCurrentElapsed) then
-		castingAnim:Play(false, castingAnimCurrentElapsed);
+	if (progressToCurrentElapsed and startTime) then
+		local castElapsed = GetTime() - (startTime / 1000);
+		castingAnim:Play(false, castElapsed);
 	else
 		castingAnim:Play();
 	end
@@ -1892,7 +1972,7 @@ function ActionButtonCastingAnimFrameMixin:OnHide()
 end
 
 function ActionButtonCastingAnimFrameMixin:GetCooldownFrameAlpha()
-	return 1;
+	return 0.64;
 end
 
 function ActionButtonCastingAnimFrameMixin:FinishAnimAndPlayBurst()

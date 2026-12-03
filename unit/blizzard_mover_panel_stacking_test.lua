@@ -138,6 +138,9 @@ local containerEnvironment = setmetatable({
     ContainerFrame_GetExtendedPriceString = function() return false end,
     ItemLocation = { CreateFromBagAndSlot = function() return {} end },
     BankUtil_IsAccountBankDepositRefundable = function() return false end,
+    ItemButtonUtil = { MarkItemSelectionFromBag = noop, ClearPendingItemSelectionSource = noop },
+    C_Spell = { TargetSpellIsEnchanting = function() return false end },
+    EventRegistry = { TriggerEvent = noop },
     BankFrame = { GetActiveBankType = noop },
     StackSplitFrame = { Hide = noop },
     C_Container = { UseContainerItem = function(bag, slot)

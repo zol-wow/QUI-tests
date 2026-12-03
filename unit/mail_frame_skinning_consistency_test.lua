@@ -35,13 +35,19 @@ assertContains(mailXml, "<Size x=\"305\" y=\"45\"/>",
     "local FrameXML must keep mail rows at the audited height")
 assertContains(mailXml, "<Anchor point=\"TOPLEFT\" x=\"13\" y=\"-70\"/>",
     "local FrameXML must keep the first inbox row at the audited offset")
-assertContains(mailXml, "<Anchor point=\"BOTTOMLEFT\" x=\"14\" y=\"10\"/>",
+local prevPage = assert(mailXml:match('<Button parentKey="PrevPageButton" mixin="InboxPrevPageMixin">.-</Button>'),
+    "local FrameXML must expose the previous-page button")
+local nextPage = assert(mailXml:match('<Button parentKey="NextPageButton" mixin="InboxNextPageMixin">.-</Button>'),
+    "local FrameXML must expose the next-page button")
+assertContains(prevPage, '<Anchor point="BOTTOMLEFT" x="14" y="10"/>',
     "local FrameXML must keep the previous-page button at the audited offset")
-assertContains(mailXml, "<Anchor point=\"BOTTOMRIGHT\" x=\"-14\" y=\"10\"/>",
+assertContains(nextPage, '<Anchor point="BOTTOMRIGHT" x="-14" y="10"/>',
     "local FrameXML must keep the next-page button at the audited offset")
-assertContains(mailXml, "<Size x=\"32\" y=\"32\"/>",
-    "local FrameXML must keep inbox page buttons at the audited hitbox size")
-assertContains(mailXml, "<Button name=\"OpenAllMail\" parentKey=\"OpenAllMail\" text=\"OPEN_ALL_MAIL_BUTTON\"",
+assertContains(prevPage, '<Size x="32" y="32"/>',
+    "local FrameXML must keep the previous-page button at the audited hitbox size")
+assertContains(nextPage, '<Size x="32" y="32"/>',
+    "local FrameXML must keep the next-page button at the audited hitbox size")
+assertContains(mailXml, '<Button name="OpenAllMail" parentKey="OpenAllMail" text="OPEN_ALL_MAIL_BUTTON"',
     "local FrameXML must expose the inbox Open All button")
 assertContains(mailXml, "<EditBox name=\"SendMailBodyEditBox\"",
     "local FrameXML must expose the send body editbox")
@@ -100,9 +106,7 @@ for _, needle in ipairs({
     "SkinMailIconButton(_G.OpenMailLetterButton",
     "SkinMailIconButton(_G.OpenMailMoneyButton",
     "local function HookMailRefreshes()",
-    "hooksecurefunc(\"InboxFrame_Update\", SkinMailItems)",
     "hooksecurefunc(\"SendMailFrame_Update\", SkinSendMailControls)",
-    "hooksecurefunc(\"OpenMail_Update\", SkinOpenMailFrame)",
     "hooksecurefunc(_G.InboxFrame, \"Update\", SkinMailItems)",
     "hooksecurefunc(_G.OpenMailFrame, \"Update\", SkinOpenMailFrame)",
     "SkinBase.OnAddOnLoaded(\"Blizzard_MailFrame\", SkinMail, 0)",
@@ -141,6 +145,13 @@ for _, needle in ipairs({
     "LowerFrameBackdrop(frame)",
 }) do
     assertContains(mail, needle, "Mail artwork skinning must include: " .. needle)
+end
+
+for _, needle in ipairs({
+    "hooksecurefunc(\"InboxFrame_Update\", SkinMailItems)",
+    "hooksecurefunc(\"OpenMail_Update\", SkinOpenMailFrame)",
+}) do
+    assertContains(mail, needle, "Legacy Mail skinning must include: " .. needle)
 end
 
 assertAbsent(mail, "SkinBase.SkinButton(button, { font = false })",

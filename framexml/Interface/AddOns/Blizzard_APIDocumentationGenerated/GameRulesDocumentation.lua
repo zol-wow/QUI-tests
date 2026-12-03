@@ -409,6 +409,12 @@ local GameRules =
 	Events =
 	{
 		{
+			Name = "AccountUsingSdModelsChanged",
+			Type = "Event",
+			LiteralName = "ACCOUNT_USING_SD_MODELS_CHANGED",
+			SynchronousEvent = true,
+		},
+		{
 			Name = "ActiveGameModeUpdated",
 			Type = "Event",
 			LiteralName = "ACTIVE_GAME_MODE_UPDATED",
@@ -435,6 +441,12 @@ local GameRules =
 			},
 		},
 		{
+			Name = "ExperiencePresetAccountDataChanged",
+			Type = "Event",
+			LiteralName = "EXPERIENCE_PRESET_ACCOUNT_DATA_CHANGED",
+			SynchronousEvent = true,
+		},
+		{
 			Name = "GameModeDisplayInfoUpdated",
 			Type = "Event",
 			LiteralName = "GAME_MODE_DISPLAY_INFO_UPDATED",
@@ -455,12 +467,6 @@ local GameRules =
 			Name = "GameRulesChanged",
 			Type = "Event",
 			LiteralName = "GAME_RULES_CHANGED",
-			SynchronousEvent = true,
-		},
-		{
-			Name = "SettingsHeaderTextUpdate",
-			Type = "Event",
-			LiteralName = "SETTINGS_HEADER_TEXT_UPDATE",
 			SynchronousEvent = true,
 		},
 	},

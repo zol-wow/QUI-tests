@@ -239,16 +239,15 @@ assert(Skin.GetBackdrop(row), "recent achievement rows must have QUI surfaces")
 -- Use the actual native hover/leave implementations, including selected-row behavior.
 local nativeFile = assert(io.open("tests/framexml/Interface/AddOns/Blizzard_AchievementUI/Mainline/Blizzard_AchievementUI.lua"))
 local nativeSource = nativeFile:read("*a"); nativeFile:close()
-local start = nativeSource:find("function AchievementTemplateMixin:SetHighlightShown(", 1, true)
-    or assert(nativeSource:find("function AchievementTemplateMixin:OnEnter()", 1, true))
+local start = assert(nativeSource:find("function AchievementTemplateMixin:SetHighlightShown(shown)", 1, true))
 local stop = assert(nativeSource:find("function AchievementTemplateMixin:UpdatePlusMinusTexture()", start, true))
 assert(loadstring(nativeSource:sub(start, stop - 1)))()
 local events = 0
 _G.EventRegistry = {TriggerEvent = function() events = events + 1 end}
 row.id = 123
 local selected = false
-row.GetElementData = function() return {selected = selected} end
 row.SetHighlightShown = _G.AchievementTemplateMixin.SetHighlightShown
+row.IsSelected = function() return selected end
 row:SetScript("OnEnter", _G.AchievementTemplateMixin.OnEnter)
 row:SetScript("OnLeave", _G.AchievementTemplateMixin.OnLeave)
 row:Fire("OnEnter")
@@ -266,7 +265,7 @@ row:Fire("OnEnter"); row:Fire("OnLeave")
 assert(row.Highlight:IsShown(), "selected achievement must retain its native highlight visibility")
 _G.AchievementTemplateMixin.Saturate(row)
 assert(Skin.GetBackdrop(row.Highlight) == hover, "pooled refresh must reuse the QUI hover surface")
-row.GetElementData = false
+row.IsSelected = false
 
 assert(Skin.GetBackdrop(filters.SearchBox) and Skin.GetBackdrop(filters.FilterDropdown), "search and filter must share QUI control styling")
 local fr, fg, fb = filters.FilterDropdown.Text:GetTextColor()

@@ -51,4 +51,54 @@ assert(Helpers.SafeToString(s, nil) == "",    "SafeToString(secret, nil) returns
 assert(Helpers.SafeToString(42, "") == "42",  "SafeToString(number) [utils.lua:135]")
 assert(Helpers.SafeToString(true, "") == "true", "SafeToString(bool) [utils.lua:135]")
 
+do
+    assert(loadfile("QUI_ActionBars/actionbars/actionbars_env.lua"))("QUI", ns)
+    local actionBars = ns.ActionBarsEnv
+    actionBars.ActionBarsOwned = {}
+    actionBars.Helpers = Helpers
+    actionBars.GetDB = function() return { global = { glowSource = "QUI" } } end
+    assert(loadfile("QUI_ActionBars/actionbars/actionbars_skinning.lua"))("QUI", ns)
+
+    local readable, queued, touches = false, nil, 0
+    local alert = { shown = true, alpha = 1 }
+    function alert:CanBeAccessedInContext() return readable end
+    function alert:Show() self.shown = true end
+    function alert:Hide()
+        touches = touches + 1
+        self.shown = false
+    end
+    function alert:SetAlpha(alpha)
+        touches = touches + 1
+        self.alpha = alpha
+    end
+    hooksecurefunc = function(frame, method, callback)
+        assert(frame == alert and method == "Show", "only the native alert show should be hooked")
+        local original = frame[method]
+        frame[method] = function(self)
+            original(self)
+            callback(self)
+        end
+    end
+    C_Timer = { After = function(_, callback) queued = callback end }
+    InCombatLockdown = function() return false end
+
+    local button = { SpellActivationAlert = alert }
+    actionBars.SuppressButtonProcVisuals(button)
+    assert(touches == 0 and alert.shown and alert.alpha == 1, "restricted actionbar alert stays untouched")
+    alert:Show()
+    assert(queued == nil, "restricted actionbar alert does not install a show hook")
+
+    readable = true
+    actionBars.SuppressButtonProcVisuals(button)
+    assert(touches == 2 and not alert.shown and alert.alpha == 0, "accessible actionbar alert is suppressed")
+    alert:Show()
+    queued()
+    assert(touches == 4 and not alert.shown, "accessible deferred suppression still works")
+
+    alert:Show()
+    readable = false
+    queued()
+    assert(touches == 4 and alert.shown, "deferred suppression rechecks native access")
+end
+
 print("OK: helpers_secret_guards_behavior_test")

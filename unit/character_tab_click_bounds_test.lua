@@ -12,6 +12,9 @@ assert(loadstring(assert(native:match("(CHARACTER_FRAME_TAB = %b{})"))))()
 dofile("tests/framexml/Interface/AddOns/Blizzard_UIPanels_Game/Shared/CharacterFrameTabAPI.lua")
 _G.CharacterFrameMixin = {}
 _G.min = math.min
+assert(loadstring(assert(native:match("(CHARACTER_FRAME_TAB = %b{})"))))()
+assert(loadfile("tests/framexml/Interface/AddOns/Blizzard_UIPanels_Game/Shared/CharacterFrameTabAPI.lua"))()
+function frame:GetTab(index) return self.Tabs[index] end
 assert(loadstring("local function CompareFrameSize(a,b) return a:GetWidth() > b:GetWidth() end\n" .. bounds))()
 local nativeSort = table.sort
 local nativeSorting = false

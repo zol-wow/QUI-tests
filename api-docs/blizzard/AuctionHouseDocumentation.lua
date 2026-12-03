@@ -1360,6 +1360,12 @@ local AuctionHouse =
 			SynchronousEvent = true,
 		},
 		{
+			Name = "CommodityPriceUnavailableSelfFound",
+			Type = "Event",
+			LiteralName = "COMMODITY_PRICE_UNAVAILABLE_SELF_FOUND",
+			SynchronousEvent = true,
+		},
+		{
 			Name = "CommodityPriceUpdated",
 			Type = "Event",
 			LiteralName = "COMMODITY_PRICE_UPDATED",
@@ -1642,6 +1648,8 @@ local AuctionHouse =
 				{ Name = "itemLevel", Type = "number", Nilable = false, Default = 0 },
 				{ Name = "itemSuffix", Type = "number", Nilable = false, Default = 0 },
 				{ Name = "battlePetSpeciesID", Type = "number", Nilable = false, Default = 0 },
+				{ Name = "craftedSecondaryStat1", Type = "number", Nilable = false, Default = 0 },
+				{ Name = "craftedSecondaryStat2", Type = "number", Nilable = false, Default = 0 },
 			},
 		},
 		{

@@ -19,13 +19,6 @@ local function HasPetActionHighlightMark(index)
 	return PET_ACTION_HIGHLIGHT_MARKS[index];
 end
 
-local function CancelSpellLoadCallback(button)
-	if button.spellDataLoadedCancelFunc then
-		button.spellDataLoadedCancelFunc();
-		button.spellDataLoadedCancelFunc = nil;
-	end
-end
-
 function PetActionBarMixin:ClearPetActionHighlightMarks()
 	PET_ACTION_HIGHLIGHT_MARKS = {};
 end
@@ -41,17 +34,14 @@ end
 
 function PetActionBarMixin:OnHide()
 	self.mode = "none";
-	for i=1, NUM_PET_ACTION_SLOTS, 1 do
-		CancelSpellLoadCallback(self.actionButtons[i]);
-	end
 end
 
 function PetActionBarMixin:OnLoad()
 	self:RegisterEvent("PLAYER_CONTROL_LOST");
 	self:RegisterEvent("PLAYER_CONTROL_GAINED");
 	self:RegisterEvent("PLAYER_FARSIGHT_FOCUS_CHANGED");
-	self:RegisterEvent("UNIT_PET");
-	self:RegisterEvent("UNIT_FLAGS");
+	self:RegisterUnitEvent("UNIT_PET", "player");
+	self:RegisterUnitEvent("UNIT_FLAGS", "pet");
 	self:RegisterEvent("PET_BAR_UPDATE");
 	self:RegisterEvent("PET_BAR_UPDATE_COOLDOWN");
 	self:RegisterEvent("PET_BAR_UPDATE_USABLE");
@@ -68,23 +58,25 @@ function PetActionBarMixin:OnLoad()
 end
 
 function PetActionBarMixin:OnEvent(event, ...)
-	local arg1 = ...;
-	if ( event == "PET_BAR_UPDATE" or (event == "UNIT_PET" and arg1 == "player") or event == "PET_UI_UPDATE" or event == "UPDATE_VEHICLE_ACTIONBAR") then
+	if ( event == "PET_BAR_UPDATE" or event == "UNIT_PET" or event == "PET_UI_UPDATE" or event == "UPDATE_VEHICLE_ACTIONBAR") then
 		if ( PetHasActionBar() and UnitIsVisible("pet") ) then
 			self:Update();
-			self:Show();
+			-- Show/Hide rerun the edit mode visibility and layout update, so skip them when the external shown state already matches.
+			if not self.isShownExternal then
+				self:Show();
+			end
 			self:LockPetActionBar();
 			self:UpdateShownButtons();
 		else
 			self:UnlockPetActionBar();
-			self:Hide();
+			if self.isShownExternal then
+				self:Hide();
+			end
 		end
 	elseif ( event == "PLAYER_CONTROL_LOST" or event == "PLAYER_CONTROL_GAINED" or event == "PLAYER_FARSIGHT_FOCUS_CHANGED" or event == "PET_BAR_UPDATE_USABLE" or event == "PLAYER_TARGET_CHANGED" or event == "PLAYER_MOUNT_DISPLAY_CHANGED" ) then
 		self:Update(self);
 	elseif ( (event == "UNIT_FLAGS") or (event == "UNIT_AURA") ) then
-		if ( arg1 == "pet" ) then
-			self:Update();
-		end
+		self:Update();
 	elseif ( event =="PET_BAR_UPDATE_COOLDOWN" ) then
 		self:UpdateCooldowns();
 	end
@@ -124,7 +116,7 @@ function PetActionBarMixin:Update()
 		SharedActionButton_RefreshSpellHighlight(petActionButton, HasPetActionHighlightMark(i));
 	end
 	self:UpdateCooldowns();
-	if ( not PetHasActionBar() ) then
+	if ( not PetHasActionBar() and self.isShownExternal ) then
 		--ControlReleased();
 		self:Hide();
 	end
@@ -132,6 +124,7 @@ function PetActionBarMixin:Update()
 end
 
 function PetActionBarMixin:UpdateCooldowns()
+	local tooltipOwner = GameTooltip:GetOwner();
 	for i=1, NUM_PET_ACTION_SLOTS, 1 do
 		local cooldown = self.actionButtons[i].cooldown;
 		local start, duration, enable = GetPetActionCooldown(i);
@@ -139,7 +132,7 @@ function PetActionBarMixin:UpdateCooldowns()
 
 		-- Update tooltip
 		local actionButton = self.actionButtons[i];
-		if ( GameTooltip:GetOwner() == actionButton ) then
+		if ( tooltipOwner == actionButton ) then
 			actionButton:OnEnter(actionButton);
 		end
 	end
@@ -331,13 +324,31 @@ function PetActionButtonMixin:SetHotkeys()
 end
 
 function PetActionButtonMixin:StartFlash()
+	local wasFlashing = self.flashing;
 	self.flashing = true;
 	self.flashtime = 0;
+	if not wasFlashing then
+		self:UpdateFlashScript();
+	end
 end
 
 function PetActionButtonMixin:StopFlash()
+	local wasFlashing = self.flashing;
 	self.flashing = false;
 	self.Flash:Hide();
+	if wasFlashing then
+		self:UpdateFlashScript();
+	end
+end
+
+-- Only a flashing button needs OnUpdate; running it on every button every frame is wasted work.
+function PetActionButtonMixin:UpdateFlashScript()
+	local flashScript = nil;
+	if self.flashing then
+		flashScript = self.PetActionButtonMixin_OnUpdate;
+	end
+
+	self:SetScript("OnUpdate", flashScript);
 end
 
 function PetActionButtonMixin:IsFlashing()
@@ -377,10 +388,7 @@ function PetActionButtonMixin:UpdateButtonState()
 	end
 	self.isToken = isToken;
 	if spellID then
-		local spell = Spell:CreateFromSpellID(spellID);
-		self.spellDataLoadedCancelFunc = spell:ContinueWithCancelOnSpellLoad(function()
-			self.tooltipSubtext = spell:GetSpellSubtext();
-		end);
+		self.tooltipSubtext = C_Spell.GetSpellSubtext(spellID);
 	end
 	if ( isActive ) then
 		if ( IsPetAttackAction(petActionButtonID) ) then

@@ -67,7 +67,6 @@ function CharacterSelectUtil.CreateNewCharacter(characterType, timerunningSeason
 end
 
 function CharacterSelectUtil.ChangeRealm()
-	PlaySound(SOUNDKIT.GS_CHARACTER_SELECTION_DEL_CHARACTER);
 	CharacterSelectListUtil.SaveCharacterOrder();
 	CharacterSelectCharacterFrame:ClearSearch();
 	CharacterSelectUtil.SetAutoSwitchRealm(false);
@@ -75,8 +74,6 @@ function CharacterSelectUtil.ChangeRealm()
 end
 
 function CharacterSelectUtil.ChangeSuperDistrict(superDistrictID)
-	PlaySound(SOUNDKIT.GS_CHARACTER_SELECTION_DEL_CHARACTER);
-
 	if (superDistrictID ~= nil) then
 		SelectSuperDistrict(superDistrictID);
 		ConnectToSuperDistrictRealm();

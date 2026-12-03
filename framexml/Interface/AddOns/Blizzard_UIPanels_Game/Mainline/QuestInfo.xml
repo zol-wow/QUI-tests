@@ -1,5 +1,4 @@
- <Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/
-..\..\Blizzard_SharedXML\UI.xsd">
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
 
 	<Font name="QuestMapRewardsFont" inherits="GameFontBlackSmall" virtual="true">
 		<Color r="0.902" g="0.788" b="0.671"/>
@@ -417,8 +416,6 @@
 			</Frame>
 		</Frames>
 	</Frame>
-
-	<FontString name="QuestInfoSpellHeaderTemplate" inherits="QuestFont" justifyH="LEFT" virtual="true" />
 
 	<Frame name="QuestInfoRewardsFrame" hidden="true">
 		<Size x="285" y="10" />

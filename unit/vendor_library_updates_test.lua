@@ -103,15 +103,24 @@ check("range item requests use direct APIs and retain failure and response handl
     now = 21
     assert(range:processItemRequests(requests) == nil and range.failedItemRequests[106])
 end)
-check("patched range library supersedes upstream minor 38", function()
+check("patched range library supersedes upstream minor 39", function()
     _G.LibStub = nil
     dofile("libs/LibStub/LibStub.lua")
-    local upstream = _G.LibStub:NewLibrary("LibRangeCheck-3.0", 38)
+    local upstream = _G.LibStub:NewLibrary("LibRangeCheck-3.0", 39)
     local getRange = function() error("unpatched upstream checker") end
     upstream.GetRange = getRange
+    local oldTimer = { Cancel = function(timer) timer.cancelled = true end }
+    upstream.cacheResetTimer = oldTimer
+    local replacement
+    _G.C_Timer.NewTicker = function()
+        replacement = {}
+        return replacement
+    end
     dofile(libraryPath)
     local range, minor = _G.LibStub("LibRangeCheck-3.0")
-    assert(range == upstream and minor > 38 and range.GetRange ~= getRange)
+    assert(range == upstream and minor > 39 and range.GetRange ~= getRange)
+    assert(oldTimer.cancelled and replacement and range.cacheResetTimer == replacement,
+        "upgrading must replace the ticker that prunes the previous range cache")
 end)
 assert(failures == 0, failures .. " vendor regression checks failed")
 print("OK: vendor_library_updates_test")

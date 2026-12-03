@@ -2759,23 +2759,53 @@ StaticPopupDialogs["VOTE_BOOT_PLAYER"] = {
 	skipGamepadAutoFocus = 1,
 };
 
+local VOTE_BOOT_DROPDOWN_WIDTH = 200;
+
+local VOTE_BOOT_REASONS = {
+	VOTE_BOOT_REASON_NON_PARTICIPATION,
+	VOTE_BOOT_REASON_GRIEFING,
+	VOTE_BOOT_REASON_COMMUNICATION,
+};
+
 StaticPopupDialogs["VOTE_BOOT_REASON_REQUIRED"] = {
 	text = VOTE_BOOT_REASON_REQUIRED,
 	button1 = OKAY,
 	button2 = CANCEL,
-	hasEditBox = 1,
-	maxLetters = 64,
-	EditBoxOnEnterPressed = function(editBox, data)
-		local dialog = editBox:GetParent();
-		C_PartyInfo.UninviteUnit(data, editBox:GetText());
-		dialog:Hide();
-	end,
-	EditBoxOnTextChanged = StaticPopup_StandardNonEmptyTextHandler,
+	hasDropdown = 1,
 	OnShow = function(dialog, data)
-		dialog:GetButton1():Disable();
+		dialog.selection = nil;
+
+		local button1 = dialog:GetButton1();
+		button1:Disable();
+
+		local dropdown = dialog.Dropdown;
+		dialog.defaultDropdownWidth = dropdown:GetWidth();
+		dropdown:SetWidth(VOTE_BOOT_DROPDOWN_WIDTH);
+		dropdown:SetDefaultText(REPORTING_MAKE_SELECTION);
+		dropdown:SetupMenu(function(_dropdown, rootDescription)
+			local function IsSelected(reason)
+				return reason == dialog.selection;
+			end
+
+			local function SetSelected(reason)
+				dialog.selection = reason;
+				button1:Enable();
+			end
+
+			for _index, reason in ipairs(VOTE_BOOT_REASONS) do
+				local radio = rootDescription:CreateRadio(reason, IsSelected, SetSelected, reason);
+				radio:SetResponse(MenuResponse.Refresh);
+			end
+		end);
+	end,
+	OnHide = function(dialog, data)
+		local dropdown = dialog.Dropdown;
+		local noDefaultText = nil;
+		dropdown:SetDefaultText(noDefaultText);
+		dropdown:SetWidth(dialog.defaultDropdownWidth);
 	end,
 	OnAccept = function(dialog, data)
-		C_PartyInfo.UninviteUnit(data, dialog:GetEditBox():GetText());
+		C_PartyInfo.UninviteUnit(data, dialog.selection);
 	end,
 	timeout = 0,
 	whileDead = 1,
@@ -3508,6 +3538,10 @@ StaticPopupDialogs["SHARD_TRANSFER_IMMEDIATE"] = {
 	skipGamepadAutoFocus = 1,
 };
 
+function GetDuelerInfoOverride()
+	return C_DuelInfo.GetDuelerInfo();
+end
+
 -- Hardcore popups
 if (C_GameRules.IsHardcoreActive()) then
 	StaticPopupDialogs["HARDCORE_DEATH"] = {
@@ -3608,7 +3642,7 @@ if (C_GameRules.IsHardcoreActive()) then
 				return;
 			end
 
-			local guid, level = GetDuelerInfo();
+			local guid, level = GetDuelerInfoOverride();
 			local className, classFilename, _, _, gender, characterName, _ = GetPlayerInfoByGUID(guid);
 			dialog.target = characterName;
 			GameTooltip:SetOwner(dialog.linkRegion, "ANCHOR_CURSOR_RIGHT");
@@ -3658,7 +3692,8 @@ if (C_GameRules.IsHardcoreActive()) then
 		text = DUEL_TO_THE_DEATH_REQUEST_CONFIRM,
 		button1 = ACCEPT,
 		button2 = DECLINE,
-		hasEditBox = 1,
+		requiresConfirmation = 1,
+		confirmationString = HARDCORE_DUEL_CONFIRMATION,
 		maxLetters = math.max(12, string.len(HARDCORE_DUEL_CONFIRMATION)),
 		wide = true,
 		OnAccept = function(dialog, data)
@@ -3666,14 +3701,6 @@ if (C_GameRules.IsHardcoreActive()) then
 		end,
 		OnCancel = function(dialog, data)
 			CancelDuel();
-		end,
-		EditBoxOnTextChanged = function(editBox, data)
-			local dialog = editBox:GetParent();
-			if (strupper(editBox:GetText()) == HARDCORE_DUEL_CONFIRMATION) then
-				dialog:GetButton1():Enable();
-			else
-				dialog:GetButton1():Disable();
-			end
 		end,
 		EditBoxOnEscapePressed = function(editBox, data)
 			CancelDuel();
@@ -3689,7 +3716,8 @@ if (C_GameRules.IsHardcoreActive()) then
 		text = DUEL_TO_THE_DEATH_CHALLENGE_CONFIRM,
 		button1 = ACCEPT,
 		button2 = DECLINE,
-		hasEditBox = 1,
+		requiresConfirmation = 1,
+		confirmationString = HARDCORE_DUEL_CONFIRMATION,
 		maxLetters = math.max(12, string.len(HARDCORE_DUEL_CONFIRMATION)),
 		wide = true,
 		OnAccept = function(dialog, data)
@@ -3697,17 +3725,6 @@ if (C_GameRules.IsHardcoreActive()) then
 		end,
 		OnCancel = function(dialog, data)
 			-- Duel hasn't started yet
-		end,
-		EditBoxOnTextChanged = function(editBox, data)
-			local dialog = editBox:GetParent();
-			if (strupper(editBox:GetText()) == HARDCORE_DUEL_CONFIRMATION) then
-				dialog:GetButton1():Enable();
-			else
-				dialog:GetButton1():Disable();
-			end
-		end,
-		EditBoxOnEscapePressed = function(editBox, data)
-			editBox:GetParent():Hide();
 		end,
 		OnShow = function(dialog, data)
 			dialog:GetButton1():Disable();

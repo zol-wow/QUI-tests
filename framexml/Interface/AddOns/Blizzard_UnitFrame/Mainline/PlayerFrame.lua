@@ -612,7 +612,8 @@ function PlayerFrame_ToVehicleArt(self, vehicleType)
 	elseif class == "SHAMAN" then
 		TotemFrame:Hide();
 	elseif class == "DEATHKNIGHT" then
-		RuneFrame:Hide();
+		local hiddenByVehicle = true;
+		RuneFrame:SetHiddenByVehicle(hiddenByVehicle);
 	end
 
 	if EssencePlayerFrame then
@@ -685,7 +686,8 @@ function PlayerFrame_ToPlayerArt(self)
 	elseif class == "SHAMAN" then
 		TotemFrame:Update();
 	elseif class == "DEATHKNIGHT" then
-		RuneFrame:Show();
+		local hiddenByVehicle = false;
+		RuneFrame:SetHiddenByVehicle(hiddenByVehicle);
 	elseif class == "EVOKER" then
 		EssencePlayerFrame:Setup();
 	end

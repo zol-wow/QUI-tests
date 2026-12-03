@@ -828,6 +828,7 @@ end
 function EditModeSystemMixin:ClearHighlight()
 	if self.isSelected then
 		EditModeManagerFrame:ClearSelectedSystem();
+		EventRegistry:TriggerEvent("EditModeSystem.SystemDeselected", self);
 		self.isSelected = false;
 	end
 
@@ -839,6 +840,10 @@ end
 function EditModeSystemMixin:HighlightSystem()
 	if self.isDragging then
 		self:OnDragStop();
+	end
+
+	if self.isSelected then
+		EventRegistry:TriggerEvent("EditModeSystem.SystemDeselected", self);
 	end
 
 	self:SetMovable(false);
@@ -856,6 +861,7 @@ function EditModeSystemMixin:SelectSystem()
 		EditModeSystemSettingsDialog:AttachToSystemFrame(self);
 		self.isSelected = true;
 		self:UpdateMagnetismRegistration();
+		EventRegistry:TriggerEvent("EditModeSystem.SystemSelected", self);
 	end
 end
 
@@ -929,27 +935,33 @@ end
 function EditModeSystemMixin:OnAnyEditModeSystemAnchorChanged()
 end
 
-EditModeActionBarSystemMixin = {};
+EditModeActionBarSystemMixin = {
+	FlyoutSettings = {
+		Enum.EditModeActionBarSetting.FlyoutOrientation,
+		Enum.EditModeActionBarSetting.FlyoutsStride,
+		Enum.EditModeActionBarSetting.FlyoutsIconSize,
+		Enum.EditModeActionBarSetting.FlyoutsIconPadding
+	};
+};
 
 function EditModeActionBarSystemMixin:UpdateSystem(systemInfo)
 	EditModeSystemMixin.UpdateSystem(self, systemInfo);
 	self:RefreshGridLayout();
 	self:RefreshDividers();
 	self:RefreshBarArt();
+	self:RefreshFlyouts();
 end
 
 function EditModeActionBarSystemMixin:OnEditModeEnter()
 	EditModeSystemMixin.OnEditModeEnter(self);
 
-	-- Some action bars have special visibility rules so use their method for whether to turn them on/off on enter
-	self:UpdateVisibility();
+	self:SetIsEditing(true);
 end
 
 function EditModeActionBarSystemMixin:OnEditModeExit()
 	EditModeSystemMixin.OnEditModeExit(self);
 
-	-- Some action bars have special visibility rules so use their method for whether to turn them on/off on exit
-	self:UpdateVisibility();
+	self:SetIsEditing(false);
 end
 
 function EditModeActionBarSystemMixin:OnSystemPositionChange()
@@ -966,11 +978,15 @@ function EditModeActionBarSystemMixin:ApplySystemAnchor()
 	self:RefreshBarArt(true);
 end
 
-
 function EditModeActionBarSystemMixin:OnAnyEditModeSystemAnchorChanged()
 	EditModeSystemMixin.OnAnyEditModeSystemAnchorChanged(self);
 
 	self:UpdateSpellFlyoutDirection();
+
+	if self.isSelected and SpellFlyout.flyoutButton then
+		SpellFlyout:UpdateLayout(SpellFlyout.flyoutButton);
+		SpellFlyout:UpdatePosition();
+	end
 end
 
 function EditModeActionBarSystemMixin:MarkGridLayoutDirty()
@@ -979,7 +995,7 @@ end
 
 function EditModeActionBarSystemMixin:RefreshGridLayout()
 	if self.gridLayoutDirty then
-		self:UpdateGridLayout()
+		self:UpdateGridLayout();
 		self.gridLayoutDirty = false;
 	end
 end
@@ -1025,6 +1041,24 @@ function EditModeActionBarSystemMixin:RefreshBarArt(force)
 		end
 
 		self.barArtDirty = false;
+	end
+end
+
+function EditModeActionBarSystemMixin:MarkFlyoutsDirty()
+	self.flyoutsDirty = true;
+end
+
+function EditModeActionBarSystemMixin:RefreshFlyouts()
+	if self.flyoutsDirty then
+		self:UpdateFlyouts();
+		self.flyoutsDirty = false;
+	end
+end
+
+function EditModeActionBarSystemMixin:UpdateFlyouts()
+	local actionBarButton = self.actionButtons[1];
+	if SpellFlyout:IsAttachedToButton(actionBarButton) then
+		SpellFlyout:UpdateLayout(actionBarButton);
 	end
 end
 
@@ -1157,6 +1191,34 @@ function EditModeActionBarSystemMixin:UpdateSystemSettingAlwaysShowButtons()
 
 	-- Update dividers since some buttons may have hidden and we show dividers based on buttons shown
 	self:MarkDividersDirty();
+
+	-- If flyouts are set to view, make sure to refresh them via reselect to get back to the correct state.
+	self:OnSystemSelected(self);
+end
+
+function EditModeActionBarSystemMixin:UpdateSystemSettingFlyoutOrientation()
+	self:MarkFlyoutsDirty();
+end
+
+function EditModeActionBarSystemMixin:UpdateSystemSettingFlyoutsStride()
+	self:MarkFlyoutsDirty();
+end
+
+function EditModeActionBarSystemMixin:UpdateSystemSettingFlyoutsIconSize()
+	self:MarkFlyoutsDirty();
+end
+
+function EditModeActionBarSystemMixin:UpdateSystemSettingFlyoutsIconPadding()
+	self:MarkFlyoutsDirty();
+end
+
+function EditModeActionBarSystemMixin:UpdateSystemSettingCustomizeFlyouts()
+	-- If flyouts are set to view, make sure to refresh them via reselect to get back to the correct state.
+	if self.isSelected and self:GetSettingValueBool(Enum.EditModeActionBarSetting.CustomizeFlyouts) then
+		self:OnSystemSelected(self);
+	else
+		self:OnSystemDeselected(self);
+	end
 end
 
 function EditModeActionBarSystemMixin:UpdateSystemSetting(setting, entireSystemUpdate)
@@ -1186,6 +1248,16 @@ function EditModeActionBarSystemMixin:UpdateSystemSetting(setting, entireSystemU
 			self:UpdateSystemSettingVisibleSetting();
 		elseif setting == Enum.EditModeActionBarSetting.AlwaysShowButtons then
 			self:UpdateSystemSettingAlwaysShowButtons();
+		elseif setting == Enum.EditModeActionBarSetting.FlyoutOrientation then
+			self:UpdateSystemSettingFlyoutOrientation();
+		elseif setting == Enum.EditModeActionBarSetting.FlyoutsStride then
+			self:UpdateSystemSettingFlyoutsStride();
+		elseif setting == Enum.EditModeActionBarSetting.FlyoutsIconSize then
+			self:UpdateSystemSettingFlyoutsIconSize();
+		elseif setting == Enum.EditModeActionBarSetting.FlyoutsIconPadding then
+			self:UpdateSystemSettingFlyoutsIconPadding();
+		elseif setting == Enum.EditModeActionBarSetting.CustomizeFlyouts then
+			self:UpdateSystemSettingCustomizeFlyouts();
 		end
 	end
 
@@ -1193,6 +1265,7 @@ function EditModeActionBarSystemMixin:UpdateSystemSetting(setting, entireSystemU
 		self:RefreshGridLayout();
 		self:RefreshDividers();
 		self:RefreshBarArt();
+		self:RefreshFlyouts();
 	end
 
 	self:ClearDirtySetting(setting);
@@ -1232,6 +1305,20 @@ function EditModeActionBarSystemMixin:AddExtraButtons(extraButtonPool)
 		actionBarSettingsButton:SetText(HUD_EDIT_MODE_ACTION_BAR_SETTINGS);
 		actionBarSettingsButton:SetOnClickHandler(OpenActionBarSettings);
 		actionBarSettingsButton:Show();
+	end
+
+	return true;
+end
+
+function EditModeActionBarSystemMixin:ShouldShowSetting(setting)
+	if not EditModeSystemMixin.ShouldShowSetting(self, setting) then
+		return false;
+	end
+
+	for _, flyoutSetting in ipairs(self.FlyoutSettings) do
+		if setting == flyoutSetting then
+			return self:GetSettingValueBool(Enum.EditModeActionBarSetting.CustomizeFlyouts);
+		end
 	end
 
 	return true;
@@ -1429,10 +1516,15 @@ function EditModeUnitFrameSystemMixin:ShouldShowSetting(setting)
 		local shouldHideSetting = self:HasSetting(Enum.EditModeUnitFrameSetting.UseLargerFrame) and not self:GetSettingValueBool(Enum.EditModeUnitFrameSetting.UseLargerFrame);
 		return not shouldHideSetting;
 	elseif setting == Enum.EditModeUnitFrameSetting.UseHorizontalLayout then
-		return self.systemIndex == Enum.EditModeUnitFrameSystemIndices.Boss;
+		return self.systemIndex == Enum.EditModeUnitFrameSystemIndices.LegacyBoss;
 	elseif setting == Enum.EditModeUnitFrameSetting.GrowDirection then
-		return self.systemIndex == Enum.EditModeUnitFrameSystemIndices.Boss
-			and self:GetSettingValueBool(Enum.EditModeUnitFrameSetting.UseHorizontalLayout);
+		if self.systemIndex == Enum.EditModeUnitFrameSystemIndices.LegacyBoss then
+			return self:GetSettingValueBool(Enum.EditModeUnitFrameSetting.UseHorizontalLayout);
+		end
+
+		return self.systemIndex == Enum.EditModeUnitFrameSystemIndices.Boss;
+	elseif setting == Enum.EditModeUnitFrameSetting.Visibility or setting == Enum.EditModeUnitFrameSetting.Orientation then
+		return self.systemIndex == Enum.EditModeUnitFrameSystemIndices.Boss;
 	end
 
 	return true;
@@ -1456,6 +1548,9 @@ function EditModeUnitFrameSystemMixin:AnchorSelectionFrame()
 			self.Selection:SetPoint("TOPLEFT", self, "TOPLEFT", 0, 0);
 			self.Selection:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", 0, 0);
 		elseif self.systemIndex == Enum.EditModeUnitFrameSystemIndices.Raid then
+			self.Selection:SetPoint("TOPLEFT", self, "TOPLEFT", 0, 0);
+			self.Selection:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", 0, 0);
+		elseif self.systemIndex == Enum.EditModeUnitFrameSystemIndices.LegacyBoss then
 			self.Selection:SetPoint("TOPLEFT", self, "TOPLEFT", 0, 0);
 			self.Selection:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", 0, 0);
 		elseif self.systemIndex == Enum.EditModeUnitFrameSystemIndices.Boss then
@@ -1484,6 +1579,8 @@ function EditModeUnitFrameSystemMixin:SetupSettingsDialogAnchor()
 		self.settingsDialogAnchor = AnchorUtil.CreateAnchor("TOPLEFT", UIParent, "TOPLEFT", 200, -200);
 	elseif self.systemIndex == Enum.EditModeUnitFrameSystemIndices.Raid then
 		self.settingsDialogAnchor = AnchorUtil.CreateAnchor("TOPLEFT", UIParent, "TOPLEFT", 200, -200);
+	elseif self.systemIndex == Enum.EditModeUnitFrameSystemIndices.LegacyBoss then
+		self.settingsDialogAnchor = AnchorUtil.CreateAnchor("TOPRIGHT", UIParent, "TOPRIGHT", -400, -200);
 	elseif self.systemIndex == Enum.EditModeUnitFrameSystemIndices.Boss then
 		self.settingsDialogAnchor = AnchorUtil.CreateAnchor("TOPRIGHT", UIParent, "TOPRIGHT", -400, -200);
 	elseif self.systemIndex == Enum.EditModeUnitFrameSystemIndices.Arena then
@@ -1501,7 +1598,7 @@ end
 function EditModeUnitFrameSystemMixin:UpdateSystemSettingUseLargerFrame()
 	if self.systemIndex == Enum.EditModeUnitFrameSystemIndices.Focus then
 		FocusFrame:SetSmallSize(not self:GetSettingValueBool(Enum.EditModeUnitFrameSetting.UseLargerFrame));
-	elseif self.systemIndex == Enum.EditModeUnitFrameSystemIndices.Boss then
+	elseif self.systemIndex == Enum.EditModeUnitFrameSystemIndices.LegacyBoss then
 		BossTargetFrameContainer:SetSmallSize(not self:GetSettingValueBool(Enum.EditModeUnitFrameSetting.UseLargerFrame));
 	end
 
@@ -1538,19 +1635,27 @@ function EditModeUnitFrameSystemMixin:UpdateSystemSettingCastBarOnSide()
 end
 
 function EditModeUnitFrameSystemMixin:UpdateSystemSettingUseHorizontalLayout()
-	if self.systemIndex == Enum.EditModeUnitFrameSystemIndices.Boss then
+	if self.systemIndex == Enum.EditModeUnitFrameSystemIndices.LegacyBoss then
 		BossTargetFrameContainer:SetUseHorizontalLayout(self:GetSettingValueBool(Enum.EditModeUnitFrameSetting.UseHorizontalLayout));
 	end
 end
 
 function EditModeUnitFrameSystemMixin:UpdateSystemSettingGrowDirection(entireSystemUpdate)
-	if self.systemIndex == Enum.EditModeUnitFrameSystemIndices.Boss then
+	if self.systemIndex == Enum.EditModeUnitFrameSystemIndices.LegacyBoss then
 		BossTargetFrameContainer:SetGrowDirection(self:GetSettingValue(Enum.EditModeUnitFrameSetting.GrowDirection), entireSystemUpdate);
 	end
 end
 
 function EditModeUnitFrameSystemMixin:UpdateSystemSettingShowCastTime()
 	-- TODO
+end
+
+-- Only systems that opt into the Visibility setting act on it; see EditModeBossFrameSystemMixin.
+function EditModeUnitFrameSystemMixin:UpdateSystemSettingVisibility()
+end
+
+function EditModeUnitFrameSystemMixin:UpdateSystemSettingOrientation(_entireSystemUpdate)
+
 end
 
 function EditModeUnitFrameSystemMixin:UpdateSystemSettingViewRaidSize()
@@ -1651,7 +1756,7 @@ function EditModeUnitFrameSystemMixin:UpdateSystemSettingFrameSize()
 	if self:HasSetting(Enum.EditModeUnitFrameSetting.UseLargerFrame) and not self:GetSettingValueBool(Enum.EditModeUnitFrameSetting.UseLargerFrame) then
 		-- Boss frame needs to reset it's container size when not using larger frames
 		-- Don't need this for focus frame since it's method around UseLargerFrame is directly setting it's scale whereas boss frame's doesn't change it's container's scale
-		if self.systemIndex == Enum.EditModeUnitFrameSystemIndices.Boss then
+		if self.systemIndex == Enum.EditModeUnitFrameSystemIndices.LegacyBoss then
 			self:SetScale(1);
 		end
 		return;
@@ -1721,13 +1826,34 @@ function EditModeUnitFrameSystemMixin:UpdateSystemSetting(setting, entireSystemU
 			self:UpdateSystemSettingBigDefensiveIconSize();
 		elseif setting == Enum.EditModeUnitFrameSetting.BuffIconSize then
 			self:UpdateSystemSettingBuffIconSize();
+		elseif setting == Enum.EditModeUnitFrameSetting.Visibility then
+			self:UpdateSystemSettingVisibility();
+		elseif setting == Enum.EditModeUnitFrameSetting.Orientation then
+			self:UpdateSystemSettingOrientation(entireSystemUpdate);
 		end
 	end
 
 	self:ClearDirtySetting(setting);
 end
 
+-- Shared by the boss systems, which are only shown in edit mode via the Show Boss Frames account setting.
+local function SetBossSystemIsInEditMode(systemFrame, isInEditMode)
+	systemFrame.isInEditMode = isInEditMode;
+
+	if isInEditMode then
+		systemFrame:HighlightSystem();
+	else
+		systemFrame:ClearHighlight();
+	end
+
+	systemFrame:UpdateShownState();
+end
+
 EditModeBossUnitFrameSystemMixin = {};
+
+function EditModeBossUnitFrameSystemMixin:SetIsInEditMode(isInEditMode)
+	SetBossSystemIsInEditMode(self, isInEditMode);
+end
 
 function EditModeBossUnitFrameSystemMixin:ResetToDefaultPosition()
 	self:UpdateSystemSettingValue(Enum.EditModeUnitFrameSetting.GrowDirection, Enum.BossFrameGrowDirection.Right);
@@ -1737,8 +1863,7 @@ end
 function EditModeBossUnitFrameSystemMixin:OnEditModeExit()
 	EditModeSystemMixin.OnEditModeExit(self);
 
-	self.isInEditMode = false;
-	self:UpdateShownState();
+	self:SetIsInEditMode(false);
 end
 
 function EditModeBossUnitFrameSystemMixin:ShouldAnyBossFrameShow()
@@ -1761,6 +1886,153 @@ function EditModeBossUnitFrameSystemMixin:UpdateShownState()
 	end
 
 	ManageFramePositions();
+end
+
+function EditModeBossUnitFrameSystemMixin:UpdateDisplayInfoOptions(displayInfo)
+	if displayInfo.setting ~= Enum.EditModeUnitFrameSetting.GrowDirection then
+		return EditModeSystemMixin.UpdateDisplayInfoOptions(self, displayInfo);
+	end
+
+	local updatedDisplayInfo = CopyTable(displayInfo);
+	updatedDisplayInfo.options = {
+		{value = Enum.BossFrameGrowDirection.Left, text = HUD_EDIT_MODE_SETTING_BOSS_FRAME_GROW_DIRECTION_LEFT},
+		{value = Enum.BossFrameGrowDirection.Center, text = HUD_EDIT_MODE_SETTING_BOSS_FRAME_GROW_DIRECTION_CENTER},
+		{value = Enum.BossFrameGrowDirection.Right, text = HUD_EDIT_MODE_SETTING_BOSS_FRAME_GROW_DIRECTION_RIGHT},
+	};
+
+	return updatedDisplayInfo;
+end
+
+EditModeBossFrameSystemMixin = {};
+
+function EditModeBossFrameSystemMixin:SetIsInEditMode(isInEditMode)
+	SetBossSystemIsInEditMode(self, isInEditMode);
+end
+
+function EditModeBossFrameSystemMixin:RefreshSystem()
+	-- Override in your derived Mixin to rebuild the system's frames and reapply its shown state. This is required.
+	assertsafe(false);
+end
+
+function EditModeBossFrameSystemMixin:OnEditModeExit()
+	EditModeSystemMixin.OnEditModeExit(self);
+
+	self:SetIsInEditMode(false);
+end
+
+-- Answers only whether the visibility setting allows the system to show; inheriting mixins add their own conditions.
+function EditModeBossFrameSystemMixin:IsVisibilitySettingShown()
+	return self:GetSettingValue(Enum.EditModeUnitFrameSetting.Visibility) ~= Enum.EditModeUnitFrameVisibility.Hidden;
+end
+
+function EditModeBossFrameSystemMixin:IsOrientationHorizontal()
+	return self:DoesSettingValueEqual(Enum.EditModeUnitFrameSetting.Orientation, Enum.BossFrameOrientation.Horizontal);
+end
+
+function EditModeBossFrameSystemMixin:UpdateSystemSettingVisibility()
+	self:RefreshSystem();
+end
+
+function EditModeBossFrameSystemMixin:UseSettingAltName(setting)
+	if setting == Enum.EditModeUnitFrameSetting.GrowDirection then
+		return true;
+	end
+
+	return EditModeUnitFrameSystemMixin.UseSettingAltName(self, setting);
+end
+
+function EditModeBossFrameSystemMixin:UpdateSystemSettingGrowDirection(entireSystemUpdate)
+	self:ApplyGrowDirection();
+
+	if not entireSystemUpdate then
+		self:BreakFromFrameManager();
+		self:BreakFrameSnap();
+	end
+end
+
+function EditModeBossFrameSystemMixin:ApplyOrientation()
+	-- Override in your derived Mixin to lay the boss frames out for the current orientation. This is required.
+	assertsafe(false);
+end
+
+-- The settings dialog reads display values, so it sees the resolved grow direction while the saved value stays untouched.
+function EditModeBossFrameSystemMixin:GetSettingValue(setting, useRawValue)
+	if setting == Enum.EditModeUnitFrameSetting.GrowDirection and not useRawValue then
+		return self:GetGrowDirection();
+	end
+
+	return EditModeSystemMixin.GetSettingValue(self, setting, useRawValue);
+end
+
+-- A layout saved before the current orientation was chosen can hold a direction that no longer applies, so resolve it on read.
+function EditModeBossFrameSystemMixin:GetGrowDirection()
+	local useRawValue = true;
+	local growDirection = self:GetSettingValue(Enum.EditModeUnitFrameSetting.GrowDirection, useRawValue);
+	if not self:IsGrowDirectionValidForCurrentOrientation(growDirection) then
+		return self:GetDefaultGrowDirectionForCurrentOrientation();
+	end
+
+	return growDirection;
+end
+
+function EditModeBossFrameSystemMixin:GetDefaultGrowDirectionForCurrentOrientation()
+	return self:IsOrientationHorizontal() and Enum.BossFrameGrowDirection.Center or Enum.BossFrameGrowDirection.Down;
+end
+
+function EditModeBossFrameSystemMixin:IsGrowDirectionValidForCurrentOrientation(growDirection)
+	if self:IsOrientationHorizontal() then
+		return growDirection == Enum.BossFrameGrowDirection.Left
+			or growDirection == Enum.BossFrameGrowDirection.Center
+			or growDirection == Enum.BossFrameGrowDirection.Right;
+	end
+
+	return growDirection == Enum.BossFrameGrowDirection.Up or growDirection == Enum.BossFrameGrowDirection.Down;
+end
+
+function EditModeBossFrameSystemMixin:ApplyGrowDirection()
+	-- Override in your derived Mixin to anchor and grow the boss frames for the current grow direction. This is required.
+	assertsafe(false);
+end
+
+function EditModeBossFrameSystemMixin:UpdateSystemSettingOrientation(entireSystemUpdate)
+	self.Selection:SetVerticalState(not self:IsOrientationHorizontal());
+	self:ApplyOrientation();
+
+	-- Only write the corrected value back for player-driven changes; applying a saved layout must not dirty it.
+	if not entireSystemUpdate then
+		local useRawValue = true;
+		local savedGrowDirection = self:GetSettingValue(Enum.EditModeUnitFrameSetting.GrowDirection, useRawValue);
+		if not self:IsGrowDirectionValidForCurrentOrientation(savedGrowDirection) then
+			EditModeManagerFrame:OnSystemSettingChange(self, Enum.EditModeUnitFrameSetting.GrowDirection, self:GetDefaultGrowDirectionForCurrentOrientation());
+		end
+	end
+end
+
+function EditModeBossFrameSystemMixin:UpdateDisplayInfoOptions(displayInfo)
+	if displayInfo.setting ~= Enum.EditModeUnitFrameSetting.GrowDirection then
+		return EditModeSystemMixin.UpdateDisplayInfoOptions(self, displayInfo);
+	end
+
+	local updatedDisplayInfo = CopyTable(displayInfo);
+
+	if self:IsOrientationHorizontal() then
+		updatedDisplayInfo.options = {
+			{value = Enum.BossFrameGrowDirection.Left, text = HUD_EDIT_MODE_SETTING_BOSS_FRAME_GROW_DIRECTION_LEFT},
+			{value = Enum.BossFrameGrowDirection.Center, text = HUD_EDIT_MODE_SETTING_BOSS_FRAME_GROW_DIRECTION_CENTER},
+			{value = Enum.BossFrameGrowDirection.Right, text = HUD_EDIT_MODE_SETTING_BOSS_FRAME_GROW_DIRECTION_RIGHT},
+		};
+	else
+		updatedDisplayInfo.options = {
+			{value = Enum.BossFrameGrowDirection.Up, text = HUD_EDIT_MODE_SETTING_BOSS_FRAME_GROW_DIRECTION_UP},
+			{value = Enum.BossFrameGrowDirection.Down, text = HUD_EDIT_MODE_SETTING_BOSS_FRAME_GROW_DIRECTION_DOWN},
+		};
+	end
+
+	return updatedDisplayInfo;
+end
+
+function EditModeBossFrameSystemMixin:UpdateShownState()
+	self:RefreshSystem();
 end
 
 EditModeArenaUnitFrameSystemMixin = {};
@@ -3574,9 +3846,9 @@ function EditModePersonalResourceDisplaySystemMixin:UpdateSystemSettingShowBarTe
 	self:SetShowBarText(showBarText);
 end
 
-function EditModePersonalResourceDisplaySystemMixin:UpdateSystemSettingAllowMouseoverThrough()
-	local allowMouseoverThrough = self:GetSettingValueBool(Enum.EditModePersonalResourceDisplaySetting.AllowMouseoverThrough);
-	self:SetAllowMouseoverThrough(allowMouseoverThrough);
+function EditModePersonalResourceDisplaySystemMixin:UpdateSystemSettingAllowTargeting()
+	local allowTargeting = self:GetSettingValueBool(Enum.EditModePersonalResourceDisplaySetting.AllowTargeting);
+	self:SetAllowTargeting(allowTargeting);
 end
 
 function EditModePersonalResourceDisplaySystemMixin:UpdateSystemSetting(setting, entireSystemUpdate)
@@ -3614,8 +3886,8 @@ function EditModePersonalResourceDisplaySystemMixin:UpdateSystemSetting(setting,
 		self:UpdateSystemSettingBarWidth();
 	elseif setting == Enum.EditModePersonalResourceDisplaySetting.ShowBarText and self:HasSetting(Enum.EditModePersonalResourceDisplaySetting.ShowBarText) then
 		self:UpdateSystemSettingShowBarText();
-	elseif setting == Enum.EditModePersonalResourceDisplaySetting.AllowMouseoverThrough and self:HasSetting(Enum.EditModePersonalResourceDisplaySetting.AllowMouseoverThrough) then
-		self:UpdateSystemSettingAllowMouseoverThrough();
+	elseif setting == Enum.EditModePersonalResourceDisplaySetting.AllowTargeting and self:HasSetting(Enum.EditModePersonalResourceDisplaySetting.AllowTargeting) then
+		self:UpdateSystemSettingAllowTargeting();
 	end
 
 	self:ClearDirtySetting(setting);

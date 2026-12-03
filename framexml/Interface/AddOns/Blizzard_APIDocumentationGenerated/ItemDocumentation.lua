@@ -936,6 +936,21 @@ local Item =
 			},
 		},
 		{
+			Name = "GetItemSetFlags",
+			Type = "Function",
+			SecretArguments = "AllowedWhenUntainted",
+
+			Arguments =
+			{
+				{ Name = "setID", Type = "number", Nilable = false },
+			},
+
+			Returns =
+			{
+				{ Name = "flags", Type = "number", Nilable = true },
+			},
+		},
+		{
 			Name = "GetItemSetInfo",
 			Type = "Function",
 			SecretArguments = "AllowedWhenUntainted",

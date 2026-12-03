@@ -56,6 +56,7 @@ local Trainer =
 			Type = "Event",
 			LiteralName = "TRAINER_SERVICE_INFO_NAME_UPDATE",
 			UniqueEvent = true,
+			Documentation = { "No longer signaled; spell data is always loaded. Kept so addons that register it do not error." },
 		},
 		{
 			Name = "TrainerShow",
