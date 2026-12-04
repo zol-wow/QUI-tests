@@ -22,7 +22,10 @@ function methods:SetTexCoord(...)
     assert(not self.denied, "SetTexCoord called on a forbidden glow texture")
     self.texCoordWrites = (self.texCoordWrites or 0) + 1
 end
-function methods:SetParent(parent) self.parent = parent end
+function methods:SetParent(parent)
+    assert(not self.denied, "SetParent called on a forbidden glow")
+    self.parent = parent
+end
 function methods:SetScript(event, callback) self.scripts[event] = callback end
 function methods:SetSize(width, height)
     assert(type(width) == "number" and type(height) == "number", "size must be public")
@@ -292,6 +295,27 @@ assert(nextButton._ButtonGlow == glow, "a denied animation can defer cleanup of 
 glow.animOut.denied = false
 retryTicker()
 assert(not nextButton._ButtonGlow and not retryTicker, "the hidden frame is reclaimed once the animation is accessible")
+
+local reusedButton = host(false)
+glow.denied = true
+lib.ButtonGlow_Start(reusedButton, color, 1)
+assert(retryTicker, "starting with an inaccessible pool slot queues a retry")
+retryTicker()
+assert(retryTicker and glow.parent == UIParent and not glow:IsShown(),
+    "an inaccessible pool slot stays parked during retries")
+glow.denied = false
+retryTicker()
+assert(reusedButton._ButtonGlow == glow and glow:GetParent() == reusedButton and glow:IsShown() and not retryTicker,
+    "restored access attaches and shows the pooled glow")
+lib.ButtonGlow_Stop(reusedButton)
+
+glow.denied = true
+lib.ButtonGlow_Start(reusedButton, color, 1)
+lib.ButtonGlow_Stop(reusedButton)
+glow.denied = false
+retryTicker()
+assert(not reusedButton._ButtonGlow and glow:GetParent() == UIParent and not glow:IsShown() and not retryTicker,
+    "a stop during a pending start reclaims the pool slot without showing it")
 
 local function CountNewGlowFunctions(operation, ...)
     local seen = {}

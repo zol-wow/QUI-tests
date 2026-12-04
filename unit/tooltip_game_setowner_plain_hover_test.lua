@@ -37,7 +37,11 @@ local function makeFrame(name, objectType)
     function frame:GetNumChildren() return #self.children end
     function frame:GetChildren() return table.unpack(self.children) end
     function frame:GetParent() return self.parent end
-    function frame:GetOwner() return self.owner end
+    function frame:CanBeAccessedInContext() return self.accessible ~= false end
+    function frame:GetOwner()
+        assert(self:CanBeAccessedInContext(), "GetOwner called on a restricted tooltip")
+        return self.owner
+    end
     function frame:RegisterEvent(event)
         self.events = self.events or {}
         self.events[event] = true
@@ -125,6 +129,7 @@ local ns = {
         GetGeneralFont = function() return "Fonts\\FRIZQT__.TTF" end,
         GetGeneralFontOutline = function() return "" end,
         IsSecretValue = function() return false end,
+        CanAccessFrame = function(frame) return frame and frame:CanBeAccessedInContext() end,
         FrameIsProtected = function() return false end,
     },
     SkinBase = {
@@ -189,3 +194,21 @@ assert(roundedChrome and roundedChrome.radius == 6 and roundedChrome.background,
     "plain hover tooltips must use rounded QUI chrome")
 assert(roundedChrome.bgColor[4] == 0.9 and roundedChrome.borderPixels == 1,
     "rounded tooltip chrome must preserve configured opacity and border thickness")
+
+GameTooltip.accessible = false
+GameTooltip.NineSlice:Show()
+updateBorderCalls = 0
+capturedSetOwnerHook(GameTooltip, safeOwner, "ANCHOR_RIGHT")
+assert(updateBorderCalls == 0 and GameTooltip.NineSlice:IsShown(),
+    "SetOwner must leave restricted GameTooltip chrome to Blizzard")
+
+GameTooltip.accessible = true
+safeOwner.accessible = false
+function safeOwner:GetParent() error("GetParent called on a restricted owner") end
+capturedSetOwnerHook(GameTooltip, safeOwner, "ANCHOR_RIGHT")
+assert(updateBorderCalls == 0, "SetOwner must leave a restricted owner alone")
+
+safeOwner.accessible = true
+safeOwner.GetParent = nil
+capturedSetOwnerHook(GameTooltip, safeOwner, "ANCHOR_RIGHT")
+assert(updateBorderCalls > 0, "SetOwner must resume styling when the tooltip is accessible")
