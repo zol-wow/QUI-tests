@@ -19,6 +19,16 @@
 
 local isForever = ... == "forever"
 local corpusRoot = "tests/clients/forever/framexml/Interface/AddOns/"
+local aceDB, defaults, rotationDB, saved
+if not isForever then
+    local addonEnv = dofile("tools/_addon_env.lua")
+    addonEnv.LoadLibs()
+    local defaultsNS = {}
+    addonEnv.LoadAddonFile("core/defaults.lua", "QUI", defaultsNS)
+    aceDB, defaults = LibStub("AceDB-3.0"), defaultsNS.defaults
+    saved = {}
+    rotationDB = aceDB:New(saved, defaults, "Rotation")
+end
 
 local actionBarsDB = {
     enabled = true,
@@ -638,18 +648,26 @@ check("releasing assisted ownership restores an active proc glow",
         and glowOpts[sharedProc] and glowOpts[sharedProc].color == nil)
 
 if not isForever then
+    local previousSettings = actionBarsDB.global
+    actionBarsDB.global = rotationDB.profile.actionBars.global
     local previousCVar = _G.C_CVar
     local nativeHighlightEnabled = true
     _G.C_CVar = { GetCVarBool = function(name) return name == "assistedCombatHighlight" and nativeHighlightEnabled end }
-    actionBarsDB.global.assistedHighlight = nil
     nextCastSpell = 900
     actionBars.UpdateAllAssistedHighlights()
-    check("an unset QUI setting follows Blizzard's Assisted Combat recommendation",
+    check("a fresh AceDB profile follows Blizzard's Assisted Combat recommendation",
         sharedState.quiAssistedHighlight)
     actionBarsDB.global.assistedHighlight = false
+    rotationDB:RegisterDefaults(nil)
+    local storedBars = saved.profiles.Rotation.actionBars
+    check("AceDB saves an explicit false override",
+        storedBars and storedBars.global and rawget(storedBars.global, "assistedHighlight") == false)
+    rotationDB = aceDB:New(saved, defaults, "Rotation")
+    actionBarsDB.global = rotationDB.profile.actionBars.global
     actionBars.UpdateAllAssistedHighlights()
-    check("explicitly disabling QUI Rotation Assist clears the recommendation even with Blizzard's setting on",
-        not sharedState.quiAssistedHighlight and sharedState.quiProcGlow)
+    check("explicitly disabling QUI Rotation Assist persists and overrides Blizzard's setting",
+        actionBarsDB.global.assistedHighlight == false
+            and not sharedState.quiAssistedHighlight and sharedState.quiProcGlow)
     nativeHighlightEnabled = false
     actionBarsDB.global.assistedHighlight = true
     actionBars.UpdateAllAssistedHighlights()
@@ -660,6 +678,7 @@ if not isForever then
     check("an unset QUI setting clears its recommendation when Blizzard's setting is off",
         not sharedState.quiAssistedHighlight and sharedState.quiProcGlow)
     _G.C_CVar = previousCVar
+    actionBarsDB.global = previousSettings
 
     local function ReadFile(path)
         local file = assert(io.open(path, "r"))
