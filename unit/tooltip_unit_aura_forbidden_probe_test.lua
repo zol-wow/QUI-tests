@@ -186,6 +186,7 @@ _G.TooltipDataProcessor = {
 
 local ns = {
     Helpers = {
+        CanAccessFrame = function(frame) return frame ~= nil and not frame:IsForbidden() end,
         GetCore = function()
             return {
                 db = { profile = { tooltip = {

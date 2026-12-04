@@ -12,10 +12,19 @@ local kit = {
     RegisterScaleRefresh = function(_, _, fn) refreshCallbacks[#refreshCallbacks + 1] = fn end,
 }
 local loader = assert(compile("return function(UIKit, Helpers, GetPixelSize, Round, floor, unpack)\n" .. code .. "\nend"))
-loader()(kit, {AssetPath = "Interface\\AddOns\\QUI\\assets\\", IsSecretValue = function() return false end}, function() return scale end,
+loader()(kit, {AssetPath = "Interface\\AddOns\\QUI\\assets\\", IsSecretValue = function() return false end,
+    CanAccessFrame = function(frame) return frame:CanBeAccessedInContext() end}, function() return scale end,
     function(value) return math.floor(value + 0.5) end, math.floor, unpack or table.unpack)
 local frame = {width = 800, height = 600, textures = {}, hooks = {}}
-function frame:GetWidth() return self.width end
+function frame:CanBeAccessedInContext() return self.accessible ~= false end
+function frame:IsAnchoringRestricted()
+    assert(self:CanBeAccessedInContext(), "IsAnchoringRestricted called on a forbidden frame")
+    return false
+end
+function frame:GetWidth()
+    assert(self:CanBeAccessedInContext(), "GetWidth called on a forbidden frame")
+    return self.width
+end
 function frame:GetHeight() return self.height end
 function frame:HookScript(event, fn) self.hooks[event] = fn end
 function frame:CreateTexture(_, layer, _, level)
@@ -69,6 +78,17 @@ surface:Hide()
 frame.height = 100
 surface:Show()
 assert(surface.fill.tl.width == 24, "surface show must refresh geometry changed while hidden")
+frame.accessible = false
+frame.height = 8
+frame.hooks.OnUpdate()
+frame.hooks.OnShow()
+frame.hooks.OnSizeChanged()
+refreshCallbacks[1]()
+surface:Refresh()
+assert(surface.fill.tl.width == 24, "an inaccessible surface must retain its geometry")
+frame.accessible = true
+frame.hooks.OnUpdate()
+assert(surface.fill.tl.width == 4, "rounded geometry must resume updating when access returns")
 local asset = assert(io.open("assets/appearance/RoundedSurface.tga", "rb"))
 local data = asset:read("*a")
 asset:close()

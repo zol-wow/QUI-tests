@@ -12,6 +12,7 @@
 local ns = {}
 LibStub = function() end
 assert(loadfile("core/utils.lua"))("QUI", ns)
+assert(loadfile("core/safecall.lua"))("QUI", ns)
 local loadChunk = dofile("tests/helpers/load_cdm_consolidated_chunk.lua")
 loadChunk("QUI_CDM/cdm/cdm_reanchor_hooks.lua", "cdm_reanchor_hooks.lua")("QUI", ns)
 local H = assert(ns.CDMReanchorHooks, "CDMReanchorHooks should be exported")
@@ -76,6 +77,79 @@ local function findHook(t, owner, method)
         if h.owner == owner and h.method == method then return h.fn end
     end
     return nil
+end
+
+do
+    local function noop() end
+    local canWrite = { value = true }
+    local function hook(owner, method, callback)
+        local original = assert(owner[method])
+        owner[method] = function(...)
+            original(...)
+            callback(...)
+        end
+    end
+    local native = setmetatable({
+        EventRegistry = { RegisterCallback = noop },
+        CreateFromMixins = function(mixin) return setmetatable({}, { __index = mixin }) end,
+    }, { __index = _G })
+    UIParent = { IsShown = function() return true end }
+    InCombatLockdown = function() return not canWrite.value end
+    local root = "tests/framexml/Interface/AddOns/"
+    for _, path in ipairs({ "Blizzard_SharedXML/LayoutFrame.lua", "Blizzard_ManagedFrameSystem/Shared/ManagedFrameSystem.lua" }) do
+        setfenv(assert(loadfile(root .. path)), native)()
+    end
+
+    local viewer, container = makeViewer("EssentialViewer"), { name = "cE" }
+    local itemAnchor, parentWrites = container, 0
+    local manager = setmetatable({ BottomManagedLayoutContainer = { Layout = noop } }, { __index = native.BaseLayoutMixin })
+    BottomManagedFrameContainer = manager
+    function manager:GetChildren()
+        if viewer:GetParent() == self then return viewer end
+    end
+    manager.GetRegions = noop
+    function manager:GetChildSize() return 45, 45 end
+    function manager:GetPadding() return 0, 0, 0, 0 end
+    function manager:GetChildPadding() return 0, 0, 0, 0 end
+    function manager:Layout()
+        native.VerticalLayoutMixin.LayoutChildren(self, self:GetLayoutChildren())
+    end
+    viewer.parent = manager
+    viewer.layoutIndex = 13
+    function viewer:GetParent() return self.parent end
+    function viewer:SetParent(parent)
+        self.parent = parent
+        parentWrites = parentWrites + 1
+    end
+    function viewer:IsShown() return true end
+    function viewer:IsLayoutFrame() return true end
+    function viewer:GetScale() return 1 end
+    function viewer:Layout() itemAnchor = self end
+    local hooks = H.New({ keys = { "essential" }, hooksecurefunc = hook })
+    hooks:InstallViewerGlue(function() return viewer end, function() return container end,
+        { essential = true }, function() return canWrite.value end)
+
+    canWrite.value = false
+    manager:Layout()
+    assertGlued(viewer, container, "essential after native bottom layout in combat")
+    assert(itemAnchor == container, "bottom layout must not reset QUI item positions in combat")
+    assert(parentWrites == 1, "combat layout must not write the viewer's parent")
+
+    canWrite.value = true
+    native.ManagedFrameContainerMixin.UpdateFrame(manager, viewer)
+    assertGlued(viewer, container, "essential after native manager reattachment")
+    assert(itemAnchor == container, "native reattachment must reclaim the parent before layout")
+    assert(viewer:GetParent() == UIParent, "glued viewer must stay outside the bottom manager")
+
+    canaccessvalue = function(value)
+        assert(value ~= nil, "canaccessvalue requires an argument value")
+        return true
+    end
+    viewer:SetParent(nil)
+    hooks:ReassertViewerGlue()
+    assert(viewer:GetParent() == nil, "glue must leave unmanaged parents alone")
+    canaccessvalue = nil
+    BottomManagedFrameContainer, UIParent, InCombatLockdown = nil, nil, nil
 end
 
 -- 1) Install glues opted-in viewers immediately (writable), skips others.

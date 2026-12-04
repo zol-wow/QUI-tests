@@ -89,7 +89,9 @@ assert(immediateExtras < deferredExtras,
 
 local function runHideFadeSelfFocusRegression()
     local createdFrames = {}
+    local defaultAnchorHook
     local now = 0
+    local cursorX = 100
     local mouseFocus
     local unitExists = {}
 
@@ -125,7 +127,12 @@ local function runHideFadeSelfFocusRegression()
         end
 
         function frame:IsShown()
+            assert(self.accessible ~= false, "IsShown called on a restricted tooltip")
             return self.shown
+        end
+
+        function frame:CanBeAccessedInContext()
+            return self.accessible ~= false
         end
 
         function frame:IsVisible()
@@ -137,10 +144,12 @@ local function runHideFadeSelfFocusRegression()
         end
 
         function frame:Hide()
+            assert(self.accessible ~= false, "Hide called on a restricted tooltip")
             self.shown = false
         end
 
         function frame:SetAlpha(alpha)
+            assert(self.accessible ~= false, "SetAlpha called on a restricted tooltip")
             self.alpha = alpha
         end
 
@@ -217,7 +226,7 @@ local function runHideFadeSelfFocusRegression()
     end
 
     _G.GetCursorPosition = function()
-        return 100, 100
+        return cursorX, 100
     end
 
     _G.InCombatLockdown = function()
@@ -233,7 +242,9 @@ local function runHideFadeSelfFocusRegression()
     _G.UnitClass = function() return "Warrior", "WARRIOR" end
     _G.RAID_CLASS_COLORS = { WARRIOR = { r = 0.78, g = 0.61, b = 0.43 } }
     _G.GetActionInfo = function() return nil end
-    _G.hooksecurefunc = function() end
+    _G.hooksecurefunc = function(target, callback)
+        if target == "GameTooltip_SetDefaultAnchor" then defaultAnchorHook = callback end
+    end
     _G.wipe = function(tbl)
         for key in pairs(tbl) do
             tbl[key] = nil
@@ -272,6 +283,8 @@ local function runHideFadeSelfFocusRegression()
                 return settings
             end,
             IsSecretValue = function() return false end,
+            CanAccessFrame = function(frame) return frame and frame:CanBeAccessedInContext() end,
+            SafeValue = function(value) return value end,
             HasTaintedWidgetContainer = function() return false end,
             SafeToNumber = function(value, fallback)
                 local number = tonumber(value)
@@ -329,6 +342,32 @@ local function runHideFadeSelfFocusRegression()
     assert(GameTooltip.alpha < alphaAfterFadeStart,
         "tooltip self-focus during fade-out must be ignored so alpha keeps decreasing")
     assert(GameTooltip:IsShown(), "tooltip should remain shown until the fade completes")
+
+    settings.anchorToCursor = true
+    defaultAnchorHook(GameTooltip, UIParent)
+    local cursorWatcher = createdFrames[#createdFrames]
+    local modifierWatcher
+    for _, frame in ipairs(createdFrames) do
+        if frame.events.MODIFIER_STATE_CHANGED then modifierWatcher = frame end
+    end
+    assert(modifierWatcher and cursorWatcher ~= visibilityWatcher and cursorWatcher.shown)
+
+    cursorWatcher.scripts.OnUpdate(cursorWatcher, 0.016)
+    local priorPoint = GameTooltip.point
+    local priorAlpha = GameTooltip.alpha
+    GameTooltip.accessible = false
+    cursorX = 200
+    cursorWatcher.scripts.OnUpdate(cursorWatcher, 0.016)
+    visibilityWatcher.scripts.OnUpdate(visibilityWatcher, 0.016)
+    tick(0.06)
+    modifierWatcher.scripts.OnEvent(modifierWatcher, "MODIFIER_STATE_CHANGED")
+    assert(cursorWatcher.shown and GameTooltip.point == priorPoint and GameTooltip.alpha == priorAlpha,
+        "forbidden tooltip must pause cursor movement and the fade")
+
+    GameTooltip.accessible = true
+    cursorWatcher.scripts.OnUpdate(cursorWatcher, 0.016)
+    assert(GameTooltip.point[4] - priorPoint[4] == 100,
+        "cursor movement must resume as soon as the same tooltip is accessible")
 end
 
 runHideFadeSelfFocusRegression()

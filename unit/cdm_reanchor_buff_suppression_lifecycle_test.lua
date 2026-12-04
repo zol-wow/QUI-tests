@@ -5,6 +5,7 @@ local native = {
     BaseLayoutMixin = {},
     CooldownViewerMixin = {},
     CooldownViewerItemMixin = {},
+    CooldownViewerSettings = { IsVisible = function() return false end },
 }
 setmetatable(native, { __index = _G })
 
@@ -27,6 +28,10 @@ LoadNativeMethod(layoutSource, "LayoutIndexComparator")
 LoadNativeMethod(viewerSource, "CooldownViewerMixin:GetItemContainerFrame")
 LoadNativeMethod(viewerSource, "CooldownViewerMixin:GetItemFrames")
 LoadNativeMethod(viewerSource, "CooldownViewerItemMixin:IsActive")
+LoadNativeMethod(viewerSource, "CooldownViewerItemMixin:ShouldBeShown")
+LoadNativeMethod(viewerSource, "CooldownViewerItemMixin:UpdateShownState")
+LoadNativeMethod(viewerSource, "CooldownViewerItemMixin:OnActiveStateChanged")
+LoadNativeMethod(viewerSource, "CooldownViewerItemMixin:SetIsActive")
 
 local function Hook(target, method, callback)
     local original = assert(target[method])
@@ -40,16 +45,21 @@ for _, name in ipairs({ "cdm_reanchor.lua", "cdm_reanchor_wiring.lua", "cdm_rean
     assert(loadfile("QUI_CDM/cdm/" .. name))("QUI", ns)
 end
 
-local function MakeRuntime(curated, settings, identityReadable)
+local function MakeRuntime(curated, settings, identityReadable, inCombat)
     local frame = {
         alpha = 1,
         isActive = true,
+        shown = true,
+        hideWhenInactive = true,
+        allowHideWhenInactive = true,
         layoutIndex = 1,
         includeAsLayoutChildWhenHidden = true,
         pointWrites = 0,
     }
-    function frame:IsShown() return true end
-    frame.IsActive = native.CooldownViewerItemMixin.IsActive
+    function frame:IsShown() return self.shown end
+    function frame:SetShown(shown) self.shown = shown end
+    function frame:IsEditing() return false end
+    setmetatable(frame, { __index = native.CooldownViewerItemMixin })
     function frame:GetCooldownID() if identityReadable ~= false then return 123 end end
     function frame:GetSpellID() if identityReadable ~= false then return 456 end end
     function frame:SetAlpha(alpha) self.alpha = alpha end
@@ -69,6 +79,7 @@ local function MakeRuntime(curated, settings, identityReadable)
     function viewer:GetRegions() end
     function viewer:GetAdditionalRegions() end
     function viewer:IgnoreLayoutIndex() return false end
+    function viewer:GetHideWhenInactive() return frame.hideWhenInactive end
 
     local bridge = ns.CDMReanchor.New({
         raw = {
@@ -89,6 +100,7 @@ local function MakeRuntime(curated, settings, identityReadable)
         getContainer = function() return container end,
         getSettings = function() return settings end,
         getCurated = function() return curated end,
+        inCombat = inCombat,
         frameIsActive = function(item) return item:IsActive() end,
         buildLayout = function(_, entries)
             local placements = {}
@@ -177,5 +189,45 @@ assert(counts and counts.buff == 0 and frame.alpha == 0 and not bridge:IsClaimed
     "the queued refresh must apply changes when access returns")
 hooks:InstallViewerHooks(function() return viewer end)
 assert(hooked[denied], "hook installation must recover for the newly accessible item")
+
+curated[1] = { type = "spell", id = 456, spellID = 456, source = "blizzardCDM", isAura = true }
+runtime, frame, viewer, bridge = MakeRuntime(curated, settings)
+frame:SetIsActive(false)
+assert(runtime:RefreshContainers({ "buff" }).buff == 0 and frame.alpha == 0,
+    "normal layout should stay compact while native icons are accessible")
+
+runtime:PrepareBuffRestriction()
+assert(bridge:IsClaimed(frame) and frame.alpha == 1 and not frame:IsShown(),
+    "before aura access is denied, reserve the tracked icon while letting Blizzard hide it")
+
+accessible = false
+function frame:CanBeAccessedInContext() return accessible end
+frame:SetIsActive(true)
+assert(frame:IsShown() and frame.alpha == 1,
+    "Blizzard activating the restricted icon must make it visible in QUI")
+frame:SetIsActive(false)
+assert(not frame:IsShown(), "Blizzard must still hide the restricted icon on expiration")
+
+accessible = true
+assert(runtime:DrainPendingCombatRefresh().buff == 0 and not bridge:IsClaimed(frame),
+    "the compact active layout must return when access is restored")
+
+runtime, frame, viewer, bridge = MakeRuntime(curated, settings)
+frame.hideWhenInactive = false
+frame:SetIsActive(false)
+runtime:RefreshContainers({ "buff" })
+runtime:PrepareBuffRestriction()
+assert(frame:IsShown() and frame.alpha == 0 and not bridge:IsClaimed(frame),
+    "a viewer configured to show inactive icons must not reveal them through combat preparation")
+
+local inCombat = false
+runtime, frame, viewer, bridge = MakeRuntime(curated, { iconDisplayMode = "combat" }, true, function() return inCombat end)
+frame:SetIsActive(false)
+assert(runtime:RefreshContainers({ "buff" }).buff == 0 and frame.alpha == 0)
+inCombat = true
+runtime:PrepareBuffRestriction()
+frame:SetIsActive(true)
+assert(frame:IsShown() and frame.alpha == 1 and bridge:IsClaimed(frame),
+    "combat display must restore a prepared icon when lockdown began before the activation event")
 
 print("OK: cdm_reanchor_buff_suppression_lifecycle_test")

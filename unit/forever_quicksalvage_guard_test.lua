@@ -96,6 +96,8 @@ load("tests/clients/forever/framexml/Interface/AddOns/Blizzard_FrameXML/SecureTe
 local ns = { L = setmetatable({}, { __index = function(_, key) return key end }),
     Client = { isForever = true, restrictedExecutionUnavailable = false }, Helpers = {
     GetModuleDB = function() return { quickSalvage = settings } end,
+    CanAccessFrame = function(value) return value ~= nil and not value.forbidden end,
+    SafeValue = function(value) return value end,
 } }
 load(os.getenv("QUI_SALVAGE_SOURCE") or "modules/qol/quicksalvage.lua", ns)
 local button = assert(ns.QuickSalvage and ns.QuickSalvage.Button, "Forever must initialize Quick Salvage")
@@ -125,6 +127,16 @@ for _, value in ipairs(frames) do if value.events.PLAYER_REGEN_DISABLED then eve
 assert(eventFrame, "Forever overlay must observe combat start")
 eventFrame.scripts.OnEvent(eventFrame, "PLAYER_REGEN_DISABLED")
 assert(not button:IsShown() and button:GetAttribute("target-slot") == nil, "combat start must hide and clear the ordinary overlay")
+world.GameTooltip.forbidden = true
+function world.GameTooltip:IsShown()
+    assert(not self.forbidden, "modifier refresh must skip a forbidden GameTooltip")
+    return true
+end
+eventFrame.scripts.OnEvent(eventFrame, "MODIFIER_STATE_CHANGED")
+combat = false
+eventFrame.scripts.OnEvent(eventFrame, "MODIFIER_STATE_CHANGED")
+world.GameTooltip.forbidden = false
+combat = true
 button:ApplySpell(0, 1, nil, 13262, nil, { 100, 200, 40, 40 })
 assert(not button:IsShown(), "combat must not allow the overlay to be configured")
 combat = false
@@ -167,6 +179,16 @@ local owner = {
 local tooltip = { GetOwner = function() return owner end }
 button:UpdateAttributeDriver()
 crafted = nil
+world.GameTooltip.GetOwner = tooltip.GetOwner
+owner.forbidden = true
+function owner:IsMouseOver()
+    assert(not self.forbidden, "modifier refresh must skip a forbidden tooltip owner")
+    return true
+end
+eventFrame.scripts.OnEvent(eventFrame, "MODIFIER_STATE_CHANGED")
+tooltipCallback(tooltip, { id = 67890, hyperlink = "item:67890" })
+assert(not button:IsShown(), "a forbidden tooltip owner must not create a salvage action")
+owner.forbidden = false
 tooltipCallback(tooltip, { id = 67890, hyperlink = "item:67890" })
 assert(button:IsShown(), "documented schematic recipeID and learned recipe must enable salvage without spellbook membership")
 button.scripts.OnClick(button, "LeftButton", false)

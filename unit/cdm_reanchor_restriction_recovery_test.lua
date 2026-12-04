@@ -13,7 +13,7 @@ function frame:RegisterEvent(event) self.events[event] = true end
 function frame:SetScript(_, handler) self.onEvent = handler end
 
 local accessible, pending = false, true
-local drains, completed, hookRefreshes = 0, 0, 0
+local drains, completed, hookRefreshes, prepared = 0, 0, 0, 0
 local timers = {}
 local inactive, activating, challengeMode = 0, 1, 2
 setfenv(install, setmetatable({
@@ -24,10 +24,12 @@ setfenv(install, setmetatable({
     InCombatLockdown = function() return false end,
     specTrackingReady = true,
     issecretvalue = function(value) return value == "secret" end,
-    Enum = { AddOnRestrictionState = { Inactive = inactive } },
+    Enum = { AddOnRestrictionState = { Inactive = inactive, Activating = activating }, AddOnRestrictionType = { Chat = 5 } },
     C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end },
     ns = {
+        Client = { interfaceVersion = 120200 },
         _cdmBoot = {
+            runtime = { PrepareBuffRestriction = function() prepared = prepared + 1 end },
             DrainPendingCombatRefresh = function()
                 drains = drains + 1
                 if not pending or not accessible then return {} end
@@ -58,10 +60,13 @@ assert(drains == 1 and pending and completed == 0,
     "leaving combat cannot complete the layout while the challenge restriction remains")
 fire("ADDON_RESTRICTION_STATE_CHANGED", challengeMode, activating)
 fire("ADDON_RESTRICTION_STATE_CHANGED", challengeMode, "secret")
+fire("ADDON_RESTRICTION_STATE_CHANGED", "secret", activating)
+fire("ADDON_RESTRICTION_STATE_CHANGED", 5, activating)
+assert(prepared == 1, "prepare buff visibility synchronously before combat-style restrictions, excluding chat")
 assert(#timers == 0, "activation and secret states must leave pending layouts alone")
 
 accessible = true
-fire("ADDON_RESTRICTION_STATE_CHANGED", challengeMode, inactive)
+fire("ADDON_RESTRICTION_STATE_CHANGED", "secret", inactive)
 assert(drains == 1 and #timers == 1, "restriction lift must schedule the existing drain")
 timers[1]()
 assert(drains == 2 and not pending and completed == 1 and hookRefreshes == 1,
