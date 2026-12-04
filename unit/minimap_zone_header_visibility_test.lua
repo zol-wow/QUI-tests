@@ -48,4 +48,14 @@ assert(zoneButton.shown and zoneButton.width == 175,
 assert(not zoneButton:IsVisible() and not retailBorder:IsVisible(),
     "Blizzard showing the detached zone button on world entry must not reveal its border")
 
-print("OK: native minimap header stays hidden across world entry")
+local quiZoneText = assert(env.findUpvalue(updateZoneText, "zoneTextFrame"))
+quiZoneText:SetShown(true)
+assert(quiZoneText:IsVisible(), "the outgoing profile's QUI zone label must start visible")
+
+settings.enabled = false
+settings.showZoneText = false
+updateZoneText()
+assert(not quiZoneText:IsVisible(),
+    "switching to a profile with the QUI minimap disabled must hide the previous QUI zone label")
+
+print("OK: minimap zone labels follow world entry and profile settings")
