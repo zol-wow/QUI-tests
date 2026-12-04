@@ -281,7 +281,6 @@ return {
             showWhenSpellBookOpen = false
           },
           global = {
-            assistedHighlight = false,
             autoUpgradeSpellRanks = true,
             backdropAlpha = 0.20000000000000001,
             barScale = 1,
