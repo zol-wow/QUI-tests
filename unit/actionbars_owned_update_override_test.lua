@@ -641,14 +641,23 @@ if not isForever then
     local previousCVar = _G.C_CVar
     local nativeHighlightEnabled = true
     _G.C_CVar = { GetCVarBool = function(name) return name == "assistedCombatHighlight" and nativeHighlightEnabled end }
-    actionBarsDB.global.assistedHighlight = false
+    actionBarsDB.global.assistedHighlight = nil
     nextCastSpell = 900
     actionBars.UpdateAllAssistedHighlights()
-    check("the Blizzard Assisted Combat setting still lights the recommendation on QUI-owned bars",
+    check("an unset QUI setting follows Blizzard's Assisted Combat recommendation",
         sharedState.quiAssistedHighlight)
-    nativeHighlightEnabled = false
+    actionBarsDB.global.assistedHighlight = false
     actionBars.UpdateAllAssistedHighlights()
-    check("turning off the Blizzard setting clears its QUI-owned recommendation",
+    check("explicitly disabling QUI Rotation Assist clears the recommendation even with Blizzard's setting on",
+        not sharedState.quiAssistedHighlight and sharedState.quiProcGlow)
+    nativeHighlightEnabled = false
+    actionBarsDB.global.assistedHighlight = true
+    actionBars.UpdateAllAssistedHighlights()
+    check("explicitly enabling QUI Rotation Assist keeps the recommendation with Blizzard's setting off",
+        sharedState.quiAssistedHighlight)
+    actionBarsDB.global.assistedHighlight = nil
+    actionBars.UpdateAllAssistedHighlights()
+    check("an unset QUI setting clears its recommendation when Blizzard's setting is off",
         not sharedState.quiAssistedHighlight and sharedState.quiProcGlow)
     _G.C_CVar = previousCVar
 
