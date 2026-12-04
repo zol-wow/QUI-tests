@@ -131,7 +131,8 @@ Constants = { LFG_ROLEConstants = { LFG_ROLE_NO_ROLE = 3 } }
 dofile("tests/framexml/Interface/AddOns/Blizzard_SharedXMLBase/TextureUtil.lua")
 local lib = {}
 LibStub = setmetatable({ NewLibrary = function() return lib end }, { __call = function() end })
-dofile(arg[1] or "libs/LibCustomGlow-1.0/LibCustomGlow-1.0.lua")
+local libraryPath = arg[1] or "libs/LibCustomGlow-1.0/LibCustomGlow-1.0.lua"
+dofile(libraryPath)
 local checks = 0
 local function near(actual, expected, label)
     assert(math.abs(actual - expected) < 0.000001, label .. ": expected " .. expected .. ", got " .. actual)
@@ -291,6 +292,32 @@ assert(nextButton._ButtonGlow == glow, "a denied animation can defer cleanup of 
 glow.animOut.denied = false
 retryTicker()
 assert(not nextButton._ButtonGlow and not retryTicker, "the hidden frame is reclaimed once the animation is accessible")
+
+local function CountNewGlowFunctions(operation, ...)
+    local seen = {}
+    local count = 0
+    local librarySource = "@" .. libraryPath
+    debug.sethook(function()
+        local info = debug.getinfo(2, "Sf")
+        if info.source == librarySource and not seen[info.func] then
+            seen[info.func] = true
+            count = count + 1
+        end
+    end, "c")
+    operation(...)
+    local firstCount = count
+    operation(...)
+    debug.sethook()
+    return count - firstCount
+end
+
+lib.ButtonGlow_Start(nextButton, color, 1)
+local newStartFunctions = CountNewGlowFunctions(lib.ButtonGlow_Start, nextButton, color, 1)
+lib.ButtonGlow_Stop(nextButton)
+local newStopFunctions = CountNewGlowFunctions(lib.ButtonGlow_Stop, nextButton)
+assert(newStartFunctions == 0 and newStopFunctions == 0, string.format(
+    "successful Button Glow calls must reuse their functions (start: %d new, stop: %d new)",
+    newStartFunctions, newStopFunctions))
 
 local pixel = host(true)
 lib.PixelGlow_Start(pixel, color, 8, 0.5, nil, 2, 3, 4, true, "test")
