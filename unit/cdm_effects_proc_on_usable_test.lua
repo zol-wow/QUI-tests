@@ -112,6 +112,7 @@ local auraIcon = {
 
 local ns = {
     Helpers = {
+        CanAccessFrame = function(frame) return frame ~= nil end,
         CreateDBGetter = function()
             return function()
                 return {

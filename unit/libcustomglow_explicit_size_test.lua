@@ -8,12 +8,20 @@ local function object(parent)
         width = 0, height = 0, masks = {} }, { __index = methods })
 end
 local function noop() end
-for _, name in ipairs({ "SetTexture", "SetTexCoord", "SetVertexColor", "SetDesaturated", "SetColorTexture",
+for _, name in ipairs({ "SetTexture", "SetVertexColor", "SetDesaturated", "SetColorTexture",
     "SetDrawLayer", "SetBlendMode", "SetAtlas", "SetChildKey", "SetOrder", "SetDuration",
     "SetScale", "SetStartDelay", "SetFromAlpha", "SetToAlpha", "SetLooping",
     "SetToFinalAlpha", "SetFlipBookRows", "SetFlipBookColumns", "SetFlipBookFrames",
     "SetFlipBookFrameWidth", "SetFlipBookFrameHeight" }) do methods[name] = noop end
-function methods:GetParent() return self.parent end
+function methods:CanBeAccessedInContext() return not self.denied end
+function methods:GetParent()
+    assert(not self.denied, "GetParent called on a forbidden glow")
+    return self.parent
+end
+function methods:SetTexCoord(...)
+    assert(not self.denied, "SetTexCoord called on a forbidden glow texture")
+    self.texCoordWrites = (self.texCoordWrites or 0) + 1
+end
 function methods:SetParent(parent) self.parent = parent end
 function methods:SetScript(event, callback) self.scripts[event] = callback end
 function methods:SetSize(width, height)
@@ -48,7 +56,10 @@ function methods:GetSize()
     end
     return self.width, self.height
 end
-function methods:SetFrameLevel(level) self.level = level end
+function methods:SetFrameLevel(level)
+    assert(not self.denied, "SetFrameLevel called on a forbidden glow")
+    self.level = level
+end
 function methods:GetFrameLevel() return self.level or 1 end
 function methods:SetAlpha(alpha) self.alpha = alpha end
 function methods:GetAlpha() return self.alpha end
@@ -76,7 +87,10 @@ function methods:Stop()
     self.playing = false
     if self.scripts.OnStop then self.scripts.OnStop(self) end
 end
-function methods:IsPlaying() return self.playing == true end
+function methods:IsPlaying()
+    assert(not self.denied, "IsPlaying called on a forbidden animation")
+    return self.playing == true
+end
 function methods:GetNumMaskTextures() return #self.masks end
 function methods:GetMaskTexture(index) return self.masks[index] end
 function methods:AddMaskTexture(mask) self.masks[#self.masks + 1] = mask end
@@ -101,11 +115,20 @@ local function pool(parent, reset)
 end
 UIParent = object()
 UIParent.shown = true
+local retryTicker
+C_Timer = { NewTicker = function(_, callback)
+    assert(not retryTicker, "glow retries share a ticker")
+    retryTicker = callback
+    return { Cancel = function() retryTicker = nil end }
+end }
 CreateFramePool = function(_, parent, _, reset) return pool(parent, reset) end
 CreateTexturePool = function(parent, _, _, _, reset) return pool(parent, reset) end
-AnimateTexCoords = noop
 WOW_PROJECT_ID, WOW_PROJECT_MAINLINE = 1, 1
 min, tinsert, tremove = math.min, table.insert, table.remove
+floor, ceil, mod = math.floor, math.ceil, math.fmod
+Enum = { LFGRole = { Tank = 0, Healer = 1, Damage = 2 } }
+Constants = { LFG_ROLEConstants = { LFG_ROLE_NO_ROLE = 3 } }
+dofile("tests/framexml/Interface/AddOns/Blizzard_SharedXMLBase/TextureUtil.lua")
 local lib = {}
 LibStub = setmetatable({ NewLibrary = function() return lib end }, { __call = function() end })
 dofile(arg[1] or "libs/LibCustomGlow-1.0/LibCustomGlow-1.0.lua")
@@ -153,6 +176,121 @@ lib.ButtonGlow_Start(plainButton, color, 1)
 assert(plainButton._ButtonGlow == glow, "button pool reused")
 near(glow.width, 48 * 1.4, "button pool clears explicit size")
 near(glow.spark.height, 36 * 1.4, "plain animation reads actual size")
+
+local update = assert(glow.scripts.OnUpdate)
+local cooldown = object(plainButton)
+cooldown.shown = true
+function cooldown:GetCooldownDuration()
+    assert(not self.denied, "GetCooldownDuration called on a forbidden cooldown")
+    return 4000
+end
+plainButton.cooldown = cooldown
+update(glow, 0.025)
+near(glow.alpha, 0.5, "readable long cooldown dims the glow")
+
+local initialTexCoordWrites = glow.ants.texCoordWrites or 0
+glow.denied = true
+local glowOK, glowError = pcall(update, glow, 0.025)
+glow.denied = false
+glow.ants.denied = true
+glow.ants.throttle = 0.025
+local antsOK, antsError = pcall(update, glow, 0.025)
+glow.ants.denied = false
+assert(glowOK and antsOK, tostring(glowError) .. "\n" .. tostring(antsError))
+assert((glow.ants.texCoordWrites or 0) == initialTexCoordWrites,
+    "a denied glow or ants texture must pause atlas movement")
+
+cooldown.denied = true
+update(glow, 0.025)
+near(glow.alpha, 1, "a denied cooldown uses normal glow opacity")
+assert((glow.ants.texCoordWrites or 0) > initialTexCoordWrites,
+    "the now-readable ants animate while the cooldown is inaccessible")
+cooldown.denied = false
+plainButton.denied = true
+glow.GetParent = function() error("the update must not read live glow ancestry") end
+update(glow, 0.025)
+near(glow.alpha, 1, "a denied glow owner uses normal opacity without reading ancestry")
+plainButton.denied = false
+update(glow, 0.025)
+near(glow.alpha, 0.5, "long-cooldown dimming recovers")
+glow.GetParent = nil
+
+glow.denied = true
+local startOK, startError = pcall(lib.ButtonGlow_Start, plainButton, color, 1, 14)
+glow.denied = false
+glow.animIn.denied = true
+local finishOK, finishError = pcall(glow.animIn.scripts.OnFinished, glow.animIn)
+glow.animIn.denied = false
+glow.animOut.denied = true
+local stopOK, stopError = pcall(lib.ButtonGlow_Stop, plainButton)
+glow.animOut.denied = false
+assert(startOK and finishOK and stopOK,
+    table.concat({ tostring(startError), tostring(finishError), tostring(stopError) }, "\n"))
+assert(plainButton._ButtonGlow == glow, "a restricted stop keeps the active pool slot")
+retryTicker()
+assert(not plainButton._ButtonGlow and not retryTicker, "the latest stop wins and releases the glow")
+
+local nextButton = host(false)
+local swipeLevel = 8
+local function resolveLevel(owner)
+    assert(owner == nextButton and not owner.denied, "only an accessible owner can resolve a level")
+    return swipeLevel
+end
+nextButton.denied = true
+lib.ButtonGlow_Start(nextButton, color, 1, 3, resolveLevel)
+assert(not nextButton._ButtonGlow, "a restricted host queues initial start")
+lib.ButtonGlow_Stop(nextButton)
+nextButton.denied = false
+retryTicker()
+assert(not nextButton._ButtonGlow and not retryTicker, "stop cancels the pending start")
+
+nextButton.denied = true
+swipeLevel = false
+lib.ButtonGlow_Start(nextButton, color, 1, 3, resolveLevel)
+nextButton.denied = false
+retryTicker()
+assert(not nextButton._ButtonGlow and retryTicker, "the start also waits for its swipe layer")
+swipeLevel = 8
+retryTicker()
+assert(nextButton._ButtonGlow == glow and glow.level == 8 and not retryTicker, "deferred start places the reused glow")
+glow.animIn.denied = true
+lib.ButtonGlow_Stop(nextButton)
+swipeLevel = 12
+lib.ButtonGlow_Start(nextButton, color, 1, 11, resolveLevel)
+glow.animIn.denied = false
+retryTicker()
+assert(nextButton._ButtonGlow == glow and glow.level == 12 and not retryTicker,
+    "a newer start replaces the pending stop")
+glow.animIn.playing = false
+glow.ants.alpha = 0
+local finalAlpha = glow.ants.alpha
+glow.denied = true
+glow.animIn.scripts.OnFinished(glow.animIn)
+assert(glow.ants.alpha == finalAlpha, "restricted frame skips completion writes")
+glow.denied = false
+retryTicker()
+near(glow.ants.alpha, color[4], "deferred animation completion applies final alpha")
+lib.ButtonGlow_Stop(nextButton)
+assert(glow.animOut:IsPlaying(), "readable stop still plays the outro")
+glow.animOut.playing, glow.denied = false, true
+glow.animOut.scripts.OnFinished(glow.animOut)
+assert(nextButton._ButtonGlow == glow, "restricted outro retains the pool slot")
+glow.denied = false
+retryTicker()
+assert(not nextButton._ButtonGlow and not glow:IsShown() and glow:GetParent() == UIParent and not retryTicker,
+    "deferred outro cleans and detaches the pooled glow exactly once")
+glow.animOut.scripts.OnFinished(glow.animOut)
+assert(not retryTicker and not nextButton._ButtonGlow, "a duplicate outro callback leaves the released slot alone")
+
+lib.ButtonGlow_Start(nextButton, color, 1)
+glow.animIn.playing = false
+lib.ButtonGlow_Stop(nextButton)
+glow.animOut.denied = true
+glow:Hide()
+assert(nextButton._ButtonGlow == glow, "a denied animation can defer cleanup of a hidden frame")
+glow.animOut.denied = false
+retryTicker()
+assert(not nextButton._ButtonGlow and not retryTicker, "the hidden frame is reclaimed once the animation is accessible")
 
 local pixel = host(true)
 lib.PixelGlow_Start(pixel, color, 8, 0.5, nil, 2, 3, 4, true, "test")

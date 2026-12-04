@@ -12,6 +12,9 @@ local end_pos = src:find("\nend\n", start_pos, true)
 assert(end_pos, "could not locate the end of GetSecondaryResourceValue")
 
 local chunk = src:sub(start_pos, end_pos + 4)
+local renderStart = assert(src:find("function QUICore:UpdateSecondaryPowerBarValue(forceShown)", 1, true))
+local renderEnd = assert(src:find("\nfunction QUICore:UpdateSecondaryPowerBar()", renderStart, true))
+local renderChunk = src:sub(renderStart, renderEnd - 1)
 
 local SecretSentinel = dofile("tests/helpers/secret_sentinel.lua")
 local restore = SecretSentinel.InstallSecretStub()
@@ -75,6 +78,105 @@ do
     assert(current == castCount and displayValue == castCount,
         "the secret must reach StatusBar:SetValue/SetFormattedText untouched")
 end
+
+local taggedCastCount = SecretSentinel.MakeSecretSentinel()
+local taggedMax = SecretSentinel.MakeSecretSentinel()
+local function hasQuantity(value)
+    return rawequal(value, taggedCastCount) or rawequal(value, taggedMax)
+end
+
+local bar = {
+    StatusBar = {
+        SetStatusBarColor = function() end,
+        SetAlpha = function() end,
+        SetMinMaxValues = function(self, _, max)
+            assert(not issecretvalue(max) or hasQuantity(max),
+                "12.2 StatusBar:SetMinMaxValues rejects an untagged secret maximum")
+            self.max = max
+        end,
+        SetValue = function(self, value)
+            assert(not issecretvalue(value) or hasQuantity(value),
+                "12.2 StatusBar:SetValue rejects untagged secret cast counts")
+            self.fill = value
+        end,
+    },
+    TextValue = {
+        SetText = function(self, value) self.value = value end,
+        SetFormattedText = function(self, format, value)
+            assert(format == "%d", "secret Soul Fragments use the integer text sink")
+            self.value = value
+        end,
+    },
+    FragmentedPowerBars = {},
+    SetAlpha = function() end,
+}
+local core = {
+    db = { profile = { secondaryPowerBar = { enabled = true } } },
+    secondaryPowerBar = bar,
+    UpdateChargedComboPoints = function() end,
+}
+local resource = VENG_SOUL_FRAGMENTS
+local devourerCount, devourerMax
+local env = setmetatable({
+    Enum = { SecretTag = { Quantity = 0 }, PowerType = {} },
+    hassecrettag = function(value, tag)
+        assert(tag == 0, "check the documented Quantity tag")
+        return hasQuantity(value)
+    end,
+    QUICore = core,
+    fragmentedPowerTypes = {},
+    GetSecondaryResource = function() return resource end,
+    EnsureDemonHunterSoulBar = function()
+        return {
+            GetValue = function() return devourerCount end,
+            GetMinMaxValues = function() return 0, devourerMax end,
+        }
+    end,
+    GetCDMHiddenAlpha = function() return nil end,
+    ShouldShowBar = function() return true end,
+    GetSecondaryTextConfig = function() return {} end,
+    GetConfiguredResourceColor = function() return { r = 1, g = 1, b = 1 } end,
+    SafeShow = function() end,
+}, { __index = _G })
+env._G = env
+setfenv(assert(loadstring(chunk .. "\n" .. renderChunk)), env)()
+
+castCount = 4
+core:UpdateSecondaryPowerBarValue(true)
+assert(bar.StatusBar.max == 6 and bar.StatusBar.fill == 4 and bar.TextValue.value == "4",
+    "readable Soul Fragments still display the true fill and count")
+
+castCount = SecretSentinel.MakeSecretSentinel()
+core:UpdateSecondaryPowerBarValue(true)
+assert(bar.StatusBar.max == 6 and bar.StatusBar.fill == 0 and rawequal(bar.TextValue.value, castCount),
+    "untagged secret Soul Fragments clear stale fill and retain the exact count text")
+
+castCount = taggedCastCount
+core:UpdateSecondaryPowerBarValue(true)
+assert(rawequal(bar.StatusBar.fill, castCount) and rawequal(bar.TextValue.value, castCount),
+    "Quantity-tagged values can still reach the bar and text")
+
+castCount = 3
+core:UpdateSecondaryPowerBarValue(true)
+assert(bar.StatusBar.fill == 3 and bar.TextValue.value == "3",
+    "proportional fill recovers when the count is readable")
+
+resource = "SOUL"
+devourerCount, devourerMax = SecretSentinel.MakeSecretSentinel(), 50
+core:UpdateSecondaryPowerBarValue(true)
+assert(bar.StatusBar.max == 50 and bar.StatusBar.fill == 0 and rawequal(bar.TextValue.value, devourerCount),
+    "Devourer retains a readable maximum and exact count when the count alone is untagged")
+
+devourerCount, devourerMax = taggedCastCount, SecretSentinel.MakeSecretSentinel()
+core:UpdateSecondaryPowerBarValue(true)
+assert(bar.StatusBar.max == 1 and bar.StatusBar.fill == 0 and rawequal(bar.TextValue.value, devourerCount),
+    "an untagged Devourer maximum clears the fill even with an eligible count")
+
+devourerMax = taggedMax
+core:UpdateSecondaryPowerBarValue(true)
+assert(rawequal(bar.StatusBar.max, devourerMax) and rawequal(bar.StatusBar.fill, devourerCount)
+    and rawequal(bar.TextValue.value, devourerCount),
+    "both tagged Devourer values still reach their supported sinks")
 
 SecretSentinel.RestoreSecretStub(restore)
 

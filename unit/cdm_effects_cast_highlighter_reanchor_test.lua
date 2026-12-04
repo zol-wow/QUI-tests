@@ -5,6 +5,7 @@ function issecretvalue(value) return value == secretValue end
 
 local inCombat = false
 function InCombatLockdown() return inCombat end
+Enum = { AddOnRestrictionState = { Inactive = 0 } }
 function wipe(tbl)
     for key in pairs(tbl) do tbl[key] = nil end
 end
@@ -30,14 +31,20 @@ function CreateFrame(_, _, parent, template)
             local texture = {
                 parent = self,
                 points = {},
-                SetAtlas = function(tex, atlas) tex.atlas = atlas end,
+                SetAtlas = function(tex, atlas)
+                    assert(not tex.denied, "Attempt to access forbidden object from code tainted by an AddOn")
+                    tex.atlas = atlas
+                end,
                 SetTexture = function(tex, path) tex.texture = path end,
                 SetTexCoord = function(tex, ...) tex.texCoord = { ... } end,
                 ClearAllPoints = function(tex) tex.points = {} end,
                 SetAllPoints = function(tex, target) tex.allPoints = target or self end,
                 SetPoint = function(tex, ...) tex.points[#tex.points + 1] = { ... } end,
                 Show = function(tex) tex.shown = true; tex.showCount = (tex.showCount or 0) + 1 end,
-                Hide = function(tex) tex.shown = false end,
+                Hide = function(tex)
+                    assert(not tex.denied, "Attempt to access forbidden object from code tainted by an AddOn")
+                    tex.shown = false
+                end,
             }
             createdTextures[#createdTextures + 1] = texture
             return texture
@@ -65,9 +72,9 @@ function LibStub()
         PixelGlow_Start = function(target) starts[#starts + 1] = target end,
         PixelGlow_Stop = function(target) stops[#stops + 1] = target end,
         AutoCastGlow_Stop = noop,
-        ButtonGlow_Start = function(target)
+        ButtonGlow_Start = function(target, _, _, offset)
             target._ButtonGlow = {
-                frameLevel = 20,
+                frameLevel = target:GetFrameLevel() + (offset or 8),
                 GetFrameLevel = function(self) return self.frameLevel end,
                 SetFrameLevel = function(self, value) self.frameLevel = value end,
             }
@@ -174,7 +181,7 @@ local containerSettings = {
 
 local ns = {
     Helpers = {
-        CanAccessFrame = function(frame) return frame ~= nativeFrame or not nativeRestricted end,
+        CanAccessFrame = function(frame) return frame and not frame.denied and (frame ~= nativeFrame or not nativeRestricted) end,
         AssetPath = "",
         CreateDBGetter = function(key)
             return function()
@@ -308,6 +315,41 @@ assert(pushedTexture.shown == true, "pressed effect should show while the key is
 
 pressedState(nativeButton, { [1001] = true }, false)
 assert(pushedTexture.shown == false, "pressed effect should hide when the key is released")
+
+local restrictionFrame
+for _, frame in ipairs(createdFrames) do
+    if frame.events.ADDON_RESTRICTION_STATE_CHANGED then restrictionFrame = frame end
+end
+assert(restrictionFrame, "CDM should observe restriction changes")
+
+pressedState(nativeButton, { [1001] = true }, true)
+pushedTexture.denied = true
+pressedState(nativeButton, { [1001] = true }, false)
+assert(pushedTexture.shown, "a denied texture must not be touched on key-up")
+restrictionFrame:OnEvent("ADDON_RESTRICTION_STATE_CHANGED", 0, Enum.AddOnRestrictionState.Inactive)
+assert(pushedTexture.shown, "another active restriction must keep the denied hide pending")
+pushedTexture.denied = false
+restrictionFrame:OnEvent("ADDON_RESTRICTION_STATE_CHANGED", 0, Enum.AddOnRestrictionState.Inactive)
+assert(not pushedTexture.shown, "restriction recovery must remove a released press without waiting for combat to end")
+
+pressedState(nativeButton, { [1001] = true }, true)
+pushedTexture.denied = true
+pressedState(nativeButton, { [1001] = true }, false)
+pushedTexture.denied = false
+pressedState(nativeButton, { [1001] = true }, true)
+restrictionFrame:OnEvent("ADDON_RESTRICTION_STATE_CHANGED", 0, Enum.AddOnRestrictionState.Inactive)
+assert(pushedTexture.shown, "stale deferred cleanup must not hide a newly pressed key")
+pressedState(nativeButton, { [1001] = true }, false)
+assert(not pushedTexture.shown, "the new press must still clean up on normal release")
+
+pushedTexture.denied = true
+pressedState(nativeButton, { [1001] = true }, true)
+assert(not pushedTexture.shown, "a denied texture must not be restyled or recorded as pressed")
+pushedTexture.denied = false
+pressedState(nativeButton, { [1001] = true }, true)
+assert(pushedTexture.shown, "a press after access returns must still reach the texture")
+pressedState(nativeButton, { [1001] = true }, false)
+
 local noMatchButton = {}
 inCombat = false
 highlighter.PrepareActionButton(noMatchButton)

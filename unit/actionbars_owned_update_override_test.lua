@@ -105,7 +105,7 @@ RANGE_INDICATOR = ""
 
 function GetBuildInfo()
     if isForever then return "1.60.1", "70205", "", 16001 end
-    return "12.0.5", "66562", "May 1 2026", 120005
+    return "12.2.0", "71269", "", 120200
 end
 
 -- Blizzard's virtual templates bind OnUpdate by <OnUpdate method="OnUpdate"/>;
@@ -229,7 +229,7 @@ local ns = {
     IconGlow = {
         Start = function(button, opts)
             physicalGlows[button] = true
-            glowOpts[button] = { color = opts.color }
+            glowOpts[button] = { color = opts.color, source = opts.source, style = opts.style }
         end,
         Stop = function(button)
             physicalGlows[button] = nil
@@ -349,6 +349,22 @@ local blizzardMade = CreateFrame("Frame", nil, assistBtn, "ActionBarButtonAssist
 assert(blizzardMade.scripts.OnUpdate == templateOnUpdate,
     "sanity: the swirl template must arrive with its OnUpdate bound")
 assistBtn.AssistedCombatRotationFrame = blizzardMade
+local alertRefreshes, visibilityWrites, shows, hides = 0, 0, 0, 0
+blizzardMade:SetScript("OnShow", function() shows = shows + 1 end)
+blizzardMade:SetScript("OnHide", function() hides = hides + 1 end)
+function blizzardMade:SetShown(shown)
+    visibilityWrites = visibilityWrites + 1
+    if self.shown == shown then return end
+    self.shown = shown
+    self:GetScript(shown and "OnShow" or "OnHide")(self)
+end
+function blizzardMade:UpdateState()
+    local shown = C_ActionBar.IsAssistedCombatAction(assistBtn:GetAttribute("action"))
+    if self:IsShown() ~= shown then
+        self:SetShown(shown)
+        alertRefreshes = alertRefreshes + 1
+    end
+end
 
 env.UpdateAssistedCombatRotationFrame(assistBtn)
 
@@ -371,6 +387,10 @@ check("a changed update rate re-arms the ticker instead of latching the old one"
 assistedSlots[11] = nil
 env.UpdateAssistedCombatRotationFrame(assistBtn)
 
+check("owned swirl runs OnShow and OnHide once without refreshing native spell alerts",
+    shows == 1 and hides == 1 and visibilityWrites == 2 and alertRefreshes == 0,
+    "shows=" .. shows .. " hides=" .. hides .. " visibilityWrites=" .. visibilityWrites
+        .. " alertRefreshes=" .. alertRefreshes)
 check("losing the assist action stops the ticker",
     rearmed.cancelled == true)
 check("losing the assist action clears the tracked button so the next search can find a new one",
@@ -616,6 +636,146 @@ actionBars.UpdateAllAssistedHighlights()
 check("releasing assisted ownership restores an active proc glow",
     physicalGlows[sharedProc] and sharedState.quiProcGlow and not sharedState.quiAssistedHighlight
         and glowOpts[sharedProc] and glowOpts[sharedProc].color == nil)
+
+if not isForever then
+    local previousCVar = _G.C_CVar
+    local nativeHighlightEnabled = true
+    _G.C_CVar = { GetCVarBool = function(name) return name == "assistedCombatHighlight" and nativeHighlightEnabled end }
+    actionBarsDB.global.assistedHighlight = false
+    nextCastSpell = 900
+    actionBars.UpdateAllAssistedHighlights()
+    check("the Blizzard Assisted Combat setting still lights the recommendation on QUI-owned bars",
+        sharedState.quiAssistedHighlight)
+    nativeHighlightEnabled = false
+    actionBars.UpdateAllAssistedHighlights()
+    check("turning off the Blizzard setting clears its QUI-owned recommendation",
+        not sharedState.quiAssistedHighlight and sharedState.quiProcGlow)
+    _G.C_CVar = previousCVar
+
+    local function ReadFile(path)
+        local file = assert(io.open(path, "r"))
+        local source = file:read("*a")
+        file:close()
+        return source
+    end
+
+    local nativeSource = ReadFile("tests/framexml/Interface/AddOns/Blizzard_ActionBar/Shared/ActionButton.lua")
+    local assistedSource = ReadFile("tests/framexml/Interface/AddOns/Blizzard_ActionBar/Mainline/AssistedCombatManager.lua")
+    local nativeButtons = { shownFrames = {}, RegisterFrame = noop }
+    local nativeActionButtons = { shownFrames = {} }
+    local manager = { assistedHighlightCandidateActionButtons = {}, SetAssistedHighlightFrameShown = noop,
+        IsRotationSpell = function(_, spellID) return spellID == 42 end }
+    local native = {
+        ActionBarActionButtonMixin = {},
+        ActionBarButtonEventsFrameMixin = {},
+        ActionBarActionEventsFrameMixin = {},
+        ActionBarButtonEventsFrame = nativeButtons,
+        ActionBarActionEventsFrame = nativeActionButtons,
+        AssistedCombatManager = manager,
+        ActionButton_UpdateCooldownNumberHidden = noop,
+        ActionButton_UpdateCooldown = function(button) button.testNativeCooldown = true end,
+        ActionButtonSpellAlertManager = { ShowAlert = function(_, button) button.testNativeAlert = true end },
+        C_ActionBar = {
+            RegisterActionUIButton = noop,
+            GetActionCooldownDuration = function() return { IsActive = function() return false end } end,
+            IsAssistedCombatAction = function(action) return action == 2 end,
+        },
+        C_SpellActivationOverlay = { IsSpellOverlayed = function() return true end },
+        GameTooltip = { GetOwner = noop },
+        GetActionInfo = function() return "spell", 42 end,
+        GenerateClosure = function(func, arg) return function() func(arg) end end,
+        EventRegistry = { TriggerEvent = function(_, event, button)
+            if event == "ActionButton.OnActionChanged" then manager:OnActionButtonActionChanged(button) end
+        end },
+    }
+    setmetatable(native, { __index = _G })
+    local function LoadNativeMethod(mixin, method, prelude)
+        local body = assert(nativeSource:match("(function " .. mixin .. ":" .. method .. "%(.-\nend)"))
+        setfenv(assert(loadstring((prelude or "") .. body)), native)()
+        return native[mixin][method]
+    end
+    for _, method in ipairs({ "OnLoad", "OnShow", "OnEvent", "UpdateAction", "RegisterShownEvents",
+        "UpdateSpellAlert", "RefreshSpellAlert", "UpdateAssistedCombatRotationFrame" }) do
+        LoadNativeMethod("ActionBarActionButtonMixin", method)
+    end
+    for _, method in ipairs({ "OnActionButtonActionChanged", "GetActionButtonSpellForAssistedHighlight" }) do
+        local body = assert(assistedSource:match("(function AssistedCombatManager:" .. method .. "%(.-\nend)"))
+        setfenv(assert(loadstring(body)), native)()
+    end
+    nativeButtons.RegisterShownFrame = LoadNativeMethod("ActionBarButtonEventsFrameMixin", "RegisterShownFrame")
+    nativeActionButtons.RegisterShownFrame = LoadNativeMethod("ActionBarActionEventsFrameMixin", "RegisterShownFrame")
+    local shownEvents = assert(nativeSource:match("(local BUTTON_SHOWN_ONLY_EVENTS = [^\n]+)"))
+    local nativeBroadcast = LoadNativeMethod("ActionBarButtonEventsFrameMixin", "OnEvent",
+        "local function tInvert(keys) local set = {} for _, key in ipairs(keys) do set[key] = true end return set end\n"
+            .. shownEvents .. "\n")
+
+    local createFrame = CreateFrame
+    local name = "QUI_Bar8ButtonSpellAlertTest"
+    CreateFrame = function(kind, frameName, parent, templates)
+        local button = createFrame(kind, frameName, parent, templates)
+        if frameName ~= name then return button end
+        button.QuickKeybindHighlightTexture = NewFrame()
+        button.cooldown = NewFrame()
+        button.action = false
+        button.index = false
+        button.OnEvent = native.ActionBarActionButtonMixin.OnEvent
+        button.RegisterShownEvents = native.ActionBarActionButtonMixin.RegisterShownEvents
+        button.UpdateSpellAlert = native.ActionBarActionButtonMixin.UpdateSpellAlert
+        button.RefreshSpellAlert = native.ActionBarActionButtonMixin.RefreshSpellAlert
+        button.UpdateAssistedCombatRotationFrame = native.ActionBarActionButtonMixin.UpdateAssistedCombatRotationFrame
+        button.AssistedCombatRotationFrame = {
+            UpdateState = function() button.testNativeRotationRefresh = true end,
+        }
+        button.CalculateAction = function() return 1 end
+        button.UpdateAction = native.ActionBarActionButtonMixin.UpdateAction
+        button.Update = native.ActionBarActionButtonMixin.UpdateSpellAlert
+        if templates:find("QUI_OwnedActionBarButtonTemplate", 1, true) then
+            local xml = ReadFile("QUI_ActionBars/actionbars/actionbars_owned_button.xml")
+            local script = assert(xml:match('<OnLoad inherit="prepend">(.-)</OnLoad>'))
+            setfenv(assert(loadstring("local self = ...; " .. script)), setmetatable({ nop = noop }, { __index = native }))(button)
+        end
+        native.ActionBarActionButtonMixin.OnLoad(button)
+        native.ActionBarActionButtonMixin.OnShow(button)
+        return button
+    end
+
+    local owned = env.EnsureOwnedActionButton(container, "bar8", name, 8)
+    CreateFrame = createFrame
+    check("owned construction keeps an already active proc out of the native spell-alert manager",
+        rawget(owned, "testNativeAlert") == nil)
+    owned.testNativeAlert = nil
+    local cooldownDone = assert(owned.cooldown:GetScript("OnCooldownDone"))
+    cooldownDone()
+    check("the inherited cooldown completion script cannot register a native spell alert for a QUI button",
+        rawget(owned, "testNativeAlert") == nil)
+    local stock = { OnEvent = native.ActionBarActionButtonMixin.OnEvent, RefreshSpellAlert = noop }
+    nativeButtons:RegisterShownFrame(stock)
+    nativeBroadcast(nativeButtons, "ACTIONBAR_UPDATE_COOLDOWN")
+    check("the native cooldown broadcast reaches stock buttons only",
+        stock.testNativeCooldown and rawget(owned, "testNativeCooldown") == nil)
+    check("the inherited OnShow keeps owned buttons out of both native shown dispatchers",
+        nativeButtons.shownFrames[owned] == nil and nativeActionButtons.shownFrames[owned] == nil)
+    check("owned action synchronization skips native assisted indicator refresh",
+        rawget(owned, "testNativeRotationRefresh") == nil)
+    check("owned construction does not add an ordinary rotation spell to Blizzard's assisted candidates",
+        manager.assistedHighlightCandidateActionButtons[owned] == nil)
+    stock.CalculateAction = owned.CalculateAction
+    stock.UpdateAssistedCombatRotationFrame = native.ActionBarActionButtonMixin.UpdateAssistedCombatRotationFrame
+    setmetatable(stock, { __index = function() return noop end })
+    stock.AssistedCombatRotationFrame = { UpdateState = noop }
+    stock.action = 1
+    stock.index = false
+    native.ActionBarActionButtonMixin.UpdateAction(stock, true)
+    check("stock action synchronization still registers an ordinary rotation spell with Blizzard",
+        manager.assistedHighlightCandidateActionButtons[stock] == 42)
+
+    ns.ExternalSkinBridge = { SkinProvidesGlow = function() return true end }
+    actionBarsDB.global.glowSource = "Skin"
+    actionBarsDB.global.glowStyle = "Pixel"
+    actionBars.ShowActionButtonGlow(owned)
+    check("the Skin source uses the owned Masque-compatible Button Glow",
+        glowOpts[owned].source == "QUI" and glowOpts[owned].style == "Button" and glowOpts[owned].color == nil)
+end
 
 print(string.format("actionbars_owned_update_override_test: checks complete, %d failed", fails))
 if fails > 0 then os.exit(1) end

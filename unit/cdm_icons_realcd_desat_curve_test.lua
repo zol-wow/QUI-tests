@@ -12,6 +12,8 @@
 -- zero, with the secret value never read in Lua.
 
 local BuildCooldownStateContext = dofile("tests/helpers/cdm_context_builder_stub.lua")
+local SecretSentinel = dofile("tests/helpers/secret_sentinel.lua")
+local priorSecretProbe = SecretSentinel.InstallSecretStub()
 
 local function noop() end
 
@@ -350,4 +352,50 @@ do
         "ordinary item duration objects should retain clear-when-zero behavior")
 end
 
+do
+    local restrictedCurve = SecretSentinel.MakeSecretSentinel()
+    local quantityCurve = SecretSentinel.MakeSecretSentinel()
+    local curveOutput = restrictedCurve
+    _G.Enum = { SecretTag = { Quantity = 0 } }
+    _G.hassecrettag = function(value, tag)
+        return tag == Enum.SecretTag.Quantity and rawequal(value, quantityCurve)
+    end
+    ns.CDMSources.QuerySpellCooldownDuration = function()
+        return { EvaluateRemainingPercent = function() return curveOutput end }
+    end
+    local onlyGCD = false
+    local resolveCooldown = ns.CDMResolvers.ResolveCooldownState
+    ns.CDMResolvers.ResolveCooldownState = function(context)
+        if onlyGCD then
+            return { mode = "gcd-only", spellID = THRASH, durObj = fullDuration }
+        end
+        return resolveCooldown(context)
+    end
+
+    local icon, getAmount, getBool = makeIcon()
+    local setDesaturation = icon.Icon.SetDesaturation
+    icon.Icon.SetDesaturation = function(self, value)
+        assert(not issecretvalue(value) or _G.hassecrettag(value, Enum.SecretTag.Quantity),
+            "Texture:SetDesaturation rejects an untagged secret duration curve result")
+        setDesaturation(self, value)
+    end
+
+    assert(ns.CDMIcons.ApplyResolvedCooldown(icon), "untagged duration still drives the cooldown swipe")
+    assert(getBool() == true, "an active cooldown stays grayscale with an untagged secret curve")
+
+    onlyGCD = true
+    ns.CDMIcons.ApplyResolvedCooldown(icon)
+    assert(getBool() == false, "binary grayscale clears when only the GCD remains")
+
+    onlyGCD = false
+    curveOutput = quantityCurve
+    assert(ns.CDMIcons.ApplyResolvedCooldown(icon), "the Quantity-tagged cooldown remains active")
+    assert(rawequal(getAmount(), quantityCurve), "a compatible Quantity secret still reaches the curve sink")
+
+    curveOutput = 0.8
+    assert(ns.CDMIcons.ApplyResolvedCooldown(icon), "the readable cooldown remains active")
+    assert(getAmount() == 0.8, "readable curve results retain their exact saturation")
+end
+
+SecretSentinel.RestoreSecretStub(priorSecretProbe)
 print("OK cdm_icons_realcd_desat_curve_test")

@@ -11,9 +11,10 @@ UIParent = {}
 
 local shownTooltip, hiddenTooltip
 local ns = {
+    Helpers = { CanAccessFrame = function(frame) return not frame.accessDenied end },
     CDMIconFactory = {
-        ShowEntryTooltip = function(owner, entry, context)
-            shownTooltip = { owner = owner, entry = entry, context = context }
+        ShowEntryTooltip = function(owner, entry, context, anchorAtCursor)
+            shownTooltip = { owner = owner, entry = entry, context = context, anchorAtCursor = anchorAtCursor }
         end,
         HideEntryTooltip = function() hiddenTooltip = true end,
     },
@@ -87,6 +88,17 @@ assert(liveEnableMouseCalls == 0, "ensureLiveTooltip NEVER EnableMouse's the liv
 overlay:GetScript("OnEnter")(overlay)
 assert(shownTooltip and shownTooltip.owner == overlay and shownTooltip.entry == entry
     and shownTooltip.context == "cdm", "OnEnter shows the entry tooltip read from overlay._entry")
+assert(not shownTooltip.anchorAtCursor, "a readable native item keeps the configured tooltip anchor")
+live.accessDenied = true
+overlay:GetScript("OnEnter")(overlay)
+assert(shownTooltip.anchorAtCursor, "a restricted native parent uses the public cursor anchor")
+live.accessDenied = nil
+overlay.accessDenied = true
+overlay:GetScript("OnEnter")(overlay)
+assert(shownTooltip.anchorAtCursor, "a restricted hover overlay uses the public cursor anchor")
+overlay.accessDenied = nil
+overlay:GetScript("OnEnter")(overlay)
+assert(not shownTooltip.anchorAtCursor, "the configured anchor returns when access does")
 overlay:GetScript("OnLeave")(overlay)
 assert(hiddenTooltip == true, "OnLeave hides the entry tooltip")
 

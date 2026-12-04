@@ -50,10 +50,11 @@ _G.CreateFrame = function(_, name, parent)
 end
 _G.UIReload = function()
     assert(widgets.QUI_ConfirmDialog:IsShown(),
-        "Forever must request reload while its mouse-release dialog is still visible")
+        "the settings reload must run while its mouse-release dialog is still visible")
     reloads = reloads + 1
 end
 _G.ReloadUI = function()
+    assert(ns.Client.interfaceVersion < 120200, "12.2 blocks addon calls to C_UI.Reload")
     assert(not widgets.QUI_ConfirmDialog:IsShown(), "Retail must keep hiding before acceptance")
     retailReloads = retailReloads + 1
 end
@@ -123,11 +124,20 @@ assert(dialog:IsShown() and not replacementAccepted,
 dispatch(accept, "OnClick")
 assert(replacementAccepted and not dialog:IsShown())
 ns.Client.isForever = false
+ns.Client.interfaceVersion = 120200
+showReload()
+click(accept)
+assert(reloads == 3 and retailReloads == 0 and not dialog:IsShown(),
+    "12.2 must use the settings reload path from the real confirmation")
+assert(accept:GetScript("OnMouseUp") and not accept:GetScript("OnClick"),
+    "12.2 reload confirmations must use the mouse-release binding")
+
+ns.Client.interfaceVersion = 120107
 showReload()
 assert(accept:GetScript("OnClick") and not accept:GetScript("OnMouseUp"),
     "Retail reload confirmations must retain normal click handling")
 click(accept)
-assert(retailReloads == 1 and reloads == 2 and deletions == 1)
+assert(retailReloads == 1 and reloads == 3 and deletions == 1)
 
 print("OK: real reload confirmation dispatch and reused dialog cleanup")
 
