@@ -340,6 +340,29 @@ assert(loadfile("QUI_ActionBars/actionbars/actionbars_mouseover.lua"))("QUI", ns
 
 local actionBars = assert(ns.ActionBarsOwned, "ActionBarsOwned should be exported")
 
+do
+    function ns.Helpers.CanAccessFrame(frame) return frame and not rawget(frame, "accessDenied") end
+    local alert = NewFrame()
+    alert.shown = true
+    local nativeWrites = 0
+    local function TrackNativeWrite() nativeWrites = nativeWrites + 1 end
+    alert.Hide = TrackNativeWrite
+    alert.ProcStartAnim = { Stop = TrackNativeWrite }
+    alert.ProcLoop = { Stop = TrackNativeWrite }
+    alert.ProcStartFlipbook = { Hide = TrackNativeWrite }
+    function alert:SetAlpha(alpha) self.alpha = alpha end
+    local procButton = { SpellActivationAlert = alert }
+
+    actionBars.SuppressButtonProcVisuals(procButton)
+    assert(alert.alpha == 0 and alert.shown and nativeWrites == 0,
+        "QUI proc styling suppresses the wrapper without touching Blizzard alert visibility, flipbooks or animations")
+
+    alert.alpha, alert.accessDenied = 1, true
+    actionBars.SuppressButtonProcVisuals(procButton)
+    assert(alert.alpha == 1 and nativeWrites == 0,
+        "a context-restricted proc alert must remain under native control")
+end
+
 local clears = 0
 local sets = 0
 local button = {

@@ -90,15 +90,18 @@ do
 
     readable = true
     actionBars.SuppressButtonProcVisuals(button)
-    assert(touches == 2 and not alert.shown and alert.alpha == 0, "accessible actionbar alert is suppressed")
+    assert(touches == 1 and alert.shown and alert.alpha == 0, "accessible actionbar alert is suppressed by alpha")
+    assert(queued == nil, "actionbar alert visibility remains native")
+
+    actionBars.SuppressProcVisualFrame(alert)
     alert:Show()
     queued()
-    assert(touches == 4 and not alert.shown, "accessible deferred suppression still works")
+    assert(touches == 5 and not alert.shown, "accessible deferred suppression still works")
 
     alert:Show()
     readable = false
     queued()
-    assert(touches == 4 and alert.shown, "deferred suppression rechecks native access")
+    assert(touches == 5 and alert.shown, "deferred suppression rechecks native access")
 end
 
 print("OK: helpers_secret_guards_behavior_test")

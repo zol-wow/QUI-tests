@@ -55,10 +55,13 @@ check("spell ping is SecureOnly and AllowedWhenUntainted",
         and pingDocs:find('Name = "SendPlayerSpellPing"', 1, true) ~= nil
         and pingDocs:find('SecretArguments = "AllowedWhenUntainted"', 1, true) ~= nil)
 
-check("QUI owned buttons keep Blizzard's ActionBarButtonTemplate and append SecureActionButtonTemplate so useOnKeyDown survives",
-    builder:find(
-        'CreateFrame, "CheckButton", btnName, container, "ActionBarButtonTemplate, SecureActionButtonTemplate"',
-        1, true) ~= nil)
+check("QUI owned buttons append SecureActionButtonTemplate on both client paths",
+    builder:find('"ActionBarButtonTemplate, SecureActionButtonTemplate"', 1, true) ~= nil
+        and builder:find('"QUI_OwnedActionBarButtonTemplate, SecureActionButtonTemplate"', 1, true) ~= nil)
+check("the QUI template inherits Blizzard's action and ping behavior",
+    builder:find('"QUI_OwnedActionBarButtonTemplate', 1, true) ~= nil
+        and readAll("QUI_ActionBars/actionbars/actionbars_owned_button.xml"):find(
+            'name="QUI_OwnedActionBarButtonTemplate" inherits="ActionBarButtonTemplate"', 1, true) ~= nil)
 check("QUI does not replace Blizzard's ping identity or action lifecycle",
     builder:find("btn.HasAction =", 1, true) == nil
         and builder:find("btn.GetActionButtonInfo =", 1, true) == nil

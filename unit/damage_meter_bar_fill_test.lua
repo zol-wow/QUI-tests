@@ -20,7 +20,7 @@ end
 
 local src = readAll("QUI_DamageMeter/damage_meter/damage_meter.lua")
 
-local start_pos = src:find("local function ComputeBarFill")
+local start_pos = src:find("local function StatusBarRejectsValue")
 assert(start_pos, "could not locate ComputeBarFill block in damage_meter.lua")
 local end_pos = src:find("QUI_DamageMeter%.ComputeBarFill", start_pos)
 assert(end_pos, "could not locate QUI_DamageMeter.ComputeBarFill assignment")

@@ -65,6 +65,7 @@ local runtimeEnabled = true
 local calls = {}
 local ns = {
     Helpers = {
+        CanAccessFrame = function(frame) return frame ~= nil end,
         CreateDBGetter = function() return function() return settings end end,
         GetModuleSettings = function(_, defaults) return defaults end,
     },

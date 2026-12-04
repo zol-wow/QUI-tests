@@ -132,8 +132,9 @@ C_Timer = {
 }
 
 -- Fake Blizzard shared dispatch registries (ActionButton.lua mixins).
-ActionBarButtonEventsFrame = { frames = {} }
-ActionBarActionEventsFrame = { frames = {} }
+local buttonDispatcher = { frames = {}, shownFrames = {} }
+_G.ActionBarButtonEventsFrame = buttonDispatcher
+ActionBarActionEventsFrame = { frames = {}, shownFrames = {} }
 function ActionBarActionEventsFrame:RegisterFrame(frame)
     self.frames[frame] = frame
 end
@@ -218,6 +219,8 @@ local container = NewFrame()
 local staleOwned = NewFrame()
 _G.QUI_Bar3Button2 = staleOwned
 dispatcher:RegisterFrame(staleOwned)
+dispatcher.shownFrames[staleOwned] = staleOwned
+buttonDispatcher.shownFrames[staleOwned] = staleOwned
 assert(dispatcher.frames[staleOwned] ~= nil, "sanity: stale owned button registered")
 
 local function laterHookedOnShow() end
@@ -227,6 +230,8 @@ local reusedBtn = env.EnsureOwnedActionButton(container, "bar3", "QUI_Bar3Button
 assert(reusedBtn == staleOwned, "sanity: reuse branch must return the existing frame")
 assert(dispatcher.frames[staleOwned] == nil,
     "EnsureOwnedActionButton must sweep reused owned buttons out of ActionBarActionEventsFrame.frames")
+assert(dispatcher.shownFrames[staleOwned] == nil and buttonDispatcher.shownFrames[staleOwned] == nil,
+    "EnsureOwnedActionButton must sweep reused owned buttons out of both shownFrames dispatchers")
 assert(staleOwned.scripts.OnShow == laterHookedOnShow,
     "the reuse branch must not touch script handlers hooked after creation")
 

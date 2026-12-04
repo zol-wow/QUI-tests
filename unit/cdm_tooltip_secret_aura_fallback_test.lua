@@ -9,6 +9,7 @@ local SecretSentinel = dofile("tests/helpers/secret_sentinel.lua")
 local restoreSecret = SecretSentinel.InstallSecretStub()
 
 function InCombatLockdown() return true end
+UIParent = {}
 
 QUICore = {
     db = {
@@ -26,6 +27,7 @@ local ns = {
     Helpers = {
         GetGeneralFont = function() return "Fonts\\FRIZQT__.TTF" end,
         GetGeneralFontOutline = function() return "" end,
+        CanAccessFrame = function(frame) return not frame.CanBeAccessedInContext or frame:CanBeAccessedInContext() end,
     },
     CDMSources = {
         QueryLastCategoryCooldownSource = function(categoryID)
@@ -50,6 +52,7 @@ local auraTooltipCalls = 0
 GameTooltip = {
     IsForbidden = function() return false end,
     SetOwner = function(self, owner, anchor)
+        if owner.rejectTooltipAnchoring then error("Attempt to access forbidden object from code tainted by an AddOn") end
         self.owner = owner
         self.anchor = anchor
     end,
@@ -120,6 +123,41 @@ assert(Factory.ShowEntryTooltip(consumableOwner, { type = "consumable", id = 171
     "consumable tooltip shows")
 assert(GameTooltip.itemID == 5512 and GameTooltip.spellID == nil,
     "consumable tooltip uses the Healthstone item")
+
+resetTooltip()
+local restrictedCarrier = setmetatable({ CanBeAccessedInContext = function() return false end }, {
+    __index = function(_, key) error("restricted native aura field read: " .. key) end,
+})
+local nativeHover = {
+    rejectTooltipAnchoring = true,
+    GetParent = function() return restrictedCarrier end,
+}
+assert(Factory.ShowEntryTooltip(nativeHover, { spellID = 777 }, "cdm", true) == true,
+    "native hover keeps its tooltip when its anchor and aura carrier are restricted")
+assert(GameTooltip.owner == UIParent and GameTooltip.anchor == "ANCHOR_CURSOR"
+    and GameTooltip.spellID == 777 and GameTooltip.shown,
+    "native hover uses the public cursor anchor and spell fallback")
+
+resetTooltip()
+local tooltipSettings = QUICore.db.profile.tooltip
+tooltipSettings.anchorToCursor = true
+ns.QUI_AnchorTooltipToCursor = function(tooltip, owner, settings)
+    assert(settings == tooltipSettings, "native hover preserves the configured cursor settings")
+    tooltip:SetOwner(owner, "ANCHOR_NONE")
+end
+assert(Factory.ShowEntryTooltip(nativeHover, { spellID = 777 }, "cdm", true) == true,
+    "native hover supports the configured cursor position")
+assert(GameTooltip.owner == UIParent and GameTooltip.anchor == "ANCHOR_NONE" and GameTooltip.spellID == 777,
+    "configured cursor positioning also uses the public owner")
+
+resetTooltip()
+GameTooltip.CanBeAccessedInContext = function() return false end
+assert(Factory.ShowEntryTooltip(liveOwner, { spellID = 777 }, "cdm") == false,
+    "a context-restricted tooltip must not receive content")
+GameTooltip.hidden = false
+Factory.HideEntryTooltip()
+assert(GameTooltip.owner == nil and not GameTooltip.hidden,
+    "a context-restricted tooltip must not receive show or hide writes")
 
 SecretSentinel.RestoreSecretStub(restoreSecret)
 print("OK: cdm_tooltip_secret_aura_fallback_test")

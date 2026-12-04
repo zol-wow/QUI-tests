@@ -1,4 +1,6 @@
 local ns = {}
+LibStub = function() end
+assert(loadfile("core/utils.lua"))("QUI", ns)
 local native = {
     BaseLayoutMixin = {},
     CooldownViewerMixin = {},
@@ -21,6 +23,7 @@ local viewerSource = "tests/framexml/Interface/AddOns/Blizzard_CooldownViewer/Co
 local layoutSource = "tests/framexml/Interface/AddOns/Blizzard_SharedXML/LayoutFrame.lua"
 LoadNativeMethod(layoutSource, "BaseLayoutMixin:AddLayoutChildren")
 LoadNativeMethod(layoutSource, "BaseLayoutMixin:GetLayoutChildren")
+LoadNativeMethod(layoutSource, "LayoutIndexComparator")
 LoadNativeMethod(viewerSource, "CooldownViewerMixin:GetItemContainerFrame")
 LoadNativeMethod(viewerSource, "CooldownViewerMixin:GetItemFrames")
 LoadNativeMethod(viewerSource, "CooldownViewerItemMixin:IsActive")
@@ -33,7 +36,7 @@ local function Hook(target, method, callback)
     end
 end
 
-for _, name in ipairs({ "cdm_reanchor.lua", "cdm_reanchor_wiring.lua", "cdm_reanchor_runtime.lua" }) do
+for _, name in ipairs({ "cdm_reanchor.lua", "cdm_reanchor_wiring.lua", "cdm_reanchor_runtime.lua", "cdm_reanchor_hooks.lua" }) do
     assert(loadfile("QUI_CDM/cdm/" .. name))("QUI", ns)
 end
 
@@ -126,5 +129,53 @@ assert(runtime:RefreshContainer("buff") == 0 and frame.alpha == 0,
     "an explicitly disabled buff container suppresses even unidentified native children")
 assert(frame.pointWrites == 0 and frame:IsActive() and #viewer:GetItemFrames() == 1,
     "disabled buff suppression leaves the native lifecycle intact")
+
+curated[1] = { type = "spell", id = 456, spellID = 456, source = "blizzardCDM", isAura = true }
+runtime, frame, viewer, bridge = MakeRuntime(curated, settings)
+assert(runtime:RefreshContainer("buff") == 1)
+local accessible = false
+local forbiddenTouches = 0
+local denied = { layoutIndex = 2, includeAsLayoutChildWhenHidden = true }
+function denied:CanBeAccessedInContext() return accessible end
+function denied:IsShown()
+    if not accessible then
+        forbiddenTouches = forbiddenTouches + 1
+        error("Attempt to access forbidden object from code tainted by an AddOn")
+    end
+    return false
+end
+function viewer:GetChildren() return denied, frame end
+local pooledItems = { [frame] = true }
+viewer.itemFramePool = {
+    EnumerateActive = function() return next, pooledItems end,
+}
+curated[1] = nil
+local beforeRestriction = frame.pointWrites
+assert(next(runtime:RefreshContainers({ "buff" })) == nil, "a restricted native scan must defer the batch")
+assert(frame.alpha == 1 and frame.pointWrites == beforeRestriction and bridge:IsClaimed(frame),
+    "deferring the batch must preserve the current buff layout")
+assert(forbiddenTouches == 0, "the native layout walk must not touch a forbidden child outside the active pool")
+
+pooledItems[denied] = true
+local hooked = {}
+local hooks = ns.CDMReanchorHooks.New({
+    keys = { "buff" },
+    installGuard = function(item) hooked[item] = true end,
+    installGuardKeys = { buff = true },
+    hooksecurefunc = Hook,
+})
+hooks:InstallViewerHooks(function() return viewer end)
+assert(hooked[frame] and not hooked[denied], "hooks must still see the accessible pooled item")
+assert(forbiddenTouches == 0, "hook discovery must not run the native layout walk with a forbidden child")
+
+accessible = true
+local items = bridge:EnumerateItems(viewer)
+assert(#items == 2 and items[1] == frame and items[2] == denied,
+    "unrestricted enumeration must retain native order and include hidden native items")
+local counts = runtime:DrainPendingCombatRefresh()
+assert(counts and counts.buff == 0 and frame.alpha == 0 and not bridge:IsClaimed(frame),
+    "the queued refresh must apply changes when access returns")
+hooks:InstallViewerHooks(function() return viewer end)
+assert(hooked[denied], "hook installation must recover for the newly accessible item")
 
 print("OK: cdm_reanchor_buff_suppression_lifecycle_test")
