@@ -134,6 +134,50 @@ assert(settings._activatedDefaultTab == 2,
 assert(stockTabClicks == 0,
     "default tab activation must not click or sync stock chat frame tabs")
 
+-- PLAYER_SPECIALIZATION_CHANGED fires for every raid member whose spec data
+-- arrives and for the player's own talent edits. Neither may yank the user out
+-- of the tab they are reading; only a real change of the player's spec does.
+local function fireSpecChanged(unit)
+    settings._activatedDefaultTab = nil
+    defaultEventFrame.scripts.OnEvent(defaultEventFrame, "PLAYER_SPECIALIZATION_CHANGED", unit)
+    return settings._activatedDefaultTab
+end
+
+local currentSpecID = 62
+ns.Helpers.GetCurrentSpecID = function() return currentSpecID end
+settings.defaultTabPerSpec = true
+settings.defaultTabBySpec = { [62] = 3, [63] = 4 }
+defaultEventFrame.scripts.OnEvent(defaultEventFrame, "PLAYER_ENTERING_WORLD", false, true)
+assert(settings._activatedDefaultTab == 3, "reload applies the per-spec default tab")
+
+assert(fireSpecChanged("raid7") == nil,
+    "a raid member's spec event must not switch back to the default tab")
+assert(fireSpecChanged("party2") == nil,
+    "a party member's spec event must not switch back to the default tab")
+assert(fireSpecChanged("player") == nil,
+    "a player spec event without a spec change must not switch tabs")
+
+currentSpecID = 63
+assert(fireSpecChanged("raid7") == nil,
+    "a group member's event must not consume the player's pending spec change")
+assert(fireSpecChanged("player") == 4,
+    "a real player spec change applies that spec's default tab")
+assert(fireSpecChanged("player") == nil,
+    "a repeated event for the same spec must not re-apply the default tab")
+
+currentSpecID = nil
+assert(fireSpecChanged("player") == nil, "an unreadable spec must not switch tabs")
+currentSpecID = 63
+assert(fireSpecChanged("player") == nil,
+    "the spec becoming readable again is not a spec change")
+
+settings.defaultTabPerSpec = false
+currentSpecID = 62
+assert(fireSpecChanged("player") == nil,
+    "a spec change must not switch tabs when the default is not per-spec")
+settings.defaultTabBySpec = nil
+ns.Helpers.GetCurrentSpecID = function() return nil end
+
 EditBoxBasics.StyleEditBox(chatFrame)
 
 local backdrop = ns.QUI.Chat._internals.editBoxBackdrops[chatFrame]
