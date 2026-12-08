@@ -82,14 +82,23 @@ eb.focus, eb.text = false, "retained draft"
 Conv.PreTargetEditBox(key)
 assert(eb.attrs.chatType == "WHISPER", "an unfocused edit box is still pre-targeted")
 
--- Text unreadable too: lean toward the whisper in both directions, so private
--- text can never fall through to SAY.
-reset()
+-- Text unreadable too: it counts as a draft, so the box is left alone in both
+-- directions and an existing draft never changes recipient.
+reset("GUILD")
 eb.focus, eb.secretText = secret, true
 Conv.PreTargetEditBox(key)
-assert(eb.attrs.chatType == "WHISPER", "unreadable text still pre-targets the whisper")
+assert(eb.attrs.chatType == "GUILD", "unreadable text is not pulled into a whisper")
+
+reset()
+Conv.PreTargetEditBox(key)
+local otherKey = Conv.Open("WHISPER", "Other-Realm", 1, false)
+eb.focus, eb.secretText = secret, true
+Conv.PreTargetEditBox(otherKey)
+assert(eb.attrs.chatType == "WHISPER" and eb.attrs.tellTarget == "Somebody-Realm",
+    "an unreadable whisper draft keeps its recipient when another whisper tab is clicked")
 Conv.ClearPreTarget()
-assert(eb.attrs.chatType == "WHISPER", "unreadable text is never reset to SAY")
+assert(eb.attrs.chatType == "WHISPER" and eb.attrs.tellTarget == "Somebody-Realm",
+    "an unreadable whisper draft is never reset to SAY")
 
 Secrets.RestoreSecretStub(restore)
 print("OK: chat_conversation_pretarget_secret_focus_test")
