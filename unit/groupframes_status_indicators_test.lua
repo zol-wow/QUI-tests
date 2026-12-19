@@ -15,13 +15,25 @@ end
 
 local secret, now, combat = {}, 0, false
 local timers, hooks, allocations = {}, {}, 0
+local hookAttempts, checked = {}, {}
+local function restricted()
+    local token = {}
+    checked[token] = false
+    return token
+end
 local data = {
     party1 = { guid = "A", afk = true, combat = false, objective = 0 },
     raid1 = { guid = "B", afk = false, combat = true, assignment = "MAINTANK", objective = 9 },
     raid2 = { guid = "C", afk = true, combat = false, assignment = "MAINASSIST" },
 }
 local function noop() end
-env.issecretvalue = function(value) return value == secret end
+env.issecretvalue = function(value)
+    if checked[value] ~= nil then
+        checked[value] = true
+        return true
+    end
+    return value == secret
+end
 env.GetTime = function() return now end
 env.InCombatLockdown = function() return combat end
 env.UnitGUID = function(unit) return data[unit].guid end
@@ -40,9 +52,8 @@ local function advance(t)
     while timers[1] and timers[1].when <= now do table.remove(timers, 1).fn() end
 end
 env.hooksecurefunc = function(object, method, callback)
-    assert(not combat and not object.forbidden)
+    hookAttempts[object] = (hookAttempts[object] or 0) + 1
     hooks[object] = hooks[object] or {}
-    assert(not hooks[object][method], "hook installed twice")
     hooks[object][method] = callback
 end
 env.CreateFrame = function()
@@ -81,6 +92,7 @@ ns.Helpers = {
     end,
 }
 loadModule("core/safecall.lua", ns)
+loadModule("core/group_frame_order.lua", ns)
 loadModule("core/group_frame_chrome.lua", ns)
 local chrome = ns.QUI_GroupFrameChrome
 local state, listener, dispatch = loadModule(root .. "groupframes.lua", ns, [[
@@ -136,16 +148,22 @@ a.roleIcon, a.readyCheckIcon = { shown = true }, { shown = true }
 
 assert(hooks[source] and hooks[source].ShowPing and hooks[source].ClearPing)
 status.ObserveCompactFrame(owner)
+assert(hookAttempts[source] == 2, "each ping method should be hooked once")
 local blocked = { forbidden = true, IsForbidden = function() return true end, ShowPing = noop, ClearPing = noop }
 status.ObserveCompactFrame({ unit = "raid1", pingIconFrame = blocked })
-assert(not hooks[blocked])
+assert(not hookAttempts[blocked], "forbidden ping sources must be skipped")
 
 local before = allocations
 combat = true
-data.raid1.afk, data.raid1.combat = true, false
+local late = { ShowPing = noop, ClearPing = noop }
+status.ObserveCompactFrame({ unit = "raid1", pingIconFrame = late })
+assert(not hookAttempts[late], "hooking a new ping source must wait for combat to end")
+data.raid1.afk = true
 dispatch(nil, "PLAYER_FLAGS_CHANGED", "raid1")
+assert(a.afkIcon.shown and copy.afkIcon.shown and a.combatIcon.shown)
+data.raid1.combat = false
 dispatch(nil, "UNIT_FLAGS", "raid1")
-assert(a.afkIcon.shown and copy.afkIcon.shown and not a.combatIcon.shown)
+assert(a.afkIcon.shown and not a.combatIcon.shown and not copy.combatIcon.shown)
 data.raid1.assignment = "MAINASSIST"
 dispatch(nil, "PLAYER_ROLES_ASSIGNED")
 assert(not a.mainTankIcon.shown and a.mainAssistIcon.shown and a.roleIcon.shown and a.readyCheckIcon.shown)
@@ -155,9 +173,11 @@ assert(a.pvpObjectiveIcon.atlas == "nameplates-icon-cart-alliance" and copy.pvpO
 data.raid1.objective = 5
 dispatch(nil, "UNIT_CLASSIFICATION_CHANGED", "raid1")
 assert(not a.pvpObjectiveIcon.shown, "bounty is not a carried objective")
-data.raid1.afk, data.raid1.combat, data.raid1.objective = secret, secret, secret
-env.GetPartyAssignment = function() return secret end
+data.raid1.afk, data.raid1.combat, data.raid1.objective = restricted(), restricted(), restricted()
+local assignments = { MAINTANK = restricted(), MAINASSIST = restricted() }
+env.GetPartyAssignment = function(role) return assignments[role] end
 status.Update(a)
+for _, inspected in pairs(checked) do assert(inspected, "unchecked restricted status") end
 assert(not a.afkIcon.shown and not a.combatIcon.shown and not a.mainAssistIcon.shown and not a.pvpObjectiveIcon.shown)
 env.UnitPvpClassification = function() error("forbidden object") end
 env.GetPartyAssignment = nil
