@@ -19,7 +19,13 @@ local create = _G.CreateFrame
 local buttons = {}
 _G.CreateFrame = function(kind, ...)
     local node = create(kind, ...)
-    local scripts = {}
+    local scripts, events = {}, {}
+    function node:RegisterEvent(event) events[event] = true end
+    function node:UnregisterEvent(event) events[event] = nil end
+    function node:UnregisterAllEvents() events = {} end
+    function node:DispatchEvent(event)
+        if events[event] then scripts.OnEvent(self, event) end
+    end
     function node:SetScript(event, handler) scripts[event] = handler end
     function node:GetScript(event) return scripts[event] end
     function node:HookScript(event, handler)
@@ -139,6 +145,7 @@ assert(color[1] == 0.4)
 click(undo)
 assert(general.healthBarColor == color and color[1] == 1)
 choose(true)
+assert(general.healthBarColor[1] == 1, "cancel must restore the original color before redo")
 state(true, true)
 click(redo)
 assert(general.healthBarColor[1] == 0.4)
@@ -165,13 +172,13 @@ widget(raid, "groupBy"):SetValue("NONE")
 assert(widget(raid, "unitsPerFlat"))
 local combat = true
 _G.InCombatLockdown = function() return combat end
-fire(undo:GetParent(), "OnEvent", "PLAYER_REGEN_DISABLED")
+undo:GetParent():DispatchEvent("PLAYER_REGEN_DISABLED")
 state(false, false)
 previous = refreshes
 click(undo)
 assert(raid.groupBy == "NONE" and refreshes == previous)
 combat = false
-fire(undo:GetParent(), "OnEvent", "PLAYER_REGEN_ENABLED")
+undo:GetParent():DispatchEvent("PLAYER_REGEN_ENABLED")
 state(true, false)
 click(undo)
 assert((raid.groupBy or "GROUP") == "GROUP" and widget(raid, "groupSpacing"))
