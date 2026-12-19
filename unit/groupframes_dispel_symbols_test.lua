@@ -95,6 +95,8 @@ local function rendered(auras)
         local key = "symbol" .. i
         local cf = c.candidates[key]
         if cf and cf.maxDuration ~= 0 then
+            local expected = cfg.scope == "ALL_TYPED" and "HARMFUL" or "HARMFUL|RAID"
+            assert(c.filters[key] == expected, key .. " must use " .. expected)
             assert(#c.buttons[key].bindings == 1 and symbol(i).options.style == 4)
             for _, name in ipairs(auras) do
                 if cf.includeDispelTypes[name] and (c.filters[key] == "HARMFUL" or mine[name]) then
@@ -116,10 +118,22 @@ cfg.iconGrowDirection, cfg.iconSpacing = "UP", 3
 assert(sync() and rendered(all) == "Magic,Curse,Disease,Poison,Enrage")
 assert(c.candidates.typedBleed.maxDuration == 0 and symbol(5).texture.y == 72)
 assert(rendered({ "Poison", "Poison", "Bleed" }) == "Poison,Bleed")
+local positions = {
+    [2] = { Magic = 1, Curse = 2, Disease = 2, Poison = 2, Bleed = 2, Enrage = 2 },
+    [3] = { Magic = 1, Curse = 2, Disease = 2, Poison = 3, Bleed = 3, Enrage = 3 },
+    [4] = { Magic = 1, Curse = 2, Disease = 2, Poison = 3, Bleed = 4, Enrage = 4 },
+    [5] = { Magic = 1, Curse = 2, Disease = 3, Poison = 4, Bleed = 5, Enrage = 5 },
+}
 for limit = 2, 5 do
     cfg.maxIcons = limit
-    assert(sync() and c.buttons.symbol1 == first)
-    for _, name in ipairs(all) do
+    for _, scope in ipairs({ "PLAYER_DISPELLABLE", "BY_ME_PLUS_TYPED", "ALL_TYPED" }) do
+        cfg.scope = scope
+        assert(sync() and c.buttons.symbol1 == first)
+        rendered(all)
+    end
+    for name, position in pairs(positions[limit]) do
+        assert(c.candidates["symbol" .. position].includeDispelTypes[name],
+            name .. " must occupy position " .. position .. " at limit " .. limit)
         assert(rendered({ name, name }) == name, "every type must match exactly one position")
     end
     local _, commas = rendered(all):gsub(",", "")
