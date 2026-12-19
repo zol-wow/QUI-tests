@@ -204,8 +204,10 @@ for _, row in ipairs({
     {"SHAMAN", 264, { [2008] = true, [212048] = true }, smart(nil, "Ancestral Vision", "Ancestral Spirit")},
     {"MONK", 270, { [115178] = true, [212051] = true }, smart(nil, "Reawaken", "Resuscitate")},
     {"EVOKER", 1468, { [361227] = true, [361178] = true }, smart(nil, "Mass Return", "Return")},
-    {"DEATHKNIGHT", 250, { [61999] = true }, smart("Raise Ally")},
-    {"WARLOCK", 265, { [20707] = true }, smart("Soulstone")},
+    {"DEATHKNIGHT", 250, { [61999] = true },
+        "/cast [@mouseover,help,dead] Raise Ally; [@mouseover] Rejuvenation"},
+    {"WARLOCK", 265, { [20707] = true },
+        "/cast [@mouseover,help,dead] Soulstone; [@mouseover] Rejuvenation"},
     {"WARRIOR", 71, {}, any("Rejuvenation")},
 }) do
     class, spec, known = unpack(row)
