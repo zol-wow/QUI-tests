@@ -202,6 +202,7 @@ local function IsFrameHandle() return false end
         },
         SafeCallMethod = function(_, obj, method, ...) return obj[method](obj, ...) end,
     }
+    chunk(read("core/group_frame_order.lua"), "@core/group_frame_order.lua")("QUI", ns)
     chunk(read("core/group_frame_chrome.lua"), "@core/group_frame_chrome.lua")("QUI", ns)
     ns.QUI_GroupFrameChrome.ResizeHealthForPower = function(frame)
         state.styles = state.styles + 1
