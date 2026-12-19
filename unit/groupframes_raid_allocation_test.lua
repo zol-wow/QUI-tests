@@ -101,6 +101,7 @@ local function IsFrameHandle() return false end
     function Frame:GetParent() return self.parent end
     function Frame:SetParent(parent) self.parent = parent end
     function Frame:GetAttribute(key) return self.attrs[key] end
+    function Frame:SetAttributeNoHandler(key, value) self.attrs[key] = value end
     function Frame:SetAttribute(key, value)
         if self.attrs[key] == value then return end
         self.attrs[key] = value
@@ -662,6 +663,43 @@ for _, forever in ipairs({ false, true }) do
     cold.namesReady = true
     cold:event("UNIT_NAME_UPDATE", "raid1")
     check(client .. " native name event can populate raid during combat", cold:visibleUnits().raid1 ~= nil)
+end
+
+for _, forever in ipairs({ false, true }) do
+    local client = forever and "Forever" or "Retail"
+    local h = harness("NONE", forever)
+    local layout = h.db.raid.layout
+    layout.sortByRole, layout.sortByClass, layout.sortMethod = true, true, "INDEX"
+    layout.roleOrder, layout.classOrder = "HEALER,DAMAGER", "MAGE,DRUID"
+    h:raid(3)
+    h.roster[1].class = "DRUID"
+    h.roster[3].role, h.roster[3].class = "HEALER", "PRIEST"
+    h:event("ADDON_LOADED", "QUI")
+    h:flushTimers()
+    local function expectOrder(label, expected)
+        local units = {}
+        for i = 1, #h.roster do
+            local child = h.gf.headers.raid:GetAttribute("child" .. i)
+            units[i] = child and child:IsVisible() and child:GetAttribute("unit") or "hidden"
+        end
+        local actual = table.concat(units, ",")
+        check(client .. " " .. label, actual == expected, actual)
+    end
+    expectOrder("initial refresh applies secondary class order", "raid3,raid2,raid1")
+
+    h.combat = true
+    h.roster[4] = { name = "Member4", group = 1, class = "MAGE", role = "DAMAGER" }
+    h:event("GROUP_ROSTER_UPDATE")
+    -- Roster work is coalesced until the next rendered frame.
+    for _, frame in ipairs(h.widgets) do
+        if frame:IsVisible() and frame.scripts.OnUpdate then frame.scripts.OnUpdate(frame, 1 / 60) end
+    end
+    h:flushTimers()
+    expectOrder("combat join retains native role order", "raid3,raid1,raid2,raid4")
+    h.combat = false
+    h:event("PLAYER_REGEN_ENABLED")
+    h:flushTimers()
+    expectOrder("regen restores secondary class order", "raid3,raid2,raid4,raid1")
 end
 
 if failures > 0 then error(failures .. " allocation/layout/login regression(s)") end
