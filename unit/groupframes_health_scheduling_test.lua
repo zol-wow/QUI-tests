@@ -162,9 +162,11 @@ do
     for _, at in ipairs({ 0, 20, 40, 80 }) do
         for _, event in pairs(events) do h.send(at, event) end
     end
-    h.send(80, "UNIT_POWER_FREQUENT")
     h.tick(100)
     for family in pairs(events) do h.expect(family .. "/a", "0=0,100=80") end
+    h.send(150, "UNIT_POWER_FREQUENT")
+    h.tick(200)
+    h.expect("power/a", "0=0,100=80,200=150")
     h.idle()
 end
 

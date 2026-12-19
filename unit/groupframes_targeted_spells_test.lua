@@ -13,6 +13,9 @@ local roots, frames = {}, {}
 local function noop() end
 local methods = {
     SetScript = function(self, script, fn) self.scripts[script] = fn end,
+    SetCooldown = function(self, start, duration)
+        self._start, self._duration = start, duration
+    end,
     IsShown = function(self) return self.shown end,
     Hide = function(self) self.shown = false end,
     Show = function(self) self.shown = true end,
@@ -98,6 +101,8 @@ local function expect(expected, label)
             if marker.shown then
                 count = count + 1
                 assert(marker._targetedCaster == caster and marker._cooldown.shown, label)
+                assert(marker._cooldown._start == 100 and marker._cooldown._duration == 4,
+                    "cast timestamps must reach the cooldown in seconds")
             else
                 assert(not marker._targetedCaster, label)
             end

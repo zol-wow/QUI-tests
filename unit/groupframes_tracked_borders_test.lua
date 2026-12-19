@@ -227,6 +227,9 @@ local function run(root)
     connected, role = true, "HEALER"
     GFA.UpdateStripContainers(host)
     assert(not slot(1):IsEnabled() and not slot(2):IsEnabled() and slot(3):IsEnabled())
+    role = "TANK"
+    GFA.UpdateStripContainers(host)
+    assert(slot(1):IsEnabled() and slot(2):IsEnabled(), "the previous layout must be active")
     spec = 256
     GFA:InvalidateLayout()
     GFA.UpdateStripContainers(host)

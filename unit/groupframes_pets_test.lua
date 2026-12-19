@@ -201,6 +201,7 @@ local function exercise(client)
     assert(bar.value == 0)
     pet.dead, pet.hp, pet.name = false, {}, {}
     fire("UNIT_MAXHEALTH", "partypet4")
+    assert(bar.value == pet.hp, "maximum health changes must repaint immediately")
     fire("UNIT_NAME_UPDATE", "partypet4")
     assert(bar.value == pet.hp and bar.nameText.text == pet.name, "opaque values must reach the sinks unmodified")
 
