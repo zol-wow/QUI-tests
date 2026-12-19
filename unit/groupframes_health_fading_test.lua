@@ -241,9 +241,11 @@ local function run(prefix)
     send("ADDON_RESTRICTION_STATE_CHANGED", 1)
     secret, combat = true, true
     after()
-    local function rendered()
-        if not reveal.active or not reveal.native.present then return 0 end
-        return reveal.alpha * (reveal.ignoreParentAlpha and 1 or f.alpha)
+    local function rendered(frame)
+        frame = frame or f
+        local overlay = frame._quiHealthReveal
+        if not overlay.active or not overlay.native.present then return 0 end
+        return overlay.alpha * (overlay.ignoreParentAlpha and 1 or frame.alpha)
     end
     reveal:assign(4, true)
     assert(f.alpha == 0.5 and rendered() == 1, "replace stale public answer with the native fill")
@@ -283,6 +285,16 @@ local function run(prefix)
     assert(fresh._quiHealthReveal and fresh._quiHealthReveal.active, "initialize native slot on combat join")
     send("UNIT_HEALTH", "party2")
     assert(fresh.alpha == 0.3 and fresh._quiHealthReveal.alpha == 0, "newcomers respect range")
+    local joined = fresh._quiHealthReveal
+    assert(joined.bound == "party2" and joined.native and joined.tint, "bind the newcomer's native slot")
+    joined:assign(6, true)
+    assert(rendered(fresh) == 0)
+    units.party2.near = true
+    state.HandleRangeUpdate("party2")
+    assert(fresh.alpha == 0.5 and rendered(fresh) == 1, "newcomer reveals the dispel at full opacity")
+    joined:assign(6, false)
+    units.party2.near = false
+    state.HandleRangeUpdate("party2")
     secret = false
     send("ADDON_RESTRICTION_STATE_CHANGED", 1)
     after()
