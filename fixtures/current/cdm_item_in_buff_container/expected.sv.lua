@@ -6136,6 +6136,7 @@ return {
               partyHeight = 80,
               partyWidth = 150
             },
+            enabled = true,
             general = {
               borderSize = 1,
               darkMode = false,
@@ -6530,6 +6531,7 @@ return {
               smallRaidHeight = 36,
               smallRaidWidth = 180
             },
+            enabled = true,
             general = {
               borderSize = 1,
               darkMode = false,
