@@ -112,6 +112,7 @@ settings.share, settings.overrides = true, "Aria=Private"
 configure()
 assert(not registered.CHAT_MSG_ADDON and not prefix, "publishing must work without receiving")
 assert(localLabel.value == "Private" and #sent == 1 and sent[1][2] == "1:夜空")
+local publishedPrefix = sent[1][1]
 settings.share, settings.overrides = false, ""
 configure()
 tick(6)
@@ -120,6 +121,7 @@ sent = {}
 settings.showShared = true
 configure()
 assert(registered.CHAT_MSG_ADDON and prefix and #sent == 0)
+assert(publishedPrefix == prefix, "send-only messages must use the registered receiver prefix")
 for _, bad in ipairs({"", " ", " x", "x ", "a  b", "---", "a\0b", "a\nb", "a\tb", "|cff00ff00X|r",
     "|Hlink|hX|h", "|T1:2|t", "Name=Other", "Name:Other", "A,B", "{rt1}", "a\194\133b", "x\226\128\174",
     "x\226\128\139", "x\239\187\191", "\128", "\192\175", "\225\128", "\224\128\128", "\237\160\128",
