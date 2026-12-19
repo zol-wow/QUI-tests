@@ -107,7 +107,10 @@ local function run(client)
         GetInstanceInfo = function() return "Raid", "raid", 16 end,
         InCombatLockdown = function() return combat end,
         GetTime = function() return 50 end,
-        C_Timer = { After = function(_, fn) callbacks[#callbacks + 1] = fn end },
+        C_Timer = {
+            NewTicker = function() return { Cancel = function() end } end,
+            After = function(_, fn) callbacks[#callbacks + 1] = fn end,
+        },
         table = setmetatable({ wipe = wipe }, { __index = table }),
         string = setmetatable({ trim = function(s) return s:match("^%s*(.-)%s*$") end }, { __index = string }),
         strsplit = function(_, s)
