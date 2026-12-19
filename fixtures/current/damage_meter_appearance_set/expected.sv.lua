@@ -6310,6 +6310,8 @@ return {
               }
             },
             health = {
+              fadeHealthy = false,
+              fadeThreshold = 90,
               healthAnchor = "RIGHT",
               healthDisplayStyle = "percent",
               healthFillDirection = "HORIZONTAL",
@@ -6323,7 +6325,9 @@ return {
                 [3] = 1,
                 [4] = 1
               },
+              healthyAlpha = 0.5,
               hideHealthPercentSymbol = false,
+              revealDispellable = true,
               showHealthText = true
             },
             indicators = {
@@ -6714,6 +6718,8 @@ return {
               }
             },
             health = {
+              fadeHealthy = false,
+              fadeThreshold = 90,
               healthAnchor = "RIGHT",
               healthDisplayStyle = "percent",
               healthFillDirection = "HORIZONTAL",
@@ -6727,7 +6733,9 @@ return {
                 [3] = 1,
                 [4] = 1
               },
+              healthyAlpha = 0.5,
               hideHealthPercentSymbol = false,
+              revealDispellable = true,
               showHealthText = true
             },
             indicators = {
