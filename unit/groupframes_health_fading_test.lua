@@ -123,7 +123,7 @@ local function run(prefix)
                 slots:RefreshFrameAssignments(self.bound)
             end
             f.SetEnabled = function(self, enabled) self.active = enabled end
-            f.SetIgnoreParentAlpha = function(_, ignore) assert(ignore) end
+            f.SetIgnoreParentAlpha = function(self, ignore) self.ignoreParentAlpha = ignore end
             f.AddAuraSlot = function(self, key, filter, opts)
                 initializing = true
                 assert(filter == "HARMFUL|RAID")
@@ -165,6 +165,7 @@ local function run(prefix)
     local function loadModule(path, suffix)
         return setfenv(assert(loadstring(read(path) .. (suffix or ""), "@" .. path)), env)("QUI", ns)
     end
+    loadModule("core/group_frame_order.lua")
     loadModule("core/group_frame_chrome.lua")
     local chrome = ns.QUI_GroupFrameChrome
     chrome.SetBackdropFillColor = noop
@@ -241,7 +242,8 @@ local function run(prefix)
     secret, combat = true, true
     after()
     local function rendered()
-        return reveal.active and reveal.native.present and reveal.alpha or 0
+        if not reveal.active or not reveal.native.present then return 0 end
+        return reveal.alpha * (reveal.ignoreParentAlpha and 1 or f.alpha)
     end
     reveal:assign(4, true)
     assert(f.alpha == 0.5 and rendered() == 1, "replace stale public answer with the native fill")
@@ -274,7 +276,11 @@ local function run(prefix)
     roster("party1")
     assert(queries == priorQueries, "restricted updates must never scan auras")
     local fresh = host("party2", false)
-    assert(feeder.SyncHealthReveal(fresh, "party2", health), "initialize native slot on combat join")
+    ns.Addon.AuraSkin, ns.AuraSlots = {}, {}
+    ns.AuraGlue = { QueueRegenWork = noop }
+    ns.AuraSurface = { ApplyElementPass = noop }
+    ns.QUI_GroupFrameAuras.UpdateStripContainers(fresh)
+    assert(fresh._quiHealthReveal and fresh._quiHealthReveal.active, "initialize native slot on combat join")
     send("UNIT_HEALTH", "party2")
     assert(fresh.alpha == 0.3 and fresh._quiHealthReveal.alpha == 0, "newcomers respect range")
     secret = false
