@@ -4,7 +4,8 @@
 local function noop() end
 local function identity(v) return v end
 function wipe(t) for k in pairs(t) do t[k] = nil end return t end
-table.wipe, string.trim, strmatch = wipe, identity, string.match
+table.wipe, strmatch = wipe, string.match
+_G.string = setmetatable({ trim = identity }, { __index = string })
 scrub, GetFrameHandle, GetPartyAssignment = identity, identity, noop
 function strsplit(sep, str)
     local result = {}
@@ -110,10 +111,10 @@ local function exercise(client)
         f:SetParent(parent)
         f.visible = f:IsVisible()
         if petHeader then
-            SecureGroupPetHeader_OnLoad(f)
-            f:SetScript("OnEvent", SecureGroupPetHeader_OnEvent)
-            f:SetScript("OnShow", SecureGroupPetHeader_Update)
-            f:SetScript("OnAttributeChanged", SecureGroupPetHeader_OnAttributeChanged)
+            _G.SecureGroupPetHeader_OnLoad(f)
+            f:SetScript("OnEvent", _G.SecureGroupPetHeader_OnEvent)
+            f:SetScript("OnShow", _G.SecureGroupPetHeader_Update)
+            f:SetScript("OnAttributeChanged", _G.SecureGroupPetHeader_OnAttributeChanged)
         end
         return f
     end
@@ -123,13 +124,13 @@ local function exercise(client)
     local function fire(event, unit)
         for _, f in ipairs(frames) do
             local watch = f.events[event]
-            if watch and (watch == true or watch == unit) and f ~= QUI_ClickCastHeader then
+            if watch and (watch == true or watch == unit) and f ~= _G.QUI_ClickCastHeader then
                 if f.template or f.kind == "StatusBar" or event == "PLAYER_REGEN_ENABLED" then
                     f:Fire("OnEvent", event, unit)
                 end
             end
         end
-        SecureStateDriverManager:Fire("OnUpdate", 1)
+        _G.SecureStateDriverManager:Fire("OnUpdate", 1)
     end
 
     local party, raid = {pets = {}, layout = {}}, {pets = {}}
@@ -221,7 +222,7 @@ local function exercise(client)
     assert(r[20]:IsVisible() and not r[21]:IsVisible() and not next(r[21].healthBar.events))
     cc:RefreshBindings()
     assert(not pets.headers.party and not ClickCastFrames[p[1]] and not p[1].attrs.type3)
-    assert(not UnitWatchRegistered(p[1]) and not next(p.events))
+    assert(not _G.UnitWatchRegistered(p[1]) and not next(p.events))
 
     combat = true
     raid.pets.width = 92
@@ -239,7 +240,7 @@ local function exercise(client)
     fire("PLAYER_REGEN_ENABLED")
     assert(not next(pets.headers) and not next(ClickCastFrames))
     assert(not r:IsVisible() and not next(r[1].healthBar.events) and not r[1].attrs.type3)
-    assert(not UnitWatchRegistered(r[1]) and not next(r.events))
+    assert(not _G.UnitWatchRegistered(r[1]) and not next(r.events))
     configure()
     fire("GROUP_ROSTER_UPDATE")
     assert(pets.headers.raid == r and r[40]:IsVisible() and r[40].attrs.type3 == "click")
