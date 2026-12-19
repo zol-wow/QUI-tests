@@ -152,6 +152,9 @@ assert(hookAttempts[source] == 2, "each ping method should be hooked once")
 local blocked = { forbidden = true, IsForbidden = function() return true end, ShowPing = noop, ClearPing = noop }
 status.ObserveCompactFrame({ unit = "raid1", pingIconFrame = blocked })
 assert(not hookAttempts[blocked], "forbidden ping sources must be skipped")
+local accessible = { ShowPing = noop, ClearPing = noop }
+status.ObserveCompactFrame({ unit = "raid1", IsForbidden = function() return true end, pingIconFrame = accessible })
+assert(not hookAttempts[accessible], "forbidden owners must be skipped even when their ping sources are accessible")
 
 local before = allocations
 combat = true
