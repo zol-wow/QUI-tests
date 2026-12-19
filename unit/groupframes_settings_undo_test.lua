@@ -1,0 +1,273 @@
+-- Exercise the real options body, form scripts and history against the
+-- headless frame and database stubs used to build the search cache.
+local file = assert(io.open("tools/generate_search_cache.lua", "r"))
+local source = file:read("*a")
+file:close()
+local cut = assert(source:find('local frame = create_stub_node("Frame", nil, false)', 1, true))
+local ns, flush = assert((loadstring or load)(source:sub(1, cut - 1) .. "\nreturn ns, flush_timers"))()
+local GUI = _G.QUI.GUI
+_G.QUI.db.global = {}
+local db = ns.Helpers.GetCore().db
+local callbacks = {}
+db.RegisterCallback = function(_, event, handler) callbacks[event] = handler end
+local root = db.profile.quiGroupFrames
+root.party.layout = { spacing = 2, showSolo = false, growDirection = "DOWN" }
+root.raid.layout = { spacing = 4, groupBy = "GROUP" }
+root.testMode.raidCount = 15
+root.party.general = { healthBarColor = { 1, 0, 0, 1 } }
+local create = _G.CreateFrame
+local buttons = {}
+_G.CreateFrame = function(kind, ...)
+    local node = create(kind, ...)
+    local scripts = {}
+    function node:SetScript(event, handler) scripts[event] = handler end
+    function node:GetScript(event) return scripts[event] end
+    function node:HookScript(event, handler)
+        local old = scripts[event]
+        scripts[event] = function(...)
+            if old then old(...) end
+            return handler(...)
+        end
+    end
+    if kind == "Slider" then
+        local thumb = node:CreateTexture()
+        function node:GetThumbTexture() return thumb end
+    end
+    return node
+end
+local createButton = GUI.CreateButton
+function GUI:CreateButton(parent, text, ...)
+    local button = createButton(self, parent, text, ...)
+    buttons[text] = button
+    return button
+end
+local function fire(frame, event, ...)
+    return assert(frame:GetScript(event), event)(frame, ...)
+end
+local function click(button)
+    fire(button, "OnClick", "LeftButton")
+end
+local function widget(tbl, key)
+    local widgets = assert(GUI.WidgetInstances[tostring(tbl) .. "_" .. key], "missing control " .. key)
+    return assert(widgets[#widgets])
+end
+local preview, refreshes = nil, 0
+_G.QUI_RefreshGroupFramePreview = function(mode) preview = mode end
+_G.QUI_RefreshGroupFrames = function() refreshes = refreshes + 1 end
+local surface = assert(ns.QUI_GroupFramesSettingsSurface)
+local history = assert(ns.QUI_GroupFramesHistory)
+local body = _G.CreateFrame("Frame")
+body:SetSize(800, 640)
+surface.RenderPage(body)
+local undo, redo = assert(buttons.Undo), assert(buttons.Redo)
+local function state(canUndo, canRedo)
+    assert(undo.state.enabled == canUndo, "unexpected Undo state")
+    assert(redo.state.enabled == canRedo, "unexpected Redo state")
+end
+state(false, false)
+surface.SetActiveTab("layout")
+local party, raid = root.party.layout, root.raid.layout
+local toggle = widget(party, "showSolo")
+click(toggle.track)
+assert(party.showSolo)
+state(true, false)
+surface.SetContextMode("raid")
+widget(root.testMode, "raidCount"):SetValue(30)
+widget(raid, "spacing"):SetValue(5, true)
+state(true, false)
+local previous = refreshes
+click(undo)
+assert(refreshes > previous and preview == "party" and surface.GetContextMode() == "party")
+assert(root.party.layout == party and not party.showSolo and raid.spacing == 5 and root.testMode.raidCount == 30)
+assert(widget(party, "showSolo") ~= toggle and not widget(party, "showSolo"):GetValue())
+state(false, true)
+click(redo)
+assert(party.showSolo)
+state(true, false)
+
+-- A drag writes repeatedly before the deferred callback. A new gesture
+-- on the same slider must still be a separate step.
+local function drag(control, ...)
+    local slider = control.slider
+    fire(slider, "OnMouseDown")
+    for _, value in ipairs({...}) do
+        slider:SetValue(value)
+        fire(slider, "OnValueChanged", value, true)
+    end
+    fire(slider, "OnMouseUp")
+end
+drag(widget(party, "spacing"), 3, 5, 6)
+drag(widget(party, "spacing"), 7, 9)
+party.otherSetting = 42
+click(undo)
+assert(party.spacing == 6)
+click(undo)
+assert(party.spacing == 2 and party.otherSetting == 42)
+click(redo)
+assert(party.spacing == 6)
+widget(party, "orientation"):SetValue("HORIZONTAL")
+state(true, false)
+assert(party.growDirection == "RIGHT" and party.groupGrowDirection == "DOWN")
+click(undo)
+assert(party.orientation == "VERTICAL" and party.growDirection == "DOWN" and party.groupGrowDirection == nil)
+click(redo)
+assert(party.orientation == "HORIZONTAL" and party.growDirection == "RIGHT")
+
+-- Color preview callbacks form one step. Cancel must preserve redo even
+-- when the native picker hides before invoking its cancel callback.
+surface.SetActiveTab("appearance")
+local general = root.party.general
+local picker = _G.CreateFrame("Frame")
+_G.ColorPickerFrame = picker
+picker:Hide()
+function GUI:ShowColorPicker(info) picker.info = info end
+function picker:GetColorRGB() return self.red, 0, 0 end
+function picker:GetColorAlpha() return 1 end
+local function choose(cancel)
+    click(widget(general, "healthBarColor").swatch)
+    for _, value in ipairs({ 0.9, 0.6, 0.4 }) do
+        picker.red = value
+        picker.info.swatchFunc()
+    end
+    fire(picker, "OnHide")
+    if cancel then picker.info.cancelFunc(picker.info) end
+    flush()
+end
+choose(false)
+local color = general.healthBarColor
+assert(color[1] == 0.4)
+click(undo)
+assert(general.healthBarColor == color and color[1] == 1)
+choose(true)
+state(true, true)
+click(redo)
+assert(general.healthBarColor[1] == 0.4)
+
+-- Copy All is one action targeting the destination. The source and a
+-- subsequent unrelated field on the destination must both survive.
+surface.SetActiveTab("general")
+local confirmation
+function GUI:ShowConfirmation(options) confirmation = options end
+click(assert(buttons["Copy All: Party -> Raid"]))
+assert(confirmation and confirmation.onAccept)
+confirmation.onAccept()
+assert(root.raid.layout == raid and raid.spacing == party.spacing)
+raid.unrelated = "preserve"
+party.spacing = 10
+click(undo)
+assert(surface.GetContextMode() == "raid" and preview == "raid")
+assert(root.raid.layout == raid and raid.spacing == 5 and raid.unrelated == "preserve")
+assert(party.spacing == 10)
+click(redo)
+assert(raid.spacing == 6 and party.spacing == 10)
+surface.SetActiveTab("layout")
+widget(raid, "groupBy"):SetValue("NONE")
+assert(widget(raid, "unitsPerFlat"))
+local combat = true
+_G.InCombatLockdown = function() return combat end
+fire(undo:GetParent(), "OnEvent", "PLAYER_REGEN_DISABLED")
+state(false, false)
+previous = refreshes
+click(undo)
+assert(raid.groupBy == "NONE" and refreshes == previous)
+combat = false
+fire(undo:GetParent(), "OnEvent", "PLAYER_REGEN_ENABLED")
+state(true, false)
+click(undo)
+assert((raid.groupBy or "GROUP") == "GROUP" and widget(raid, "groupSpacing"))
+
+-- An aura list action and a detail toggle are independent edits. Rebuilding
+-- the editor must not introduce defaults that prevent undoing the addition.
+surface.SetActiveTab("auras")
+local bucket = root.raid.auras.elements["*"]
+local count = #bucket
+click(assert(buttons["Add Filter Strip"]))
+local strip = assert(bucket[count + 1])
+click(widget(strip, "enabled").track)
+assert(not strip.enabled)
+click(undo)
+assert(strip.enabled and root.raid.auras.elements["*"] == bucket)
+click(undo)
+assert(#bucket == count)
+click(redo)
+assert(#bucket == count + 1 and bucket[count + 1].enabled)
+click(redo)
+assert(not bucket[count + 1].enabled)
+surface.SetActiveTab("layout")
+
+-- In-place profile resets, swaps and delayed releases of old gestures.
+local oldSlider = widget(raid, "spacing").slider
+fire(oldSlider, "OnMouseDown")
+fire(oldSlider, "OnValueChanged", 8, true)
+callbacks.OnProfileReset()
+fire(oldSlider, "OnMouseUp")
+state(false, false)
+local original = db.profile
+db.profile = { quiGroupFrames = { party = { layout = { spacing = 1 } }, raid = {} } }
+callbacks.OnProfileChanged()
+click(undo)
+assert(db.profile.quiGroupFrames.party.layout.spacing == 1)
+db.profile = original
+callbacks.OnProfileChanged()
+surface.InvalidateTabBodies()
+surface.SetContextMode("party")
+state(false, false)
+
+-- A control outside this editor can share a binding. Silent changes,
+-- refreshes, and writes from that other surface must never become steps.
+local other = GUI:CreateFormCheckbox(body, nil, "showSolo", party)
+click(other.track)
+click(other.track)
+other:Refresh()
+local spacing = widget(party, "spacing")
+spacing:SetValue(1, true)
+spacing.UpdateVisual(1)
+spacing:SetValue(1)
+state(false, false)
+spacing:SetValue(6)
+party.spacing = 7
+click(undo)
+assert(party.spacing == 7, "an external edit supersedes an obsolete step")
+state(false, false)
+local names = widget(root, "hiddenPlayers")
+names.editBox:SetText("Example")
+fire(names.editBox, "OnEnterPressed")
+fire(names.editBox, "OnEditFocusLost")
+assert(root.hiddenPlayers == "Example")
+click(undo)
+assert(root.hiddenPlayers == nil)
+state(false, true)
+
+-- Only the most recent 100 committed edits survive. Use history directly
+-- here to avoid rebuilding an entire page for each iteration.
+local setting = widget(party, "showSolo")
+for i = 1, 101 do click(setting.track) end
+for i = 1, 100 do assert(history.Replay(false)) end
+assert(not history.Replay(false) and not party.showSolo)
+state(false, true)
+callbacks.OnProfileCopied()
+state(false, false)
+-- Reject a restricted value even inside an otherwise valid color, and
+-- never traverse unrelated profile data to record an ordinary binding.
+local restricted = {}
+local isolated = {
+    Settings = {},
+    Helpers = {
+        GetCore = ns.Helpers.GetCore,
+        DeepCopy = ns.Helpers.DeepCopy,
+        IsSecretValue = function(value) return value == restricted end,
+    },
+}
+assert(loadfile("QUI_GroupFrames/groupframes/settings/group_frames_history.lua"))("QUI", isolated)
+local localHistory = isolated.QUI_GroupFramesHistory
+local host = {}
+localHistory.Bind(host, "party")
+general.healthBarColor = { 1, restricted, 0, 1 }
+local binding = { _syncDBTable = general, _syncDBKey = "healthBarColor" }
+assert(not host._quiBeginFormEdit(binding))
+local commit = assert(host._quiBeginFormEdit({ _syncDBTable = party, _syncDBKey = "spacing" }))
+party.spacing = 4
+commit()
+assert(localHistory.Replay(false) == "party" and party.spacing == 7)
+assert(general.healthBarColor[2] == restricted)
+print("groupframes_settings_undo_test: ok")
