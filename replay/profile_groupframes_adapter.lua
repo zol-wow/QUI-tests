@@ -892,6 +892,7 @@ local function loadFullGroupFrames(opts)
     local chromeLoader = assert(loadfile("core/group_frame_chrome.lua"),
         "core/group_frame_chrome.lua must exist")
     chromeLoader("QUI", ns)
+    assert(loadfile("core/group_frame_order.lua"))("QUI", ns)
 
     local loader = assert(loadfile("QUI_GroupFrames/groupframes/groupframes.lua"),
         "QUI_GroupFrames/groupframes/groupframes.lua must exist")
