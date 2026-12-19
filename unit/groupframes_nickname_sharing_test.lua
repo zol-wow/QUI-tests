@@ -108,6 +108,15 @@ settings.personal = "夜空"
 configure()
 assert(selfLabel.value == "夜空" and #sent == 0 and not ticker)
 assert(names.Preview("Sample", true, 1) == "夜" and names.Preview("Sample", false, 1) == "S")
+settings.share, settings.overrides = true, "Aria=Private"
+configure()
+assert(not registered.CHAT_MSG_ADDON and not prefix, "publishing must work without receiving")
+assert(localLabel.value == "Private" and #sent == 1 and sent[1][2] == "1:夜空")
+settings.share, settings.overrides = false, ""
+configure()
+tick(6)
+assert(#sent == 1 and localLabel.value == "Aria")
+sent = {}
 settings.showShared = true
 configure()
 assert(registered.CHAT_MSG_ADDON and prefix and #sent == 0)
