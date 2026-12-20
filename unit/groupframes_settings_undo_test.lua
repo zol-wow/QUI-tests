@@ -309,4 +309,65 @@ state(true, false)
 click(undo)
 assert(boss.position.offsetX == -280 and boss.width == 200)
 state(true, true)
+
+-- Changing a sort option materializes the implicit role order. Undo
+-- must restore the absence of an override as well as the original key.
+raid.sortByRole, raid.roleOrder, raid.sortMethod = true, nil, "INDEX"
+local roleList
+local buildList = ns.QUI_ReorderList.Build
+ns.QUI_ReorderList.Build = function(parent, y, spec)
+    if spec.items[1] == "TANK" then roleList = spec end
+    return buildList(parent, y, spec)
+end
+surface.SetContextMode("raid")
+surface.SetActiveTab("layout")
+widget(raid, "sortMethod"):SetValue("NAME")
+assert(raid.roleOrder and raid.sortMethod == "NAME")
+click(undo)
+assert(not raid.roleOrder and raid.sortMethod == "INDEX")
+assert(roleList)
+roleList.items[1], roleList.items[2] = roleList.items[2], roleList.items[1]
+roleList.onChange()
+local customOrder = assert(raid.roleOrder)
+click(assert(buttons["Reset Member Order"]))
+assert(not raid.roleOrder)
+click(undo)
+assert(raid.roleOrder == customOrder)
+click(undo)
+assert(not raid.roleOrder)
+ns.QUI_ReorderList.Build = buildList
+
+-- Replaying a change must commit a focused text field before rebuilding.
+widget(raid, "spacing"):SetValue(8)
+local input = widget(root, "hiddenPlayers").editBox
+input:SetText("Example")
+local focused = input
+_G.GetCurrentKeyBoardFocus = function() return focused end
+function input:ClearFocus()
+    focused = nil
+    fire(self, "OnEditFocusLost")
+end
+click(undo)
+assert(not focused and not root.hiddenPlayers and raid.spacing == 8)
+click(redo)
+assert(root.hiddenPlayers == "Example")
+_G.GetCurrentKeyBoardFocus = nil
+
+surface.SetActiveTab("auras")
+local revision = history.auraRevision
+local targeted = root.raid.targetedSpells
+local maxIcons = targeted.maxIcons
+widget(targeted, "maxIcons"):SetValue(maxIcons == 3 and 4 or 3)
+click(undo)
+assert(targeted.maxIcons == maxIcons and history.auraRevision > revision)
+
+-- Removing a whole element would orphan a pin on one of its controls.
+local size = #bucket
+click(assert(buttons["Add Filter Strip"]))
+local added = assert(bucket[size + 1])
+local binding = assert(widget(added, "enabled")._quiPinBinding)
+local enabledPath = binding.path or pins:GetResolvedWidgetPath(binding)
+assert(pins:Pin(enabledPath, { kind = "checkbox", value = true }))
+click(undo)
+assert(bucket[size + 1] == added and pins:IsPinned(enabledPath))
 print("groupframes_settings_undo_test: ok")
