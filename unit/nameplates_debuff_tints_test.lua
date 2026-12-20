@@ -7,12 +7,18 @@ local secret, unreadable = sentinel.MakeSecretSentinel(), {}
 local IsSecretValue = issecretvalue
 canaccesstable = function(t) return t ~= unreadable end
 wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
-local locked, exists, visible, dead = false, true, true, false
+local locked, combat, exists, visible, dead = false, false, true, true, false
 local private, hidden, invalid, snapshot, queries = {}, {}, {}, {}, 0
 local function Aura(id, instance, mine)
-    return { spellId = id, auraInstanceID = instance, isFromPlayerOrPlayerPet = mine }
+    -- Another player's debuff has the same flag as our own or our pet's.
+    local source = mine
+    if mine == true then source = "player" elseif mine == false then source = "party2" end
+    return { spellId = id, auraInstanceID = instance, sourceUnit = source, isFromPlayerOrPlayerPet = true, isHarmful = true }
 end
-InCombatLockdown = function() return locked end
+local function IsOurs(aura)
+    return aura.sourceUnit == "player" or aura.sourceUnit == "pet" or aura.sourceUnit == "vehicle"
+end
+InCombatLockdown = function() return combat end
 UnitExists = function() return exists end
 UnitIsVisible = function() return visible end
 UnitIsDeadOrGhost = function() return dead end
@@ -23,6 +29,17 @@ C_Secrets = {
 C_Spell = { DoesSpellExist = function(id) return not invalid[id] end }
 C_UnitAuras = {
     AuraIsPrivate = function(id) return private[id] == true end,
+    IsAuraFilteredOutByInstanceID = function(_, instance, filter)
+        assert(not locked, "queried a restricted caster")
+        assert(filter == "HARMFUL|INCLUDE_NAME_PLATE_ONLY|PLAYER")
+        for _, aura in ipairs(snapshot) do
+            if aura.auraInstanceID == instance then
+                if IsSecretValue(aura.sourceUnit) or aura.sourceUnit == nil then return aura.sourceUnit end
+                return not IsOurs(aura)
+            end
+        end
+        error("unknown aura instance")
+    end,
     GetUnitAuras = function(_, filter)
         queries = queries + 1
         assert(not locked, "queried a restricted unit")
@@ -32,18 +49,57 @@ C_UnitAuras = {
     end,
 }
 
-local Frame = {}
-local function New(parent)
-    return setmetatable({ parent = parent, shown = true, scripts = {}, events = {} }, { __index = Frame })
+-- Run the client candidate filters and flow layout. Keep C-side frame
+-- geometry, PLAYER filtering and secret wrapping inside the test engine.
+local friendly = false
+local function Native(root)
+    local names = setmetatable({}, { __index = function(_, k) return k end })
+    local env = setmetatable({
+        CreateFromMixins = function(first)
+            local copy = {}
+            for k, v in pairs(first or {}) do copy[k] = v end
+            return copy
+        end,
+        GenerateClosure = noop, GetValueOrCallFunction = function(t, k) return t[k] end,
+        secretwrap = function(...) return ... end, CreateSecureDelegate = noop,
+        TimerUtil = { CreateTimedSignalCallbackMap = noop }, AuraUtil = {},
+        AuraContainerSortMethod = names, AuraContainerItemEnchantmentSortMethod = names,
+        C_Secrets = { GetSpellAuraSecrecy = function() return 1 end },
+        Enum = { SecrecyLevel = { NeverSecret = 0 } },
+        UnitCanAssist = function() return friendly end,
+    }, { __index = _G })
+    for _, file in ipairs({ "Blizzard_SharedXMLBase/AnchorUtil", "Blizzard_AuraContainer/Blizzard_AuraContainerUtil",
+        "Blizzard_AuraContainer/Blizzard_CustomAuraContainer" }) do
+        setfenv(assert(loadfile(root .. "/framexml/Interface/AddOns/" .. file .. ".lua")), env)("Blizzard_AuraContainer", {})
+    end
+    env.CustomAuraContainerFlowLayoutMixin:Init()
+    return env
 end
-function Frame:SetParent(parent) self.parent = parent end
+local clients = { Native("tests"), Native("tests/clients/forever") }
+local Frame, engine, textures = {}, false, {}
+local function New(parent)
+    return setmetatable({ parent = parent, shown = true, scripts = {}, events = {} }, {
+        __index = function(self, k)
+            assert(not (locked and not engine and rawget(self, "restricted")), "accessed a restricted button")
+            return Frame[k]
+        end,
+    })
+end
+function Frame:SetParent(parent)
+    assert(not self.auraButton, "ChangeParent is forbidden from AuraButton creation")
+    self.parent = parent
+end
 function Frame:SetFrameLevel(level) self.level = level end
 function Frame:GetFrameLevel() return self.level or 1 end
 function Frame:GetFrameStrata() return "MEDIUM" end
 function Frame:SetVertexColor(...) self.rgb = {...} end
 function Frame:SetAlpha(value) self.alpha = value end
 function Frame:SetAllPoints(target) self.anchor = target end
-function Frame:CreateTexture() return New(self) end
+function Frame:CreateTexture()
+    local t = New(self)
+    textures[#textures + 1] = t
+    return t
+end
 function Frame:SetUnit(unit) self.unit = unit end
 function Frame:Show() self.shown = true end
 function Frame:Hide() self.shown = false end
@@ -54,27 +110,48 @@ function Frame:RegisterUnitEvent(event, unit) self.events[event] = unit end
 function Frame:RegisterEvent(event) self.events[event] = true end
 function Frame:UnregisterAllEvents() wipe(self.events) end
 function Frame:IsShown() error("addon read slot visibility") end
-function Frame:AddAuraSlot(key, filter, opts)
-    local button = New(self)
-    button.shown = false
+local function Init(container, filter, opts)
+    local button = New(container)
+    button.auraButton, button.shown = true, false
     opts.initializeFrame(button)
     assert(not next(button.scripts), "secret slot must be scriptless")
-    self.slots[key] = { button = button, filter = filter, cf = opts.candidateFilters, enabled = true }
-    return button
+    button.restricted = true
+    return { button = button, filter = filter, cf = opts.candidateFilters, enabled = true }
+end
+function Frame:AddAuraSlot(key, filter, opts)
+    assert(not self.slots[key])
+    self.slots[key] = Init(self, filter, opts)
+    return self.slots[key].button
 end
 function Frame:SetAuraSlotFilterString(key, filter) self.slots[key].filter = filter end
 function Frame:SetAuraSlotCandidateFilters(key, cf) self.slots[key].cf = cf end
-function Frame:SetAuraSlotEnabled(key, enabled)
-    self.slots[key].enabled = enabled
-    if not enabled then self.slots[key].button.shown = false end
+function Frame:AddAuraGroup(key, filter, opts)
+    assert(not self.groups[key] and opts.maxFrameCount == 1)
+    local group = Init(self, filter, opts)
+    group.layout = opts.layout
+    self.groups[key] = group
+    self.order[#self.order + 1] = group
 end
-Frame.SetSize, Frame.SetPoint, Frame.ClearAllPoints, Frame.EnableMouse = noop, noop, noop, noop
+function Frame:SetAuraGroupFilterString(key, filter) self.groups[key].filter = filter end
+function Frame:SetAuraGroupCandidateFilters(key, cf) self.groups[key].cf = cf end
+function Frame:SetAuraGroupEnabled(key, enabled) self.groups[key].enabled = enabled end
+function Frame:SetAuraGroupLayout(key, layout) self.groups[key].layout = layout end
+function Frame:SetClipsChildren(value) self.clip = value end
+function Frame:SetPoint(point, target, relative, x, y)
+    self.point, self.target, self.relative, self.x, self.y = point, target, relative, x, y
+end
+function Frame:SetSize(w, h) self.width, self.height = w, h end
+function Frame:GetSize()
+    assert(engine, "addon read secret layout")
+    return self.width, self.height
+end
+Frame.ClearAllPoints, Frame.EnableMouse = noop, noop
 Frame.SetTexture, Frame.SetFrameStrata, Frame.SetIgnoreParentAlpha = noop, noop, noop
 CreateFrame = function(kind, _, parent, template)
     local f = New(parent)
     if kind == "AuraContainer" then
         assert(template == "CustomAuraContainerTemplate")
-        f.slots = {}
+        f.slots, f.groups, f.order = {}, {}, {}
     end
     return f
 end
@@ -82,25 +159,62 @@ end
 local function Visible(frame)
     while frame do
         if not frame.shown then return false end
+        if rawget(frame, "clip") then
+            local bar = frame.target
+            assert(frame.point == "TOPLEFT" and frame.relative == "TOPLEFT")
+            local right, bottom = frame.x + frame.width, frame.y - frame.height
+            if right <= 0 or bottom >= 0 then return false end
+            assert(frame.x <= 0 and frame.y >= 0 and right >= bar.width and bottom <= -bar.height,
+                "a tint must cover the entire fill or none of it")
+        end
         frame = frame.parent
     end
     return true
 end
+local function Opacity()
+    local remaining = 1
+    for _, t in ipairs(textures) do
+        if Visible(t) then remaining = remaining * (1 - t.alpha) end
+    end
+    return 1 - remaining
+end
 local function EngineUpdate(container, active)
-    for _, slot in pairs(container.slots) do
-        slot.button.shown = false
-        for _, aura in ipairs(active) do
-            if slot.enabled and slot.cf.includeSpellIDs[aura.spellId]
-                and (not slot.cf.isFromPlayerOrPlayerPet or aura.isFromPlayerOrPlayerPet) then
-                slot.button.shown = true
+    -- Native containers run their dirty phases only while visible.
+    if not container.enabled or not Visible(container.parent) or not container.shown then return end
+    engine = true
+    for _, client in ipairs(clients) do
+        local function Match(slot)
+            for _, aura in ipairs(active) do
+                if (not slot.filter:find("|PLAYER", 1, true) or IsOurs(aura))
+                    and client.AuraContainerUtil.DoesAuraPassCandidateFilters(container.unit, aura, slot.cf) then
+                    return true
+                end
+            end
+            return false
+        end
+        for _, slot in pairs(container.slots) do slot.button.shown = Match(slot) end
+        local groups = {}
+        for _, group in ipairs(container.order) do
+            if group.enabled then
+                group.button.shown = Match(group)
+                local layout = { elements = group.button.shown and { group.button } or {} }
+                for k, v in pairs(group.layout) do layout[k] = v end
+                groups[#groups + 1] = layout
             end
         end
+        client.CustomAuraContainerFlowLayoutMixin:Apply(container, groups)
+        if client == clients[1] then
+            container.firstAlpha = Opacity()
+        else
+            assert(container.firstAlpha == Opacity(), "client tint results differ")
+        end
     end
+    engine = false
 end
 
 local settings = { auras = { enabled = true, elementsSeeded = true, elements = {} } }
 local ns = {
-    Helpers = { IsSecretValue = IsSecretValue }, Addon = {},
+    Helpers = { IsSecretValue = IsSecretValue }, Addon = { Pixels = function(_, pixels) return pixels end },
     SafeCall = function(_, fn, ...)
         local ok, value = pcall(fn, ...)
         if not ok then assert(tostring(value):find("unavailable", 1, true), value) end
@@ -125,10 +239,10 @@ NP.Extras = { GetContext = function() return { instanceKind = "world" } end }
 NP.GetTypeSettings = function() return settings end
 local ordinary
 ns.AuraSurface = { ApplyElementPass = function(_, elements) ordinary = elements end }
-local retry
-ns.AuraGlue.QueueRegenWork = function(_, callback) retry = callback end
+ns.AuraGlue.QueueRegenWork = function() error("tint binding was deferred") end
 local plate = New()
 plate.unit, plate.healthBar = "nameplate1", New(plate)
+plate.healthBar:SetSize(210, 24)
 local fill = New(plate.healthBar)
 plate.healthBar.GetStatusBarTexture = function() return fill end
 local function Apply(...)
@@ -156,14 +270,12 @@ local strip = E.NewFilterStripElement("HARMFUL")
 local state = Apply(all, strip)
 assert(#ordinary == 1 and ordinary[1] == strip and #settings.auras.elements["*"] == 2)
 assert(not state.events and queries == 0, "active checks need no Lua aura reads")
-local chain = state.chains[1]
-local container = chain.container
-assert(#chain == 2 and #state.chains == 1)
-assert(container.slots.debuff1.filter == "HARMFUL|INCLUDE_NAME_PLATE_ONLY|PLAYER")
-assert(container.slots.debuff2.filter == "HARMFUL|INCLUDE_NAME_PLATE_ONLY")
-local art = chain[2].frame._quiFeederTint
+local container = state.rules[1].container
+assert(#container.order == 2 and #state.groups == 1)
+assert(container.groups.debuff1.filter == "HARMFUL|INCLUDE_NAME_PLATE_ONLY|PLAYER")
+assert(container.groups.debuff2.filter == "HARMFUL|INCLUDE_NAME_PLATE_ONLY")
+local art = state.groups[1].art._quiFeederTint
 assert(art.anchor == fill and art.alpha == 0.5 and art.rgb[1] == 0.1)
-assert(not chain[1].frame._quiFeederTint)
 for _, example in ipairs({
     { {}, false }, { { Aura(20, 1, true) }, false },
     { { Aura(10, 2, false), Aura(20, 3, true) }, false },
@@ -173,20 +285,51 @@ for _, example in ipairs({
     EngineUpdate(container, example[1])
     assert(Visible(art) == example[2], "all needs distinct spells after ownership and alias resolution")
 end
+-- A failed native update must not abort the rest of the plate pass, even
+-- on the second, deferred attempt outside combat.
+local configure = container.SetAuraGroupCandidateFilters
+container.SetAuraGroupCandidateFilters = function() error("unavailable") end
+for _ = 1, 2 do
+    ordinary = nil
+    Apply(all, strip)
+    assert(not container.shown and ordinary[1] == strip)
+end
+container.SetAuraGroupCandidateFilters = configure
 locked = true
-Apply(all)
+NP.BumpAppearanceGeneration()
+Apply(all, strip)
 EngineUpdate(container, { Aura(10, 1, true), Aura(20, 2, true) })
-assert(Visible(art) and queries == 0, "active checks remain driven by the engine")
+assert(Opacity() == 0.5 and queries == 0 and ordinary[1] == strip, "generation change during restriction")
+friendly = true
+EngineUpdate(container, { Aura(10, 1, true), Aura(20, 2, true) })
+assert(Opacity() == 0, "native identity filters reject restricted friendly debuffs")
+friendly = false
+combat = true
+local three = Tint({ 30, 40, 50 }, "all")
+settings.health = { width = 300, height = 37 }
+plate.healthBar:SetSize(300, 37)
+Apply(three)
+EngineUpdate(container, { Aura(30, 1, true), Aura(50, 2, false) })
+assert(Opacity() == 0, "the middle condition is required")
+EngineUpdate(container, { Aura(30, 1, true), Aura(50, 2, false), Aura(40, 3, true) })
+assert(Opacity() == 1, "can add a third condition while restricted")
+
 local some = Tint({ 10, 20 }, "any")
 some.onlyMineSpells[10] = true
+some.color = { 0.8, 0.1, 0.2, 0.5 }
 Apply(some)
-assert(not Visible(art) and retry, "new art cannot reuse a restricted chain")
-locked = false
-retry(plate)
-assert(#state.rules[1].chains == 2, "mixed caster policies require separate unions")
-assert(container.slots.debuff1.cf.isFromPlayerOrPlayerPet and not container.slots.debuff2.enabled)
-assert(not state.chains[2].container.slots.debuff1.cf.isFromPlayerOrPlayerPet)
-assert(not Visible(art))
+assert(state.rules[1].container == container and not container.groups.debuff3.enabled)
+assert(art.rgb[1] == 0.8, "restyle the same plate while restricted")
+for _, example in ipairs({
+    { {}, 0 }, { { Aura(10, 1, false), Aura(50, 2, true) }, 0 },
+    { { Aura(20, 3, false) }, 0.5 }, { { Aura(11, 4, "pet") }, 0.5 },
+    { { Aura(10, 5, true), Aura(20, 6, false) }, 0.5 },
+    { { Aura(10, 7, "vehicle") }, 0.5 },
+}) do
+    EngineUpdate(container, example[1])
+    assert(Opacity() == example[2], "mixed-caster Any draws a translucent tint at most once")
+end
+locked, combat = false, false
 
 local missing = Tint({ 10, 20 }, "all", { [10] = true, [20] = true })
 missing.onlyMine = true
@@ -207,9 +350,17 @@ assert(not Visible(cover), "removing one of two applications must not infer abse
 snapshot = { snapshot[1], Aura(90, 7, false) }
 Delta({ isFullUpdate = false, removedAuraInstanceIDs = { 3 } })
 assert(Visible(cover), "another caster's aura does not satisfy mine-only")
-snapshot[1].isFromPlayerOrPlayerPet = true
+snapshot[1].sourceUnit = "pet"
 Delta({ isFullUpdate = false, updatedAuraInstanceIDs = { 1 } })
-assert(not Visible(cover))
+assert(not Visible(cover), "the player's pet counts as mine")
+local ownership = C_UnitAuras.IsAuraFilteredOutByInstanceID
+C_UnitAuras.IsAuraFilteredOutByInstanceID = nil
+snapshot[1].sourceUnit = "party2"
+Delta()
+assert(not Visible(cover), "missing ownership support does not certify absence")
+C_UnitAuras.IsAuraFilteredOutByInstanceID = ownership
+Delta()
+assert(Visible(cover))
 local before = queries
 Delta({ isFullUpdate = false, addedAuras = { Aura(30, 8, true) }, updatedAuraInstanceIDs = { 7 },
     removedAuraInstanceIDs = { 9 } })
@@ -224,13 +375,42 @@ snapshot = { Aura(10, 3, true), Aura(20, 2, false) }
 Delta()
 assert(not Visible(cover), "any missing stops when all are present")
 
+-- Two rules can watch the same spell with opposite ownership policies.
+local anyone = Tint({ 10 }, "any", { [10] = true })
+snapshot = { Aura(10, 1, false), Aura(20, 2, false) }
+for _, pair in ipairs({ { missing, anyone }, { anyone, missing } }) do
+    Apply(unpack(pair))
+    for _, rule in ipairs(state.rules) do assert(Visible(rule.cover) == (rule.element == missing)) end
+end
+
+local mixed = Tint({ 10, 20, 30 }, "all", { [30] = true })
+mixed.onlyMineSpells[10], mixed.color = true, some.color
+snapshot = { Aura(10, 1, true), Aura(20, 2, false) }
+Apply(mixed)
+EngineUpdate(container, snapshot)
+assert(Opacity() == 0.5, "two active checks and one missing all match")
+locked = true
+Delta()
+assert(Opacity() == 0, "an unreadable missing check closes the All rule")
+locked = false
+mixed.healthTint.match = "any"
+Apply(mixed)
+assert(Opacity() == 0.5 and not container.shown, "the missing branch replaces both active policies")
+locked = true
+Delta()
+EngineUpdate(container, snapshot)
+assert(Opacity() == 0.5 and not Visible(cover), "Any keeps its active tint when missing becomes unreadable")
+locked = false
+
 local combo = Tint({ 10, 20 }, "all", { [20] = true })
 Apply(combo)
+container = state.rules[1].container
 EngineUpdate(container, { Aura(10, 4, true) })
-local activeArt = chain[1].frame._quiFeederTint
+local activeArt = state.slots[1].art._quiFeederTint
 assert(not Visible(activeArt) and not Visible(cover))
 snapshot = { Aura(10, 4, true) }
 Delta()
+EngineUpdate(container, snapshot)
 assert(Visible(activeArt), "active AND missing")
 EngineUpdate(container, {})
 assert(not Visible(activeArt))
@@ -357,21 +537,40 @@ assert(#state.rules[1].active == 1 and not next(events.events), "two defaults ke
 EngineUpdate(container, { Aura(20, 1, false) })
 assert(Visible(activeArt), "second tracked spell alone still matches")
 EngineUpdate(container, { Aura(10, 2, false), Aura(20, 1, false) })
-assert(Visible(activeArt) and not container.slots.debuff2.enabled, "one cover per union")
+assert(Visible(activeArt) and not container.order[1], "one slot per union")
+
+locked, combat = true, true
+before = queries
+NP.BumpAppearanceGeneration()
+Apply(legacy, another)
+EngineUpdate(container, { Aura(20, 1, false) })
+assert(Visible(activeArt), "two defaults survive an appearance refresh")
+NP.Auras.Clear(plate)
+plate.unit, plate.npType = "nameplate8", "bossElite"
+local boss = Tint({ 60, 70 })
+boss.color = { 0.4, 0.1, 0.8, 0.6 }
+Apply(boss, another)
+assert(state.rules[1].container == container and container.unit == plate.unit)
+EngineUpdate(container, { Aura(20, 1, false) })
+assert(not Visible(activeArt), "retired spell must not match")
+EngineUpdate(container, { Aura(70, 2, false) })
+assert(Visible(activeArt) and activeArt.alpha == 0.6 and activeArt.rgb[3] == 0.8 and queries == before)
+NP.Auras.Clear(plate)
 
 -- A fresh plate can be acquired during a restriction. No old slot needs to
--- be read to initialize the native chain or keep missing checks off.
+-- be read to initialize active conditions or keep missing checks off.
 local other = New()
 other.unit, other.healthBar = "nameplate5", New(other)
+other.healthBar:SetSize(300, 37)
 other.healthBar.GetStatusBarTexture = function() return New(other.healthBar) end
 settings.auras.elements["*"] = { all, missing }
 locked = true
 before = queries
 NP.Auras.ApplyAppearance(other)
 local fresh = other.npDebuffTints
-local active = fresh.chains[1]
+local active = fresh.groups[1]
 EngineUpdate(active.container, { Aura(11, 6, true), Aura(20, 7, false) })
-assert(Visible(active[2].frame._quiFeederTint) and not Visible(fresh.covers[1]))
+assert(Visible(active.art._quiFeederTint) and not Visible(fresh.covers[1]))
 assert(queries == before and not next(events.events), "separate plate state with no restricted scan")
 NP.Auras.Clear(other)
 assert(not active.container.shown and not next(fresh.events.events))
