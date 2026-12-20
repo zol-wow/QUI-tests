@@ -6,13 +6,22 @@ local combat, solo = false, true
 local function Noop() end
 local function Frame()
     return {
-        SetScript = Noop, RegisterEvent = Noop, UnregisterEvent = Noop, HookScript = Noop, Show = Noop, Hide = Noop,
+        SetScript = Noop, RegisterEvent = Noop, UnregisterEvent = Noop, HookScript = Noop,
+        Show = function(self) self.visible = true end, Hide = function(self) self.visible = false end,
+        SetWidth = function(self, width) self.width = width end,
+        SetHeight = function(self, height) self.height = height end,
+        SetAlpha = function(self, alpha) self.alpha = alpha end,
+        SetSize = Noop, SetBackdrop = Noop, SetBackdropColor = Noop, SetBackdropBorderColor = Noop,
+        SetStatusBarTexture = Noop, SetStatusBarColor = Noop, SetMinMaxValues = Noop, SetValue = Noop,
+        EnableMouse = Noop, CreateTexture = Frame, SetTexture = Noop, SetVertexColor = Noop,
         GetObjectType = function() return "Frame" end,
         GetNumPoints = function(self) return self.point and 1 or 0 end,
         GetPoint = function(self) if self.point then return unpack(self.point) end end,
         SetPoint = function(self, ...) assert(not combat); self.point = { ... } end,
         ClearAllPoints = function(self) assert(not combat); self.point = nil end,
         GetWidth = function() return 500 end, GetHeight = function() return 200 end,
+        GetLeft = function() return 0 end, GetBottom = function() return 0 end,
+        GetRight = function() return 500 end, GetTop = function() return 200 end,
         GetEffectiveScale = function() return 1 end,
         IsShown = function() return true end, GetAlpha = function() return 1 end,
     }
@@ -25,9 +34,7 @@ function frame:CreateTexture()
     lines[#lines + 1] = line
     return line
 end
-frame.SetSize, frame.SetFrameStrata = Noop, Noop
-function frame:Show() self.visible = true end
-function frame:Hide() self.visible = false end
+frame.SetFrameStrata = Noop
 _G.UIParent = Frame()
 _G.CreateFrame = function(_, name)
     if name == "QUI_Crosshair" then return frame end
@@ -86,18 +93,58 @@ overrides:Refresh()
 _G.QUI_ApplyAllFrameAnchors(true)
 Check(12)
 assert(not frame.visible and lines[3].width == 16)
--- A size override must preserve explicitly configured boss row spacing.
-profile.quiUnitFrames.boss.growDirection = "RIGHT"
-profile.quiUnitFrames.boss.xSpacing = 17
-profile.quiUnitFrames.boss.spacing = 35
+-- The final anchor pass must preserve manual castbar width overrides.
+local petCastbar = Frame()
+ns.QUI_Castbar = { castbars = { pet = petCastbar } }
+profile.frameAnchoring.petCastbar = { parent = "crosshair", autoWidth = false }
+profile.quiUnitFrames.pet.castbar.width = 50
 local changed = ns.Helpers.DeepCopy(candidate)
 changed.rules[1].activities = { party = true }
-changed.rules[1].values = { ["quiUnitFrames.boss.width"] = 235 }
+changed.rules[1].values = {
+    ["quiUnitFrames.pet.castbar.width"] = 333,
+    ["quiUnitFrames.boss.width"] = 235,
+    ["quiUnitFrames.boss.showPowerBar"] = true,
+    ["quiUnitFrames.boss.powerBarHeight"] = 12,
+}
+local boss = profile.quiUnitFrames.boss
+boss.growDirection, boss.xSpacing, boss.spacing = "RIGHT", 17, 35
+boss.showPowerBar, boss.powerBarBorder, boss.borderSize = false, true, 1
+boss.showName, boss.showHealth = false, false
+boss.range, boss.classificationIcon = { enabled = false }, { enabled = false }
 assert(overrides:Commit(profile, candidate, changed))
+_G.QUI_ApplyFrameAnchor("petCastbar")
+assert(petCastbar.width == 333, "anchor pass reverted the overridden castbar width")
+assert(profile.quiUnitFrames.pet.castbar.width == 50)
+profile.frameAnchoring.petCastbar.autoWidth = true
+_G.QUI_ApplyFrameAnchor("petCastbar")
+assert(petCastbar.width == frame:GetWidth(), "automatic sizing must still follow the parent")
+profile.frameAnchoring.petCastbar.autoWidth = false
+
+-- A size override must preserve explicitly configured boss row spacing.
+ns.LSM = { Fetch = Noop }
+function h.QUICore:Pixels(px) return px end
+function h.QUICore:PixelRound(px) return px end
+function h.QUICore:GetPixelSize() return 1 end
 assert(loadfile("QUI_UnitFrames/unitframes/unitframes.lua"))("QUI_UnitFrames", ns)
 local uf = ns.QUI_UnitFrames
 uf.frames.boss1, uf.frames.boss2 = Frame(), Frame()
 assert(uf._GetUnitSettings("boss").width == 235)
 uf:UpdateBossFrameLayout()
 assert(uf.frames.boss2.point[4] == 17, "boss spacing must survive an unrelated override")
+-- Frames built with the base power bar disabled must acquire it on refresh.
+for key, unit in pairs(uf.frames) do
+    unit.healthBar, uf.previewMode[key] = Frame(), true
+end
+uf:RefreshFrame("boss")
+local first = uf.frames.boss1
+local power = assert(first.powerBar, "missing boss power bar after override")
+assert(power.visible and power.height == 12 and power.alpha == first.healthBar.alpha)
+assert(first.powerBarSeparator.visible and first.healthBar.point[5] == 14)
+assert(uf.frames.boss2.powerBar.visible and not boss.showPowerBar)
+overrides:SetLayoutMode(true)
+_G.QUI_ApplyFrameAnchor("petCastbar")
+assert(petCastbar.width == 50 and not power.visible and not first.powerBarSeparator.visible)
+assert(first.healthBar.point[5] == 1, "unused power bar gap")
+overrides:SetLayoutMode(false)
+assert(first.powerBar == power and power.visible and first.powerBarSeparator.visible)
 print("PASS override positions")

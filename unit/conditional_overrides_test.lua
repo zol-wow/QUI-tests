@@ -237,6 +237,27 @@ db:SetProfile(old)
 o:Refresh(true)
 assert(uf().player.width == 300 and base().player.width == 235)
 
+-- A profile refresh in combat sees the new base until the next resolve.
+-- Even identical rules must repaint every affected category after combat.
+db.profiles.CombatCopy = clone(db.profile)
+db.profiles.CombatCopy.quiUnitFrames.player.width = 191
+local count = #refreshes
+combat = true
+db:SetProfile("CombatCopy")
+o:Refresh(true)
+assert(uf().player.width == 191 and not crosshair().enabled and #refreshes == count)
+combat = false
+Fire("PLAYER_REGEN_ENABLED")
+assert(uf().player.width == 300 and crosshair().enabled)
+assert(#refreshes == count + 1, "identical overrides must repaint after a deferred profile switch")
+for _, category in ipairs({ "unitFrames", "groupFrames", "castBars", "layout" }) do
+    assert(refreshes[#refreshes]:find(category, 1, true), "missing post-combat refresh for " .. category)
+end
+Fire("GROUP_ROSTER_UPDATE")
+assert(#refreshes == count + 1, "unchanged context should not keep refreshing")
+db:SetProfile(old)
+o:Refresh(true)
+
 events = {}
 local forever, Swap = Install(true)
 assert(not events.PLAYER_SPECIALIZATION_CHANGED and not events.CHALLENGE_MODE_START)
