@@ -9,8 +9,8 @@ local function IsSecret(value) return rawequal(value, secret) end
 
 local methods = {}
 for _, name in ipairs({
-    "SetWidth", "SetHeight", "SetFrameLevel", "SetClampedToScreen", "SetJustifyH", "SetPoint",
-    "ClearAllPoints", "SetTextColor", "EnableMouse", "EnableMouseWheel", "SetTextInsets",
+    "SetWidth", "SetHeight", "SetClampedToScreen", "SetJustifyH", "SetPoint",
+    "ClearAllPoints", "SetTextColor", "EnableMouseWheel", "SetTextInsets",
     "SetMaxLetters", "SetAutoFocus", "SetCursorPosition", "SetVertexColor", "SetColorTexture",
 }) do methods[name] = noop end
 local function Frame(parent)
@@ -24,7 +24,10 @@ function methods:SetSize(w, h) self.width, self.height = w, h end
 function methods:GetWidth() return self.width or 1600 end
 function methods:GetLeft() return 0 end
 function methods:GetRight() return 600 end
-function methods:GetFrameLevel() return 3 end
+function methods:GetFrameLevel() return self.level or 3 end
+function methods:SetFrameLevel(level) self.level = level end
+function methods:EnableMouse(enabled) self.mouse = enabled end
+function methods:IsMouseMotionFocus() return self.focusedByMouse == true end
 function methods:SetScript(event, handler) self[event] = handler end
 function methods:HookScript(event, handler)
     assert(not self[event], "duplicate hook")
@@ -74,9 +77,16 @@ local function Panel()
     return panel
 end
 
-local function Run(forever)
-    local cfg = {enabled = false, expression = "hasBL and hasBR and healer > 0", prioritize = true,
-        applicants = true, review = true, staleSeconds = 60, note2 = "Ready to heal"}
+local function AutoCompleteLevel()
+    local file = assert(io.open("tests/framexml/Interface/AddOns/Blizzard_GroupFinder/Mainline/LFGList.xml"))
+    local xml = file:read("*a")
+    file:close()
+    return assert(tonumber(xml:match('parentKey="AutoCompleteFrame"[^>]-frameLevel="(%d+)"')))
+end
+
+local function Run(forever, combatReload)
+    local cfg = {enabled = combatReload, privacy = combatReload, expression = "hasBL and hasBR and healer > 0",
+        prioritize = true, applicants = true, review = true, staleSeconds = 60, note2 = "Ready to heal"}
     local search, viewer, dialog = Panel(), Panel(), Frame()
     dialog:Hide()
     dialog.Description = {EditBox = {SetText = forbidden, GetText = forbidden}}
@@ -115,8 +125,8 @@ local function Run(forever)
         end,
     }
     viewer.applicants, viewer.ScrollBox.elements = {54}, {{id = 54, numMembers = 2}}
-    local combat, restricted, empowered = false, false, true
-    local watcher, timer, refresh, lfgFrame
+    local combat, restricted, empowered = combatReload, false, true
+    local watcher, timer, refresh, lfgFrame, tooltip
     local queued = {}
     local env = setmetatable({
         UIParent = Frame(), PVEFrame = Frame(), LFGParentFrame = Frame(),
@@ -158,6 +168,8 @@ local function Run(forever)
             end,
         }
     else
+        search.AutoCompleteFrame = Frame(search)
+        search.AutoCompleteFrame:SetFrameLevel(AutoCompleteLevel())
         lfgFrame = {SearchPanel = search, ApplicationViewer = viewer}
         env.LFGListFrame, env.LFGListApplicationDialog = lfgFrame, dialog
         applications[2] = {"applied", nil, 15}
@@ -182,7 +194,11 @@ local function Run(forever)
         },
         UIKit = {
             GetWindowColors = color, GetSkinTextAccent = color, UpdateBorderLines = noop,
-            HideTooltipOption = noop, AttachTooltipOption = noop, ResolveFontPath = noop,
+            ShowTooltipOption = function(owner, content)
+                tooltip = { owner = owner, title = content.title, text = content.text }
+            end,
+            HideTooltipOption = function(owner) if tooltip and tooltip.owner == owner then tooltip = nil end end,
+            AttachTooltipOption = noop, ResolveFontPath = noop,
             CreateText = Frame, CreateBackground = Frame,
             CreateButton = function(parent, opts)
                 local button = Frame(parent)
@@ -192,20 +208,63 @@ local function Run(forever)
         },
     }
     dofile("tests/helpers/locale.lua")(ns)
+    if combatReload and not forever then
+        search.AutoCompleteFrame.level = secret
+        viewer.ScrollBox.level = secret
+        search:Show()
+    end
     for _, suffix in ipairs({"_filter", "_data", ""}) do
         local chunk = assert(loadfile("modules/qol/group_finder" .. suffix .. ".lua"))
         setfenv(chunk, env)("QUI", ns)
     end
-    assert(not search.OnShow and not next(watcher.events), "disabled by default")
-    cfg.enabled = true
-    refresh()
+    if not combatReload then
+        assert(not search.OnShow and not next(watcher.events), "disabled by default")
+        cfg.enabled = true
+        refresh()
+    end
     if forever then
         assert(watcher.events.ADDON_LOADED)
         env.LFGBrowseFrame = search
         watcher:OnEvent("ADDON_LOADED", "Blizzard_GroupFinder_VanillaStyle")
     end
-    assert(search.OnShow and not timer)
+    assert(search.OnShow and not timer, "attach even if native panels load during combat")
     search:Show()
+    if combatReload then
+        local shield = search:Child("anchor", search.ScrollBox)
+        assert(shield:IsVisible() and shield.mouse and not timer, "cover before the first post-reload refresh")
+        for _, child in ipairs(search.children) do
+            assert(child.height ~= 414, "defer building the interactive side panel")
+        end
+        if not forever then
+            assert(not dialog.OnShow, "defer application dialog setup during combat")
+            search:Hide()
+            viewer:Show()
+            local applicantCover = viewer:Child("anchor", viewer.ScrollBox)
+            assert(applicantCover:IsVisible() and applicantCover.mouse, "cover applicants on first open")
+            viewer:Hide()
+            search:Show()
+        end
+        cfg.privacy = false
+        refresh()
+        assert(not shield:IsShown(), "respect privacy changes before building the side panel")
+        cfg.privacy = true
+        refresh()
+        assert(shield:IsVisible() and not timer)
+        combat = false
+        if not forever then
+            search.AutoCompleteFrame:SetFrameLevel(AutoCompleteLevel())
+            viewer.ScrollBox:SetFrameLevel(3)
+        end
+        watcher:OnEvent("PLAYER_REGEN_ENABLED")
+        local resumed = search:Child("height", 414)
+        assert(resumed:IsVisible() and not resumed:Child("height", 40).data.title and not timer.cancelled)
+        assert(shield:IsVisible() and (forever or dialog.OnShow))
+        if not forever then
+            assert(shield:GetFrameLevel() < search.AutoCompleteFrame:GetFrameLevel(),
+                "restore autocomplete layering once frame levels are readable")
+        end
+        return
+    end
     local dock = search:Child("height", 414)
     local cover = search:Child("anchor", search.ScrollBox)
     local first = dock:Child("height", 40)
@@ -214,6 +273,20 @@ local function Run(forever)
     assert(not cover:IsShown() and dock:IsVisible())
     if forever then
         assert(first.data.id == 1 and first.data.title == "Leader1")
+        info[1].hasSelf = true
+        first:OnClick()
+        assert(search.ScrollBox.scrolled.data.resultID == 1 and not search.selectedResult,
+            "recheck ownership before selecting a Browse result, but still locate it")
+        info[1].hasSelf = secret
+        first:OnClick()
+        assert(not search.selectedResult, "unknown ownership must not enable selection")
+        info[1].hasSelf = true
+        timer.callback()
+        first:OnEnter()
+        assert(first.data.own and not tooltip.text:find("Click to select", 1, true))
+        first:OnLeave()
+        info[1].hasSelf = false
+        timer.callback()
         first:OnClick()
         assert(search.selectedResult == 1 and not dialog:IsShown())
         info[1].numMembers = 1
@@ -223,11 +296,37 @@ local function Run(forever)
         cfg.privacy = true
         refresh()
         assert(cover:IsShown() and not first.data.title)
+        combat = true
+        watcher:OnEvent("PLAYER_REGEN_DISABLED")
+        assert(timer.cancelled and not dock:IsVisible() and cover:IsVisible())
+        cfg.enabled = false
+        refresh()
+        assert(not next(watcher.events) and not cover:IsShown())
+        combat, cfg.enabled = false, true
+        refresh()
+        assert(dock:IsVisible() and cover:IsVisible(), "do not latch combat across disable and re-enable")
         search:Hide()
         assert(timer.cancelled)
         return
     end
     assert(first.data.id == 2 and first.data.stale)
+    first.focusedByMouse = true
+    first:OnEnter()
+    assert(tooltip.title == "Title 2" and tooltip.text:find("0:15", 1, true))
+    applications[2][3] = 5
+    timer.callback()
+    assert(tooltip and tooltip.owner == first and tooltip.text:find("0:05", 1, true), "update the hovered countdown")
+    cfg.privacy = true
+    refresh()
+    -- ScrollTarget shares the ScrollBox level. Rows nest DataDisplay, Enumerate and role icons.
+    assert(cover:IsVisible() and cover.mouse and cover:GetFrameLevel() > search.ScrollBox:GetFrameLevel() + 4)
+    assert(cover:GetFrameLevel() < search.AutoCompleteFrame:GetFrameLevel(), "keep suggestions clickable")
+    assert(tooltip and tooltip.title == "Dungeon", "refresh visible tooltip text when privacy changes")
+    first.focusedByMouse = false
+    first:OnLeave()
+    cfg.privacy = false
+    refresh()
+    assert(not tooltip, "do not reopen after leaving the row")
     assert(dock:Child("text", "10 groups shown"), "merge and deduplicate applications")
     first:OnClick()
     assert(search.ScrollBox.scrolled.resultID == 2 and not search.selectedResult and not dialog:IsShown())
@@ -314,9 +413,20 @@ local function Run(forever)
     assert(timer.cancelled)
     search:Show()
     assert(cover:IsShown(), "reopening the panel must restore privacy")
-    combat = true
+    dock:Child("text", "Reveal List"):OnClick()
+    dialog:Show()
+    notes.buttons[2]:OnClick()
+    watcher:OnEvent("LFG_LIST_SEARCH_RESULT_UPDATED")
     watcher:OnEvent("PLAYER_REGEN_DISABLED")
-    assert(not dock:IsVisible() and timer.cancelled and not first.data and cover:IsShown())
+    assert(not dock:IsVisible() and timer.cancelled and not first.data and cover:IsShown(),
+        "pause and restore privacy even when lockdown still reads false")
+    assert(not notes:IsShown() and notes.box.text == "")
+    table.remove(queued, 1)()
+    assert(not dock:IsVisible() and not notes:IsShown(), "queued work must not resume a suspended panel")
+    dialog:Hide()
+    combat = true
+    refresh()
+    assert(not dock:IsVisible() and cover:IsShown())
     combat, restricted = false, secret
     watcher:OnEvent("PLAYER_REGEN_ENABLED")
     assert(not dock:IsVisible())
@@ -334,16 +444,27 @@ local function Run(forever)
     cfg.privacy = false
     refresh()
     assert(member.data.name == "Player-Realm" and applicants:Child("text","Game region   EU"))
+    member.focusedByMouse = true
+    member:OnEnter()
+    watcher:OnEvent("LFG_LIST_APPLICANT_UPDATED")
+    table.remove(queued, 1)()
+    assert(tooltip and tooltip.owner == member and tooltip.title:find("Player-Realm", 1, true))
+    watcher:OnEvent("PLAYER_REGEN_DISABLED")
+    assert(not applicants:IsShown() and not member.data and not tooltip, "clear applicants without a ticker")
+    watcher:OnEvent("PLAYER_REGEN_ENABLED")
+    assert(applicants:IsShown() and member.data)
     local second = ns.GroupFinder.Applicants(viewer, cfg)[2]
     assert(not second.name and not second.role and not second.rating and not second.spec)
     empowered = false
     refresh()
-    assert(not member.data, "unempowered viewers must not see applicant data")
+    assert(not member.data and not tooltip, "clear row details when applicant access is lost")
     cfg.enabled = false
     refresh()
     assert(not applicants:IsShown() and not cover:IsShown() and not next(watcher.events))
 end
 
-Run(false)
-Run(true)
+Run(false, false)
+Run(true, false)
+Run(false, true)
+Run(true, true)
 print("OK: group_finder_test")
