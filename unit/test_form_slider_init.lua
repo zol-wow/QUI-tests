@@ -40,6 +40,9 @@ _G.CreateFrame = function(frameType, name, parent, ...)
     local node = realCreateFrame(frameType, name, parent, ...)
     if frameType == "Slider" then
         node.GetThumbTexture = function() return realCreateFrame("Texture", nil, node) end
+        local scripts = {}
+        node.SetScript = function(_, event, handler) scripts[event] = handler end
+        node.GetScript = function(_, event) return scripts[event] end
     end
     return node
 end
@@ -63,6 +66,46 @@ print("OK: test_form_slider_init")
 
 local roomy=GUI:CreateFormSlider(parent,nil,0,100,1,'value',{value=50},nil,{}, {})
 assert(roomy:GetWidth()>=216,'slider must reserve a full track beside numeric controls')
+
+-- Alpha is inherited by each texture. Neither track segment may run under
+-- the thumb, even when the parent row changes opacity after layout.
+local slider = roomy.slider
+local function checkTrack(percent)
+    local width, radius = slider:GetWidth(), slider.thumb:GetWidth() / 2
+    local x = width * percent / 100
+    local anchor, relative, edge, offset = slider.thumb:GetPoint()
+    assert(anchor == "CENTER" and relative == slider and edge == "LEFT" and offset == x)
+    local function checkSegment(texture, side, length)
+        assert(texture:IsShown() == (length > 0), side .. " track must disappear at the endpoint")
+        if length <= 0 then return end
+        assert(texture:GetWidth() == length, side .. " track must stop at the thumb edge")
+        assert(texture:GetHeight() == slider:GetHeight(), side .. " track must span the slider height")
+        assert(texture:GetNumPoints() == 1, side .. " track must have only one anchor")
+        local point, owner, target, dx, dy = texture:GetPoint()
+        assert(point == side and owner == slider and target == side and (dx or 0) == 0 and (dy or 0) == 0,
+            side .. " track must start at the outer edge")
+    end
+    checkSegment(slider.fill, "LEFT", x - radius)
+    checkSegment(slider.trackBg, "RIGHT", width - x - radius)
+end
+
+roomy:SetEnabled(false)
+assert(slider:GetAlpha() < 1)
+checkTrack(50)
+for _, width in ipairs({ 0, 10, 140 }) do
+    slider:SetWidth(width)
+    slider:GetScript("OnSizeChanged")(slider, width, slider:GetHeight())
+    checkTrack(50)
+end
+roomy:SetEnabled(true)
+assert(slider:GetAlpha() == 1)
+parent:SetAlpha(0.4)
+for _, value in ipairs({ 0, 5, 25, 95, 100, 50 }) do
+    slider:GetScript("OnValueChanged")(slider, value, true)
+    checkTrack(value)
+end
+parent:SetAlpha(1)
+print("OK: form slider track clears the thumb")
 
 local responsive = GUI:CreateFormSlider(parent, "Visible Buttons", 1, 12, 1, "value", {value=12}, nil, {}, {})
 assert(type(responsive._quiLayoutFormSlider) == "function", "labeled form sliders must adapt before their tracks collapse")
