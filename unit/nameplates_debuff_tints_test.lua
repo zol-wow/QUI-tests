@@ -9,6 +9,7 @@ canaccesstable = function(t) return t ~= unreadable end
 wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
 local locked, combat, exists, visible, dead = false, false, true, true, false
 local private, hidden, invalid, snapshot, queries = {}, {}, {}, {}, 0
+local helpful = {}
 local function Aura(id, instance, mine)
     -- Another player's debuff has the same flag as our own or our pet's.
     local source = mine
@@ -30,7 +31,8 @@ C_Spell = { DoesSpellExist = function(id) return not invalid[id] end }
 C_UnitAuras = {
     AuraIsPrivate = function(id) return private[id] == true end,
     IsAuraFilteredOutByInstanceID = function(_, instance, filter)
-        assert(not locked, "queried a restricted caster")
+        assert(not locked, "queried a restricted aura")
+        if filter == "HELPFUL|INCLUDE_NAME_PLATE_ONLY" then return not helpful[instance] end
         assert(filter == "HARMFUL|INCLUDE_NAME_PLATE_ONLY|PLAYER")
         for _, aura in ipairs(snapshot) do
             if aura.auraInstanceID == instance then
@@ -62,13 +64,17 @@ local function Native(root)
         end,
         GenerateClosure = noop, GetValueOrCallFunction = function(t, k) return t[k] end,
         secretwrap = function(...) return ... end, CreateSecureDelegate = noop,
-        TimerUtil = { CreateTimedSignalCallbackMap = noop }, AuraUtil = {},
+        TimerUtil = { CreateTimedSignalCallbackMap = noop },
+        AuraUtil = { IsValidFilterString = function() return true end, DefaultAuraCompare = noop,
+            AuraUpdateChangedType = { None = 0 } },
+        AuraContainerFrameRefreshResult = { None = 0 },
         AuraContainerSortMethod = names, AuraContainerItemEnchantmentSortMethod = names,
         C_Secrets = { GetSpellAuraSecrecy = function() return 1 end },
         Enum = { SecrecyLevel = { NeverSecret = 0 } },
         UnitCanAssist = function() return friendly end,
     }, { __index = _G })
-    for _, file in ipairs({ "Blizzard_SharedXMLBase/AnchorUtil", "Blizzard_AuraContainer/Blizzard_AuraContainerUtil",
+    for _, file in ipairs({ "Blizzard_SharedXMLBase/TableUtil", "Blizzard_SharedXMLBase/AnchorUtil",
+        "Blizzard_AuraContainer/Blizzard_AuraContainerUtil", "Blizzard_AuraContainer/Blizzard_AuraContainerSlots",
         "Blizzard_AuraContainer/Blizzard_CustomAuraContainer" }) do
         setfenv(assert(loadfile(root .. "/framexml/Interface/AddOns/" .. file .. ".lua")), env)("Blizzard_AuraContainer", {})
     end
@@ -105,7 +111,14 @@ function Frame:Show() self.shown = true end
 function Frame:Hide() self.shown = false end
 function Frame:SetShown(value) self.shown = value end
 function Frame:SetEnabled(value) self.enabled = value end
-function Frame:SetScript(key, fn) self.scripts[key] = fn end
+function Frame:SetScript(key, fn)
+    local ancestor = self
+    while ancestor do
+        assert(not ancestor.auraButton, "untrusted scripts are forbidden throughout the aura button subtree")
+        ancestor = ancestor.parent
+    end
+    self.scripts[key] = fn
+end
 function Frame:RegisterUnitEvent(event, unit) self.events[event] = unit end
 function Frame:RegisterEvent(event) self.events[event] = true end
 function Frame:UnregisterAllEvents() wipe(self.events) end
@@ -119,12 +132,33 @@ local function Init(container, filter, opts)
     return { button = button, filter = filter, cf = opts.candidateFilters, enabled = true }
 end
 function Frame:AddAuraSlot(key, filter, opts)
-    assert(not self.slots[key])
-    self.slots[key] = Init(self, filter, opts)
-    return self.slots[key].button
+    local button = Init(self, filter, opts).button
+    for i, client in ipairs(clients) do
+        local owner = client.CreateFromMixins(client.AuraContainerAuraSlotOwnerMixin)
+        function owner:InitializeAuraSlotFrame(_, frame) frame.shown = true end
+        function owner:ClearAuraSlotFrame(_, frame) frame.shown = false end
+        local manager = client.AuraContainerUtil.CreateAuraSlotManager(owner)
+        assert(not self.managers[i], "expected one union slot per container")
+        self.managers[i] = manager
+        manager:RegisterAuraSlot(key, {
+            filterString = filter, candidateFilters = opts.candidateFilters, auraFrame = button,
+        })
+    end
+    return button
 end
-function Frame:SetAuraSlotFilterString(key, filter) self.slots[key].filter = filter end
-function Frame:SetAuraSlotCandidateFilters(key, cf) self.slots[key].cf = cf end
+function Frame:SetAuraSlotFilterString(key, filter)
+    for _, manager in ipairs(self.managers) do manager:GetAuraSlot(key):SetFilterString(filter) end
+end
+function Frame:SetAuraSlotCandidateFilters(key, cf)
+    for _, manager in ipairs(self.managers) do manager:GetAuraSlot(key):SetCandidateFilters(cf) end
+end
+function Frame:SetAuraSlotEnabled(key, enabled)
+    for _, manager in ipairs(self.managers) do
+        local slot = manager:GetAuraSlot(key)
+        manager:SetAuraSlotEnabled(slot, enabled)
+        assert(enabled or not slot:HasAssignedAura(), "both clients must retire the assignment synchronously")
+    end
+end
 function Frame:AddAuraGroup(key, filter, opts)
     assert(not self.groups[key] and opts.maxFrameCount == 1)
     local group = Init(self, filter, opts)
@@ -146,12 +180,13 @@ function Frame:GetSize()
     return self.width, self.height
 end
 Frame.ClearAllPoints, Frame.EnableMouse = noop, noop
-Frame.SetTexture, Frame.SetFrameStrata, Frame.SetIgnoreParentAlpha = noop, noop, noop
+Frame.SetTexture, Frame.SetFrameStrata = noop, noop
+function Frame:SetIgnoreParentAlpha(value) self.ignoreAlpha = value end
 CreateFrame = function(kind, _, parent, template)
     local f = New(parent)
     if kind == "AuraContainer" then
         assert(template == "CustomAuraContainerTemplate")
-        f.slots, f.groups, f.order = {}, {}, {}
+        f.managers, f.groups, f.order = {}, {}, {}
     end
     return f
 end
@@ -174,25 +209,49 @@ end
 local function Opacity()
     local remaining = 1
     for _, t in ipairs(textures) do
-        if Visible(t) then remaining = remaining * (1 - t.alpha) end
+        if Visible(t) then
+            local alpha, frame = t.alpha, t
+            while frame.parent and not frame.ignoreAlpha do
+                frame = frame.parent
+                alpha = alpha * (frame.alpha or 1)
+            end
+            remaining = remaining * (1 - alpha)
+        end
     end
     return 1 - remaining
+end
+local function PassesFilter(filter, aura)
+    return aura.isHarmful and filter:find("HARMFUL", 1, true)
+        and (not aura.nameplateOnly or filter:find("INCLUDE_NAME_PLATE_ONLY", 1, true))
+        and (not filter:find("|PLAYER", 1, true) or IsOurs(aura))
 end
 local function EngineUpdate(container, active)
     -- Native containers run their dirty phases only while visible.
     if not container.enabled or not Visible(container.parent) or not container.shown then return end
     engine = true
-    for _, client in ipairs(clients) do
+    for index, client in ipairs(clients) do
         local function Match(slot)
             for _, aura in ipairs(active) do
-                if (not slot.filter:find("|PLAYER", 1, true) or IsOurs(aura))
+                if PassesFilter(slot.filter, aura)
                     and client.AuraContainerUtil.DoesAuraPassCandidateFilters(container.unit, aura, slot.cf) then
                     return true
                 end
             end
             return false
         end
-        for _, slot in pairs(container.slots) do slot.button.shown = Match(slot) end
+        local manager = container.managers[index]
+        if manager then
+            manager:ClearAuraSlotCandidates()
+            for _, slot in manager:EnumerateAuraSlots() do
+                for _, aura in ipairs(active) do
+                    if slot:IsEnabled() and PassesFilter(slot:GetFilterString(), aura) then
+                        manager:ProcessParsedAura(slot, container.unit, aura, true)
+                    end
+                end
+            end
+            manager:ResetFrameAssignments()
+            manager:RefreshFrameAssignments(container.unit)
+        end
         local groups = {}
         for _, group in ipairs(container.order) do
             if group.enabled then
@@ -257,11 +316,27 @@ local function Tint(spells, match, missing, priority)
     return e
 end
 local legacy = Tint({ 10, 20 })
-Apply(legacy)
-assert(ordinary[1] == legacy and not plate.npDebuffTints, "legacy any keeps the shared feeder")
+local function CheckSingleTint()
+    local state = Apply(legacy)
+    assert(#ordinary == 0 and state and #state.slots == 1, "one native union for a default debuff tint")
+    local container = state.rules[1].container
+    local aura = Aura(20, 1, false)
+    aura.nameplateOnly = true
+    EngineUpdate(container, { aura })
+    assert(Opacity() == (legacy.onlyMine and 0 or 0.25), "default tint honors plate alpha and ownership")
+    aura.sourceUnit = "player"
+    EngineUpdate(container, { aura })
+    assert(Opacity() == 0.25 and queries == 0, "nameplate-only debuffs match even at priority zero")
+end
+plate:SetAlpha(0.5)
+legacy.color[4] = 0.5
+CheckSingleTint()
 legacy.healthTint = { match = "any", priority = 0, missing = {} }
-Apply(legacy)
-assert(ordinary[1] == legacy and queries == 0)
+legacy.onlyMine = true
+CheckSingleTint()
+legacy.onlyMine = false
+CheckSingleTint()
+plate:SetAlpha(1)
 local all = Tint({ 10, 10, 20 }, "all")
 all.onlyMine = true
 all.onlyMineSpells[20] = false
@@ -319,6 +394,7 @@ some.onlyMineSpells[10] = true
 some.color = { 0.8, 0.1, 0.2, 0.5 }
 Apply(some)
 assert(state.rules[1].container == container and not container.groups.debuff3.enabled)
+assert(Opacity() == 0, "rebinding a group cannot expose the previous layout before OnUpdate")
 assert(art.rgb[1] == 0.8, "restyle the same plate while restricted")
 for _, example in ipairs({
     { {}, 0 }, { { Aura(10, 1, false), Aura(50, 2, true) }, 0 },
@@ -365,6 +441,19 @@ local before = queries
 Delta({ isFullUpdate = false, addedAuras = { Aura(30, 8, true) }, updatedAuraInstanceIDs = { 7 },
     removedAuraInstanceIDs = { 9 } })
 assert(queries == before, "irrelevant deltas must not scan")
+helpful[12] = true
+for _ = 1, 3 do Delta({ updatedAuraInstanceIDs = { 12 } }) end
+assert(queries == before and Visible(cover), "updating a buff outside the harmful snapshot must not rescan")
+snapshot = { Aura(20, 13, false) }
+Delta({ updatedAuraInstanceIDs = { 12, 13 } })
+assert(queries == before + 1 and not Visible(cover), "unknown harmful updates still require a new snapshot")
+snapshot = {}
+C_UnitAuras.IsAuraFilteredOutByInstanceID = function() return secret end
+Delta({ updatedAuraInstanceIDs = { 12 } })
+assert(queries == before + 2 and Visible(cover), "opaque classification must fall back to a complete scan")
+C_UnitAuras.IsAuraFilteredOutByInstanceID = ownership
+Delta({ updatedAuraInstanceIDs = { 12, secret } })
+assert(not Visible(cover), "ignoring a buff must not skip validation of the remaining IDs")
 snapshot = { Aura(20, 2, false) }
 Delta({ isFullUpdate = true })
 assert(not Visible(cover), "per-spell any-caster override")
@@ -401,8 +490,16 @@ Delta()
 EngineUpdate(container, snapshot)
 assert(Opacity() == 0.5 and not Visible(cover), "Any keeps its active tint when missing becomes unreadable")
 locked = false
+Delta()
+assert(Visible(cover) and not container.shown)
+snapshot = { Aura(30, 3, true) }
+Delta()
+assert(Opacity() == 0, "resuming a group must not show its last match until OnUpdate")
+EngineUpdate(container, snapshot)
+assert(Opacity() == 0)
 
 local combo = Tint({ 10, 20 }, "all", { [20] = true })
+snapshot = { Aura(10, 1, true), Aura(20, 2, false) }
 Apply(combo)
 container = state.rules[1].container
 EngineUpdate(container, { Aura(10, 4, true) })
@@ -412,6 +509,12 @@ snapshot = { Aura(10, 4, true) }
 Delta()
 EngineUpdate(container, snapshot)
 assert(Visible(activeArt), "active AND missing")
+snapshot = { Aura(20, 2, false) }
+Delta()
+assert(not container.shown and not Visible(activeArt))
+snapshot = {}
+Delta()
+assert(container.shown and not Visible(activeArt), "resuming a slot must not show a stale assignment")
 EngineUpdate(container, {})
 assert(not Visible(activeArt))
 combo.healthTint.match = "any"
@@ -487,6 +590,7 @@ Delta()
 assert(not Visible(cover), "an event during the transition must not reopen an old gate")
 locked = true
 events.scripts.OnUpdate(events)
+Delta({ updatedAuraInstanceIDs = { 12 } })
 Delta(secret)
 assert(not Visible(cover) and queries == before, "no reads during lockdown")
 locked = false
@@ -529,7 +633,8 @@ assert(not Visible(cover) and not next(events.events) and not container.enabled)
 Apply(Tint({}, "all"))
 assert(not Visible(cover) and not next(events.events), "empty does not vacuously match")
 Apply(legacy)
-assert(ordinary[1] == legacy and not next(events.events), "reset returns to union path")
+assert(#ordinary == 0 and state.rules[1].container == container and not next(events.events),
+    "reset reuses the native union without missing checks")
 local another = Tint({ 30, 40 })
 Apply(legacy, another)
 assert(state.rules[1].element == legacy and state.rules[1].level > state.rules[2].level)
@@ -551,6 +656,7 @@ local boss = Tint({ 60, 70 })
 boss.color = { 0.4, 0.1, 0.8, 0.6 }
 Apply(boss, another)
 assert(state.rules[1].container == container and container.unit == plate.unit)
+assert(not Visible(activeArt), "a recycled slot must be blank before its first native update")
 EngineUpdate(container, { Aura(20, 1, false) })
 assert(not Visible(activeArt), "retired spell must not match")
 EngineUpdate(container, { Aura(70, 2, false) })

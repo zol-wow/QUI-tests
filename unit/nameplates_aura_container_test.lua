@@ -96,6 +96,7 @@ assert(loadfile("QUI_Nameplates/nameplates/plate_type.lua"))("QUI_Nameplates", n
 local NP = ns.QUI_Nameplates
 NP.Extras = { GetContext = function() return { instanceKind = instanceKind } end }
 assert(loadfile("QUI_Nameplates/nameplates/plate_auras.lua"))("QUI_Nameplates", ns)
+assert(loadfile("QUI_Nameplates/nameplates/plate_debuff_tints.lua"))("QUI_Nameplates", ns)
 local NPAuras = NP.Auras
 
 local function NewPlate()
@@ -189,7 +190,7 @@ end
 do
     local oldElements, oldSeeded = auraSettings.elements, auraSettings.elementsSeeded
     local element = {
-        id = "tint", enabled = true, mode = "tracked", auraType = "HARMFUL",
+        id = "tint", enabled = true, mode = "tracked", auraType = "HELPFUL",
         spells = { 12345 }, onlyMine = true, displayType = "healthTint",
         color = { 0.8, 0.1, 0.2, 0.4 },
     }
