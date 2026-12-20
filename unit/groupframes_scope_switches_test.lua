@@ -210,10 +210,17 @@ for _, forever in ipairs({ false, true }) do
         h:checkOwnership(false, true)
         h:change(true, true)
         assert(gf.headers.party == partyHeader and h:visibleUnits().party1)
+        h:change(false, true)
         db.enabled = false
-        h:change(true, true)
+        gf:RefreshSettings()
+        h:flushTimers()
         h:checkOwnership(false, false)
-        assert(not gf.initialized and db.party.enabled and db.raid.enabled)
+        assert(not gf.initialized and not db.party.enabled and db.raid.enabled)
+        db.enabled = true
+        gf:RefreshSettings()
+        h:flushTimers()
+        assert(gf.initialized and not db.party.enabled and db.raid.enabled)
+        h:checkOwnership(false, true)
     end
     local cold = setup("GROUP", forever)
     cold.db.raid.enabled, cold.db.party.enabled = false, false
@@ -298,6 +305,18 @@ do
     h.db.party.enabled, h.db.raid.enabled = false, true
     env.QUI_GFCC:RegisterAllFrames()
     assert(not calls[gf.headers.party] and not calls[gf.headers.self] and calls[spotlight] and calls[gf.raidGroupHeaders[1]])
+
+    local partyChild = assert(gf.headers.party:GetAttribute("child1"))
+    local raidChild = assert(gf.raidGroupHeaders[1]:GetAttribute("child1"))
+    local registered = { [partyChild] = true, [raidChild] = true }
+    h.env.ClickCastFrames = { [partyChild] = true, [raidChild] = true }
+    h.ns.QUI_GroupFrameClickCast = {
+        IsEnabled = function() return true end,
+        UnregisterFrame = function(_, child) registered[child] = nil end,
+    }
+    h:change(false, true)
+    assert(not registered[partyChild] and not h.env.ClickCastFrames[partyChild])
+    assert(registered[raidChild] and h.env.ClickCastFrames[raidChild])
 end
 
 local profile = dofile("tools/_addon_env.lua").LoadHarness({ QUI_DB = {
@@ -311,6 +330,7 @@ local function settings() return profile.db.profile.quiGroupFrames end
 assert(settings().party.enabled and settings().raid.enabled)
 assert(profile.QUICore:CopyProfileSelection("Source", { "groupFramesParty" }))
 assert(settings().enabled and not settings().party.enabled and settings().raid.enabled)
+settings().party.enabled = true
 assert(profile.QUICore:CopyProfileSelection("Source", { "groupFramesRaid" }))
-assert(settings().enabled and not settings().party.enabled and not settings().raid.enabled)
+assert(settings().enabled and settings().party.enabled and not settings().raid.enabled)
 print("PASS groupframes_scope_switches_test")
