@@ -227,7 +227,11 @@ for _, forever in ipairs({ false, true }) do
     bosses.db.friendlyBosses = { enabled = true }
     local displayed = false
     bosses.ns.QUI_GroupFrameFriendlyBosses = {
-        Configure = function() displayed = true end,
+        Configure = function()
+            assert(bosses.db.enabled == true and bosses.db.friendlyBosses.enabled == true,
+                "boss-only setup must preserve the master and friendly boss switches")
+            displayed = true
+        end,
         Teardown = function() displayed = false end,
     }
     bosses:event("ADDON_LOADED", "QUI")
