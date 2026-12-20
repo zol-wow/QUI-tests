@@ -35,7 +35,12 @@ local function testControls()
         lists[#lists + 1] = spec
         return {}, #spec.items * 26
     end }
+    local edits = 0
     local env = setmetatable({
+        History = { BeginLayout = function(mode)
+            assert(mode == "party")
+            return function() edits = edits + 1 end
+        end },
         ns = ns, GetGUI = function() return gui end, RequestTabRepaint = noop,
         GetOptionsAPI = function() return { BuildSettingRow = noop } end,
         RenderEmbeddedEditorSection = function(_, _, build) build({}) end,
@@ -64,6 +69,7 @@ local function testControls()
     assert(#lists == 1 and lists[1].items[1] == "WARRIOR")
     build(party, false)
     buttons["Reset Member Order"]()
+    assert(edits == 3, "role, class and reset edits each finish a single history step")
     assert(changes == 4 and not party.classOrder and not party.roleOrder and not party.sortByClass)
     assert(party.sortByRole and not raid.sortByRole and raid.groupBy == "CLASS")
 end
