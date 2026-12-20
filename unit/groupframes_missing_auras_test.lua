@@ -179,6 +179,8 @@ local function run(root)
     local state = assert(p._quiMissingAuras)
     local first, second = state[1], state[2]
     assert(state.count == 2 and created == 2 and #p._quiAuraContainers == 0)
+    assert(first.active.target == first.root and second.active.target == second.root,
+        "icon badges must remain fixed when their clipping windows move")
     assert(first.active.texture.gray and first.active.texture.icon == 111 and second.root.TOPLEFT[3] == 18)
     assert(first.container.groups[1].filter == "HELPFUL|PLAYER" and first.container.groups[1].filters.isFromPlayerOrPlayerPet)
     assert(second.container.groups[1].filter == "HELPFUL" and second.container.groups[1].filters.isFromPlayerOrPlayerPet == nil)
@@ -255,6 +257,7 @@ local function run(root)
     local raid = host("raid1", true)
     G.UpdateStripContainers(raid)
     local cell = raid._quiMissingAuras[1]
+    assert(cell.active.target == cell.root, "the square must not move with its clipping window")
     assert(cell.active.texture.color[4] == 0.4 and missing(cell) and not missing(cell, shared))
     G.DisableStripContainers(raid)
     assert(not cell.root.shown and not cell.container.enabled and raid._quiMissingAuras.unit == nil)
