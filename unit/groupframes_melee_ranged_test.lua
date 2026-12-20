@@ -154,7 +154,11 @@ return UpdateHeaderVisibility, OnEvent, _state, _pending
     gf.headers.party, gf.headers.raid = party, single
     for i = 1, 14 do groups[i] = header() end
     local function inspect(i)
+        local failure
+        ns.SafeCallSetObserver(function(_, err) failure = err or "inspection callback failed" end)
         inspectFrame:OnEvent("INSPECT_READY", roster[i][1])
+        ns.SafeCallSetObserver(nil)
+        assert(not failure, failure)
     end
     local function expect(h, wanted)
         local names = {}
@@ -257,7 +261,9 @@ return UpdateHeaderVisibility, OnEvent, _state, _pending
     inspect(2)
     local before = reads
     combat = true
+    assert(not pending.visibilityUpdate)
     flush()
+    assert(pending.visibilityUpdate, "combat must defer a queued reorder")
     inspect(6)
     event(nil, "PLAYER_SPECIALIZATION_CHANGED", "raid2")
     roster[10] = { "New", "MONK", "DAMAGER", 2 }
