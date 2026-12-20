@@ -84,6 +84,8 @@ local function run(client, forever)
         end,
         GetTime = function() return 100 end,
         InCombatLockdown = function() return combat end,
+        RegisterStateDriver = function() assert(not combat, "protected registration in combat") end,
+        UnregisterStateDriver = function() assert(not combat, "protected unregistration in combat") end,
         NotifyInspect = function() requests = requests + 1 end,
         C_SpecializationInfo = { GetInspectSpecialization = getSpec },
         C_Timer = { After = function(_, fn) callbacks[#callbacks + 1] = fn end },
