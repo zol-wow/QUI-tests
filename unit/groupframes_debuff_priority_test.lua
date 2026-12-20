@@ -1,5 +1,5 @@
 -- Run from the QUI checkout with lua5.1. Exercise both pinned clients'
--- comparators and candidate gates, the event router callback and real icon pool.
+-- comparators and candidate gates, the event router and real icon pool.
 local root = "QUI_GroupFrames/groupframes/"
 local function noop() end
 local function wipe(t) for k in pairs(t) do t[k] = nil end end
@@ -18,20 +18,24 @@ local function ids(list)
 end
 
 local function run(prefix)
-    local callbacks, after, subscribed = {}, {}, nil
+    local callbacks, after, roster = {}, {}, {}
     local restricted, combat, connected, role, spec = false, false, true, "TANK", 105
     local secret = setmetatable({}, { __index = function() error("opaque aura indexed") end })
     local function isSecret(value) return rawequal(value, secret) end
     local function newFrame(kind, _, parent)
         local f = { parent = parent, shown = true }
-        for _, name in ipairs({ "SetSize", "SetWidth", "SetHeight", "SetColorTexture", "ClearAllPoints",
+        for _, name in ipairs({ "SetSize", "SetColorTexture", "ClearAllPoints",
             "SetAllPoints", "SetTexCoord", "SetStatusBarTexture", "SetStatusBarColor", "SetDrawEdge",
-            "SetDrawBling", "SetBlendMode", "SetWordWrap", "SetAlpha", "SetFrameLevel",
+            "SetDrawBling", "SetBlendMode", "SetWordWrap", "SetAlpha",
             "SetHideCountdownNumbers", "SetFont", "SetTextColor", "SetMouseMotionEnabled", "SetFrameStrata", "Clear" }) do
             f[name] = noop
         end
         function f:SetParent(owner) self.parent = owner end
-        function f:GetFrameLevel() return 7 end
+        function f:GetFrameLevel() return self.level or (self.parent and self.parent:GetFrameLevel() + 1) or 7 end
+        function f:SetFrameLevel(level) self.level = level end
+        function f:SetWidth(width) self.width = width end
+        function f:SetHeight(height) self.height = height end
+        function f:SetVertexColor(...) self.vertex = { ... } end
         function f:SetPoint(...) self.anchor = { ... } end
         function f:SetMouseClickEnabled(v) assert(not v) end
         function f:SetText(text) self.text = text end
@@ -39,12 +43,19 @@ local function run(prefix)
         function f:SetBackdropBorderColor(...) self.border = { ... } end
         function f:CreateTexture() return newFrame("Texture") end
         function f:CreateFontString() return newFrame("FontString") end
-        function f:Hide() self.shown = false end
+        function f:Hide()
+            if self.shown and self.OnHide then self:OnHide() end
+            self.shown = false
+        end
         function f:Show() self.shown = true end
         function f:IsShown() return self.shown end
         function f:SetUnit(unit) self.unit = unit end
         function f:SetEnabled(v) self.enabled = v end
         function f:RegisterEvent(event) callbacks[event] = self end
+        function f:RegisterUnitEvent(event, unit)
+            assert(event == "UNIT_AURA")
+            roster[unit] = self
+        end
         function f:SetScript(name, fn) self[name] = fn end
         if kind == "AuraContainer" then
             function f:GetAuraGroupFrame() error("native button accessed") end
@@ -65,6 +76,10 @@ local function run(prefix)
     local e = aura(5, 500, nil, false, false)
     c.CROWD_CONTROL, d.CROWD_CONTROL, a.IMPORTANT = true, true, true
     local list = { e, b, d, a, c }
+    local buffs = {
+        { auraInstanceID = 90, spellId = 900, isHelpful = true },
+        { auraInstanceID = 91, spellId = 901, isHelpful = true },
+    }
     local probes, scans, reads, opaqueFilter, opaqueScan = 0, 0, 0, false, false
     local assist, secrecy, assistCalls = true, 0, 0
     local anchors, registrations, failAt, rejectRemoval = {}, 0, nil, false
@@ -78,12 +93,14 @@ local function run(prefix)
     end
     local function get(_, id)
         assert(not restricted)
+        for _, data in ipairs(buffs) do if data.auraInstanceID == id then return data end end
         for _, data in ipairs(list) do if data.auraInstanceID == id then return data end end
     end
     local function filtered(unit, id, filter)
         probes = probes + 1
         if opaqueFilter then return secret end
         local data = get(unit, id)
+        if data.isHelpful then return filter ~= "HELPFUL" end
         if data.isNameplateOnly and not filter:find("INCLUDE_NAME_PLATE_ONLY", 1, true) then return true end
         for token in filter:gmatch("[^|]+") do
             if token == "HELPFUL" then return true end
@@ -94,8 +111,25 @@ local function run(prefix)
         end
         return false
     end
+    local function scan(filter)
+        if filter == "HELPFUL" then return buffs end
+        if filter == "HARMFUL|INCLUDE_NAME_PLATE_ONLY" then return list end
+        local visible = {}
+        for _, data in ipairs(list) do
+            if not data.isNameplateOnly then visible[#visible + 1] = data end
+        end
+        return visible
+    end
+    local tooltip = {}
+    function tooltip:IsOwned(icon) return self.owner == icon end
+    function tooltip:SetOwner(icon) self.owner = icon end
+    function tooltip:Hide() self.owner = nil end
+    function tooltip:SetUnitAuraByAuraInstanceID(unit, id, filter)
+        self.unit, self.id, self.filter = unit, id, filter
+    end
     local env = setmetatable({
         wipe = wipe, CreateFrame = newFrame, issecretvalue = isSecret,
+        GameTooltip = tooltip, geterrorhandler = function() return error end,
         C_Timer = { After = function(_, fn) after[#after + 1] = fn end },
         InCombatLockdown = function() return combat end,
         UnitIsConnected = function() return connected end,
@@ -135,10 +169,8 @@ local function run(prefix)
             GetUnitAuras = function(_, filter)
                 assert(not restricted, "restricted scan")
                 scans = scans + 1
-                if filter == "HARMFUL" or filter == "HARMFUL|INCLUDE_NAME_PLATE_ONLY" then
-                    return opaqueScan and secret or list
-                end
-                return {}
+                if filter == "HARMFUL" and opaqueScan then return secret end
+                return scan(filter)
             end,
             GetAuraDataByAuraInstanceID = function(unit, id) reads = reads + 1; return get(unit, id) end,
             IsAuraFilteredOutByInstanceID = filtered,
@@ -154,12 +186,11 @@ local function run(prefix)
         function env.C_UnitAuras.GetAuraSlots(_, filter, _, token)
             assert(not restricted and token == nil)
             scans = scans + 1
-            if filter ~= "HARMFUL" then return nil end
             local slots = {}
-            for i = 1, #list do slots[i] = i end
+            for i, data in ipairs(scan(filter)) do slots[i] = data.auraInstanceID end
             return opaqueScan and secret or nil, unpack(slots)
         end
-        function env.C_UnitAuras.GetAuraDataBySlot(_, slot) return list[slot] end
+        env.C_UnitAuras.GetAuraDataBySlot = get
     end
     local path = prefix .. "/framexml/Interface/AddOns/"
     loadPart(path .. "Blizzard_FrameXMLUtil/AuraUtil.lua", "local function IsAuraFromPlayer",
@@ -167,6 +198,8 @@ local function run(prefix)
     -- The container utilities live in the secure environment. Use the pinned
     -- policy as an independent oracle without exposing it to addon code.
     local native = setmetatable({ AuraContainerUtil = {} }, { __index = env })
+    loadPart(path .. "Blizzard_AuraContainer/Blizzard_AuraContainerUtil.lua",
+        "function AuraContainerUtil.ShouldIncludeAuraForFilterString", "function AuraContainerUtil.GetPandemicWindow", native)
     loadPart(path .. "Blizzard_AuraContainer/Blizzard_AuraContainerUtil.lua",
         "function AuraContainerUtil.CanApplyIdentityCandidateFilters", "local AuraContainerSortComparators", native)
     local db = { party = { auras = { enabled = true, elementsSeeded = true, elements = {} } } }
@@ -185,7 +218,6 @@ local function run(prefix)
         SkinBase = { ApplyPixelBackdrop = noop },
         AuraSkin = { LayoutAnchor = function() return "BOTTOMRIGHT" end,
             Configure = function(container, _, groups) container.groups = groups end },
-        AuraEvents = { Subscribe = function(_, name, fn) assert(name == "roster"); subscribed = fn end },
         QUI_GroupFrames = { initialized = true, GetFrameUnit = function(f) return f.unit end,
             unitFrameMap = { party1 = { host } } },
         SafeCall = function(_, fn, ...)
@@ -198,8 +230,23 @@ local function run(prefix)
     }
     ns.Addon = { AuraSkin = ns.AuraSkin }
     local function load(file) setfenv(assert(loadfile(file)), env)("QUI", ns) end
-    for _, name in ipairs({ "aura_elements", "aura_glue", "aura_slots", "aura_surface" }) do
+    for _, name in ipairs({ "aura_events", "aura_elements", "aura_glue", "aura_slots", "aura_surface" }) do
         load("core/" .. name .. ".lua")
+    end
+    local dispatch
+    for _, entry in ipairs(ns.QUI_PerfRegistry) do
+        if entry.name == "AuraDispatch" then dispatch = entry.frame end
+    end
+    local function queue(unit, info)
+        roster[unit]:OnEvent("UNIT_AURA", unit, info)
+    end
+    local function flush()
+        assert(dispatch:IsShown())
+        dispatch:OnUpdate()
+    end
+    local function subscribed(unit, info)
+        queue(unit, info)
+        flush()
     end
     load(root .. "group_frames_icon_layout.lua")
     for _, name in ipairs({ "aura_model", "debuff_priority", "auras", "aura_render" }) do
@@ -379,19 +426,80 @@ local function run(prefix)
     check(host._quiDebuffPriority, "1", "2,3", "4,5")
     high.blacklist[100], secrecy = nil, 0
     gfa.UpdateStripContainers(host)
-    local hidden = aura(0, 800, nil, false, false)
+    -- This addition wins the first capped slot by ID if the delta trusts
+    -- isHarmful over the client's filter. It must not enter the base cache.
+    local hidden = aura(0, 800, "Magic", true, true)
     hidden.isNameplateOnly = true
     list[6] = hidden
+    local accepts = native.AuraContainerUtil.ShouldIncludeAuraForFilterString
+    assert(not accepts(host.unit, hidden, pool[3].groups[1].filter))
     subscribed(host.unit, { addedAuras = { hidden } })
     check(host._quiDebuffPriority, "1", "2,3", "4,5")
+    local cache = gfa.unitAuraCache.party1
+    assert(not cache.debuffsByID[0] and not cache.debuffsBySpellID[800] and #cache.debuffs == 5,
+        "filtered addition polluted the ordinary debuff cache")
+    local oldIcon = icons(rest)[1]
+    oldIcon:OnEnter()
+    assert(tooltip.id == 4 and tooltip.filter == "HARMFUL")
     rest.nameplateOnly = true
+    host:SetFrameLevel(80)
     gfa.UpdateStripContainers(host)
+    check(host._quiDebuffPriority, "1", "2,3", "0,4,5")
+    assert(not tooltip.owner, "released icon kept a tooltip")
+    assert(accepts(host.unit, hidden, pool[1].groups[1].filter))
+    local first = icons(rest)[1]
+    first:OnEnter()
+    assert(tooltip.unit == host.unit and tooltip.id == 0 and tooltip.filter == pool[1].groups[1].filter,
+        "nameplate-only tooltip lost the strip filter")
+    first:OnLeave()
+    local reused = false
+    for _, s in ipairs({ rest, middle }) do
+        for _, icon in ipairs(icons(s)) do
+            if icon == oldIcon then reused = true end
+            assert(icon:GetFrameLevel() > host:GetFrameLevel()
+                and icon._stripText:GetFrameLevel() == icon.cooldown:GetFrameLevel() + 1,
+                "reused text fell behind its new cooldown")
+        end
+    end
+    assert(reused)
+    list[6] = nil
+    subscribed(host.unit, { removedAuraInstanceIDs = { 0 } })
+    check(host._quiDebuffPriority, "1", "2,3", "4,5")
+    list[6] = hidden
+    subscribed(host.unit, { addedAuras = { hidden } })
     check(host._quiDebuffPriority, "1", "2,3", "0,4,5")
     rest.nameplateOnly = false
     gfa.UpdateStripContainers(host)
     check(host._quiDebuffPriority, "1", "2,3", "4,5")
     list[6] = nil
     subscribed(host.unit, { removedAuraInstanceIDs = { 0 } })
+    -- Exercise the curve path as well as a per-school override. The
+    -- native dispel layer normally hides for an untyped debuff.
+    env.C_UnitAuras.GetAuraDispelTypeColor = function(unit, id, curve)
+        assert(curve)
+        local typed = get(unit, id).dispelName
+        return { GetRGBA = function() return typed and 0.6 or 0, 0, 0, 1 end }
+    end
+    rest.borderSize, rest.borderColor = 3, { 0.4, 0.3, 0.2, 0.5 }
+    gfa.UpdateStripContainers(host)
+    local typed, untyped = unpack(icons(rest))
+    local edges = typed._quiTypeBorder
+    assert(typed.icon.anchor[5] == 3 and edges.top.shown and edges.top.vertex[1] == 0.6)
+    assert(edges.top.height == 3 and edges.bottom.height == 3 and edges.left.width == 3 and edges.right.width == 3,
+        "type border did not fill the configured inset")
+    assert(not untyped._quiTypeBorder.top.shown and untyped.border[1] == 0.4 and untyped.border[4] == 0.5,
+        "untyped aura lost its configured border")
+    assert(icons(middle)[1].border[1] == 0.25 and not icons(middle)[1]._quiTypeBorder.top.shown)
+    rest.dispelBorderMode, rest.dispelColors = "all", { None = { r = 0.8, g = 0.2, b = 0.1 } }
+    gfa.UpdateStripContainers(host)
+    assert(icons(rest)[2].border[1] == 0.8, "explicit untyped override ignored")
+    rest.dispelBorderMode, rest.dispelColors = "debuffs", nil
+    rest.hideBorder = true
+    gfa.UpdateStripContainers(host)
+    assert(not icons(rest)[1]._quiTypeBorder.top.shown and icons(rest)[1].border[4] == 0)
+    rest.hideBorder, rest.borderSize, rest.borderColor = false, nil, nil
+    gfa.UpdateStripContainers(host)
+    assert(icons(rest)[1]._quiTypeBorder.top.height == 1, "pooled border kept its old width")
     local previousScans = scans
     a = aura(1, 100, "Magic", false, true)
     list[4] = a
@@ -504,9 +612,82 @@ local function run(prefix)
     gfa.UpdateStripContainers(host)
     assert(not host._quiDebuffPriority and pool[1].shown and pool[1].unit == "raid1" and not next(anchors))
     db.raid.auras.automaticDebuffPriority = true
+    rest.blacklist[12345] = true
     gfa.UpdateStripContainers(host)
     assert(host._quiDebuffPriority.unit == "raid1" and not pool[1].shown)
     assert(#activeAnchors("raid1") == 5)
+    -- One rendered raid, one frame budget. Half of the buff refreshes
+    -- coalesce through the real router, which supplies empty add/remove lists.
+    local map, stats = ns.QUI_GroupFrames.unitFrameMap, gfa.auraStats
+    map.party1, map.raid1 = nil, { host }
+    for i = 2, 40 do
+        local frame = newFrame("Frame")
+        frame.unit, frame._isRaid = "raid" .. i, true
+        map[frame.unit] = { frame }
+        gfa.UpdateStripContainers(frame)
+        assert(#frame._quiDebuffPriority == 3 and not frame._quiAuraContainers[1].shown)
+    end
+    env.GetTime = function() return 100000 end
+    local tracked = E.NewTrackedElement({ 900 })
+    local renderer = ns.QUI_GroupFrameAuraRender
+    renderer:Dispatch(host, tracked, { [900] = buffs[1] })
+    local cooldown = icons(tracked)[1].cooldown
+    local duration = {}
+    function cooldown:SetCooldownFromDurationObject(value) self.duration = value end
+    env.C_UnitAuras.GetAuraDuration = function(unit, id)
+        assert(unit == "raid1" and id == 90)
+        return duration
+    end
+    local fast, deferred, refreshed = stats.fastUpdates, stats.heavyDeferred, stats.framesRefreshed
+    local beforeScans, beforeReads, beforeProbes = scans, reads, probes
+    for i = 1, 40 do
+        queue("raid" .. i, { updatedAuraInstanceIDs = { 90 } })
+        if i % 2 == 0 then queue("raid" .. i, { updatedAuraInstanceIDs = { 91 } }) end
+    end
+    flush()
+    assert(stats.fastUpdates == fast + 40 and stats.heavyDeferred == deferred and stats.framesRefreshed == refreshed,
+        "helpful refreshes consumed raid aura budget")
+    assert(reads == beforeReads and scans == beforeScans and probes == beforeProbes)
+    assert(cooldown.duration == duration, "buff cooldown missed the fast update")
+    fire("UNIT_FLAGS", "player")
+    assert(probes == beforeProbes, "reaction-independent spell lists re-filtered the raid")
+
+    -- A mixed update should read the changed debuff only, even when it
+    -- shares the router's accumulator with a buff addition and refresh.
+    local added = { auraInstanceID = 92, isHelpful = true, spellId = 902 }
+    buffs[3] = added
+    cooldown.duration = nil
+    queue(host.unit, { addedAuras = { added } })
+    queue(host.unit, { updatedAuraInstanceIDs = { 90 } })
+    flush()
+    assert(reads == beforeReads and scans == beforeScans and probes == beforeProbes + 1,
+        "a helpful add and refresh re-evaluated ranked debuffs")
+    assert(gfa.unitAuraCache.raid1.buffsByID[92] == added)
+    assert(cooldown.duration == duration, "buff cooldown missed a mixed update")
+    local replacement = aura(3, 300, "Curse", true, true)
+    replacement.applications = 7
+    for i, data in ipairs(list) do if data == c then list[i] = replacement end end
+    buffs[3] = nil
+    queue(host.unit, { removedAuraInstanceIDs = { 92 } })
+    cooldown.duration = nil
+    queue(host.unit, { updatedAuraInstanceIDs = { 90, 3 } })
+    flush()
+    assert(reads == beforeReads + 1 and scans == beforeScans and icons(middle)[1]._stripStack.text == 7)
+    assert(cooldown.duration == duration, "buff cooldown missed a simultaneous debuff update")
+    renderer:Release(host, tracked.id)
+    env.C_UnitAuras.GetAuraDuration = noop
+    assert(not gfa.unitAuraCache.raid1.buffsByID[92])
+    subscribed(host.unit, { updatedAuraInstanceIDs = { 90, 999 } })
+    assert(scans > beforeScans, "unknown refresh treated as a known buff")
+    opaqueScan = true
+    subscribed(host.unit, { isFullUpdate = true })
+    assert(gfa.unitAuraCache.raid1.incompleteDebuffs and pool[1].shown)
+    opaqueScan = false
+    beforeScans = scans
+    subscribed(host.unit, { updatedAuraInstanceIDs = { 90 } })
+    assert(scans > beforeScans and not gfa.unitAuraCache.raid1.incompleteDebuffs and not pool[1].shown)
+    for i = 2, 40 do gfa.DisableStripContainers(map["raid" .. i][1]) end
+    rest.blacklist[12345] = nil
     gfa.DisableStripContainers(host)
     assert(not host._quiDebuffPriority and not pool[1].shown and not pool[2].shown and not next(anchors))
     load(root .. "settings/group_frames_preview_driver.lua")
