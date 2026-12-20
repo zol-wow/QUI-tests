@@ -58,6 +58,7 @@ local function NewFrame(parent)
     f.UnregisterAllEvents = noop
     f.EnableMouse = noop
     f.SetFrameStrata = noop
+    f.GetFrameStrata = function() return "MEDIUM" end
     f.SetFrameLevel = noop
     f.GetFrameLevel = function() return 1 end
     f.SetScale = function(self, s) self._scale = s end
@@ -177,7 +178,7 @@ assert(loadfile("core/aura_glue.lua"))("QUI", ns)
 assert(loadfile("core/aura_preview.lua"))("QUI", ns)
 assert(loadfile("core/cast_engine.lua"))("QUI", ns)
 for _, file in ipairs({ "shared.lua", "plate_type.lua", "cvars.lua", "plate_colors.lua", "plate_health.lua",
-    "plate_castbar.lua", "plate_auras.lua", "plate_extras.lua", "plate_power.lua", "driver.lua" }) do
+    "plate_castbar.lua", "plate_auras.lua", "plate_debuff_tints.lua", "plate_extras.lua", "plate_power.lua", "driver.lua" }) do
     assert(loadfile("QUI_Nameplates/nameplates/" .. file))("QUI_Nameplates", ns)
 end
 assert(loadfile("QUI_Nameplates/nameplates/settings/nameplates_preview_driver.lua"))("QUI_Nameplates", ns)
@@ -268,8 +269,18 @@ test("rebinding to a new host rebuilds; castbar + kick tick painted", function()
     end
     typeSettings.auras.enableWorld, typeSettings.auras.enableDungeon, typeSettings.auras.enableRaid = nil, nil, nil
 
+    local tint = ns.AuraElements.NewTrackedElement({ 100, 200 }, "healthTint")
+    tint.auraType = "HARMFUL"
+    tint.healthTint = { match = "all", missing = { [200] = true } }
+    seedBucket[4] = tint
+    ns.QUI_RefreshNameplatePreview()
+    assert(plate.npDebuffTintPreview._shown and not plate.npDebuffTints,
+        "preview paints a sample without live aura queries or event registration")
+    assert(ShownPreviewIcons() == 9, "a tint must not add icons")
     typeSettings.auras.enabled = false
     ns.QUI_RefreshNameplatePreview()
+    assert(not plate.npDebuffTintPreview._shown, "master off must clear the tint preview")
+    seedBucket[4] = nil
     if ShownPreviewIcons() ~= 0 then fail("the master switch must still blank the preview") end
     typeSettings.auras.enabled = true
     ns.QUI_RefreshNameplatePreview()

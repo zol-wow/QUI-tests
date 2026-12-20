@@ -13,6 +13,11 @@ h.db.global.nameplateProfiles = {
     ["My Plates"] = {
         friendly = { enabled = false, showInWorld = false },
         simplified = { scale = 1.25 },
+        types = { enemyNPC = { auras = { elements = { ["*"] = { {
+            mode = "tracked", auraType = "HARMFUL", displayType = "healthTint",
+            spells = { 10, 20 }, onlyMine = true, onlyMineSpells = { [20] = false },
+            healthTint = { match = "all", missing = { [20] = true }, priority = 4 },
+        } } } } } },
     },
 }
 
@@ -30,6 +35,10 @@ assert(importedName == "Copied Plates", "explicit target name must win, got: " .
 local copied = h.db.global.nameplateProfiles["Copied Plates"]
 assert(copied and copied.simplified and copied.simplified.scale == 1.25, "settings must round-trip")
 assert(copied.friendly.showInWorld == false, "nested values must round-trip")
+local tint = copied.types.enemyNPC.auras.elements["*"][1]
+assert(tint.healthTint.match == "all" and tint.healthTint.priority == 4 and tint.healthTint.missing[20])
+assert(tint.onlyMine and tint.onlyMineSpells[20] == false and tint.spells[2] == 20,
+    "debuff tint states and caster overrides must survive export and import")
 
 -- Payload name is the default target when none is given.
 h.db.global.nameplateProfiles["My Plates"] = nil
