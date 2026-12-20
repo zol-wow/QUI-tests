@@ -303,6 +303,32 @@ settings.tint[2] = .25
 assert(not history.Replay(true) and settings.tint[2] == .25, "in-place color drift must invalidate redo")
 history.Reset()
 
+-- A declined panel hide can replace the active callbacks without an
+-- intervening OnHide. The two swatches still need independent steps.
+do
+    local hide = _G.HideUIPanel
+    _G.HideUIPanel = function(panel) assert(panel == picker) end
+    settings.tint = { 1, .9, .8 }
+    preview(swatch)
+    inheritedColor.swatch:Fire("OnClick")
+    flush()
+    picker.rgb, picker.alpha = { .5, .2, .4 }, .7
+    picker.info.swatchFunc()
+    dismiss()
+    flush()
+    assert(settings.tint[1] == .3 and settings.color[1] == .5)
+    undo()
+    assert(settings.tint[1] == .3 and settings.color == nil, "second color not recorded")
+    undo()
+    assert(settings.tint[1] == 1 and settings.color == nil)
+    redo()
+    redo()
+    assert(settings.tint[1] == .3 and settings.color[1] == .5)
+    _G.HideUIPanel = hide
+    settings.color = nil
+    history.Reset()
+end
+
 -- A native cancel must restore the exact pinned RGB value, including no alpha.
 settings.tint = { 1, .9, .8 }
 assert(pins:Pin("demo.tint", { kind = "color", value = settings.tint }))
