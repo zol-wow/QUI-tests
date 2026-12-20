@@ -57,8 +57,10 @@ local function run(client, forever, priorInspect)
         if party and not raid and tonumber(party) <= 4 then return roster[tonumber(party) + 1] end
         if raid then return roster[tonumber(unit:match("^raid(%d+)$"))] end
     end
+    local remoteReads = 0
     local function getSpec(unit)
         reads = reads + 1
+        if unit ~= "player" then remoteReads = remoteReads + 1 end
         assert(not combat)
         return member(unit)[5]
     end
@@ -253,6 +255,11 @@ return UpdateHeaderVisibility, OnEvent, _state, _pending
         ns.SafeCallSetObserver(nil)
         assert(not failure, failure)
     end
+    local function renderFromCache()
+        local before = remoteReads
+        render(true)
+        assert(remoteReads == before, "sorting read live inspection data on a cache hit")
+    end
     local function expect(h, wanted)
         local names = {}
         for i = 1, 40 do
@@ -370,7 +377,7 @@ return UpdateHeaderVisibility, OnEvent, _state, _pending
         layout.splitDPS = false
         render(true)
         layout.splitDPS = true
-        render(true)
+        renderFromCache()
         expect(party, "Guard,Hero,Blade,Zed-West,Arc")
         assert(requests == 1 and #callbacks == 0 and not tooltip:GetCachedPlayerData("party1"))
         itemLevel = 640
@@ -395,7 +402,7 @@ return UpdateHeaderVisibility, OnEvent, _state, _pending
         render(true)
         roster[2][5] = 0
         layout.splitDPS = true
-        render(true)
+        renderFromCache()
         expect(party, "Guard,Hero,Zed-West,Blade,Arc")
         assert(not tooltip:GetCachedPlayerData("party1") and not tooltip:QueueInspect("party1"))
         assert(#callbacks == 0 and requests == 1)
@@ -474,7 +481,7 @@ return UpdateHeaderVisibility, OnEvent, _state, _pending
     expect(party, "Guard,Hero,Blade,Arc,Other")
     -- The returning GUID still has a valid spec, even without gear.
     roster[2] = original
-    render(true)
+    renderFromCache()
     expect(party, "Guard,Hero,Blade,Zed-West,Arc")
     assert(requests == 0 and #callbacks == 0)
     for _, unit in ipairs({ "arena1", "mouseover", secret }) do
@@ -652,7 +659,7 @@ return UpdateHeaderVisibility, OnEvent, _state, _pending
     render(true)
     expect(single, "Arc,Hero,Flame,Wild,Blade,Zed-East,Zed-West,Guard,Leaf")
     roster[2].guid = nil
-    render(true)
+    renderFromCache()
     expect(single, "Arc,Hero,Flame,Zed-East,Wild,Blade,Zed-West,Guard,Leaf")
     changeSpec("raid2")
     flush()
