@@ -182,7 +182,10 @@ local sourceGlow = root.party.healer.cleanseGlow
 sourceGlow.colors.Magic, sourceGlow.opacity = { 1, 0, 0, 1 }, 0.4
 raid.orientation = nil
 root.raid.spotlight = { growDirection = "LEFT" }
-root.party.spotlight = { filterMode = "NAME", orientation = "VERTICAL", growDirection = "DOWN" }
+root.party.spotlight = {
+    enabled = true, filterTank = true, filterMode = "NAME", orientation = "VERTICAL",
+    growDirection = "DOWN", frameWidth = 100, spacing = 2,
+}
 root.party.auras = { enabled = true }
 root.raid.auras = { enabled = true }
 local auras = root.raid.auras
@@ -475,6 +478,7 @@ do
     assert(spotlight.filterMode == "NAME" and not spotlight.nameList)
     widget(raid, "spacing"):SetValue(9)
     click(undo)
+    assert(widget(spotlight, "nameList").isEnabled)
     local empty = widget(spotlight, "nameList").editBox
     function empty:ClearFocus()
         focused = nil
@@ -491,6 +495,22 @@ do
     assert(not focused and spotlight.nameList == nil and raid.spacing == 9)
 end
 _G.GetCurrentKeyBoardFocus = nil
+
+-- A hidden Spotlight slider must not capture a simultaneous external change.
+do
+    local spotlight = root.raid.spotlight
+    local slider = widget(spotlight, "frameWidth").slider
+    fire(slider, "OnMouseDown")
+    slider:SetValue(120)
+    fire(slider, "OnValueChanged", 120, true)
+    spotlight.spacing = 7
+    fire(slider, "OnHide")
+    assert(spotlight.frameWidth == 120)
+    click(undo)
+    assert(spotlight.frameWidth == 100 and spotlight.spacing == 7, "undo claimed a sibling edit")
+    click(redo)
+    assert(spotlight.frameWidth == 120 and spotlight.spacing == 7)
+end
 
 surface.SetActiveTab("auras")
 local revision = history.auraRevision
@@ -569,5 +589,26 @@ do
     assert(current ~= previousControl)
     current:SetValue(maxIcons == 3 and 4 or 3)
     assert(history.Replay(false) == "raid" and targeted.maxIcons == maxIcons)
+end
+-- Opening a copied display creates its nested defaults. Those defaults
+-- must not count as a conflicting edit when undoing the copy.
+do
+    surface.SetContextMode("party")
+    surface.SetActiveTab("general")
+    local from = { id = "from", mode = "tracked", displayType = "healthTint", spells = { 774 } }
+    local to = { id = "to", mode = "tracked", displayType = "healthTint", spells = { 8936 },
+        healthTint = { animation = "pulse" } }
+    root.party.auras.elements = { ["*"] = { from } }
+    root.raid.auras.elements = { ["*"] = { to } }
+    confirmation = nil
+    click(assert(buttons["Copy All: Party -> Raid"]))
+    assert(confirmation).onAccept()
+    assert(to.spells[1] == 774 and not from.healthTint)
+    to.healthTint = to.healthTint or {}
+    to.color = to.color or { 0.2, 0.8, 0.2, 1 }
+    click(undo)
+    assert(to.spells[1] == 8936 and to.healthTint.animation == "pulse", "customized tint was lost")
+    click(redo)
+    assert(to.spells[1] == 774 and not to.healthTint.animation and not from.healthTint)
 end
 print("groupframes_settings_undo_test: ok")
