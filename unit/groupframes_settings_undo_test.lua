@@ -499,6 +499,7 @@ _G.GetCurrentKeyBoardFocus = nil
 -- A hidden Spotlight slider must not capture a simultaneous external change.
 do
     local spotlight = root.raid.spotlight
+    spotlight.filterTank, spotlight.filterHealer = nil, nil
     local slider = widget(spotlight, "frameWidth").slider
     fire(slider, "OnMouseDown")
     slider:SetValue(120)
@@ -508,6 +509,7 @@ do
     assert(spotlight.frameWidth == 120)
     click(undo)
     assert(spotlight.frameWidth == 100 and spotlight.spacing == 7, "undo claimed a sibling edit")
+    assert(not spotlight.filterTank and not spotlight.filterHealer, "width edit changed role filters")
     click(redo)
     assert(spotlight.frameWidth == 120 and spotlight.spacing == 7)
 end
@@ -597,9 +599,10 @@ do
     surface.SetActiveTab("general")
     local from = { id = "from", mode = "tracked", displayType = "healthTint", spells = { 774 } }
     local to = { id = "to", mode = "tracked", displayType = "healthTint", spells = { 8936 },
-        healthTint = { animation = "pulse" } }
+        showWhenMissing = true, healthTint = { animation = "pulse" } }
     root.party.auras.elements = { ["*"] = { from } }
-    root.raid.auras.elements = { ["*"] = { to } }
+    local square = { id = "square", mode = "tracked", displayType = "square", spells = { 17 } }
+    root.raid.auras.elements = { ["*"] = { to, square } }
     confirmation = nil
     click(assert(buttons["Copy All: Party -> Raid"]))
     assert(confirmation).onAccept()
@@ -608,6 +611,8 @@ do
     to.color = to.color or { 0.2, 0.8, 0.2, 1 }
     click(undo)
     assert(to.spells[1] == 8936 and to.healthTint.animation == "pulse", "customized tint was lost")
+    local restoredSquare = root.raid.auras.elements["*"][2]
+    assert(not to.color and not restoredSquare.color, "copy must preserve implicit white displays")
     click(redo)
     assert(to.spells[1] == 774 and not to.healthTint.animation and not from.healthTint)
 end
