@@ -84,6 +84,55 @@ local function AutoCompleteLevel()
     return assert(tonumber(xml:match('parentKey="AutoCompleteFrame"[^>]-frameLevel="(%d+)"')))
 end
 
+local function ClientClasses(forever)
+    local path = forever and "tests/clients/forever/framexml/Interface/AddOns/Blizzard_FrameXMLBase/Camelot/"
+        or "tests/framexml/Interface/AddOns/Blizzard_FrameXMLBase/Mainline/"
+    local constants = {}
+    setfenv(assert(loadfile(path .. "Constants.lua")), constants)()
+    return constants.CLASS_SORT_ORDER
+end
+
+local function CheckProviders(finder, classes, forever, byID)
+    local counts = { WARRIOR = 1, ROGUE = 1, PRIEST = 1 }
+    for _, token in ipairs(classes) do counts[token] = counts[token] or 0 end
+    local original = byID[1]
+    byID[1] = counts
+    local function Result(expression)
+        local panel = {results = {1}}
+        return finder.Results(panel, {}, assert(finder.Parse(expression)))[1]
+    end
+    local function CheckAbsent()
+        local row = assert(Result("not hasBL and not hasBR"), "known provider absence must match NOT")
+        assert(row.hasbl == 0 and row.hasbr == 0 and Result("hasBL = 0 and hasBR = 0"))
+        assert(not Result("hasBL or hasBR"))
+        assert(#finder.classes == #classes)
+        for _, token in ipairs(classes) do assert(row[token:lower()] == counts[token], token) end
+    end
+    local function CheckUnknown()
+        local row = assert(Result(""))
+        assert(row.hasbl == nil and row.hasbr == nil, "missing or protected provider counts are unknown")
+        assert(not Result("not hasBL or not hasBR or hasBL = 0 or hasBR = 0"))
+    end
+    CheckAbsent()
+    counts.EVOKER, counts.DEATHKNIGHT = 1, 1
+    if forever then
+        CheckAbsent()
+        assert(not Result("evoker or deathknight"), "ignore classes outside the Browse roster")
+    else
+        assert(Result("hasBL and hasBR and evoker and deathknight"))
+    end
+    counts.EVOKER, counts.DEATHKNIGHT = nil, nil
+    if not forever then
+        CheckUnknown()
+        counts.EVOKER, counts.DEATHKNIGHT = 0, 0
+    end
+    counts.MAGE, counts.DRUID = secret, nil
+    CheckUnknown()
+    counts.SHAMAN, counts.WARLOCK = 1, 1
+    assert(Result("hasBL and hasBR"), "known providers suffice even with other counts missing")
+    byID[1] = original
+end
+
 local function Run(forever, combatReload)
     local cfg = {enabled = combatReload, privacy = combatReload, expression = "hasBL and hasBR and healer > 0",
         prioritize = true, applicants = true, review = true, staleSeconds = 60, note2 = "Ready to heal"}
@@ -91,13 +140,15 @@ local function Run(forever, combatReload)
     dialog:Hide()
     dialog.Description = {EditBox = {SetText = forbidden, GetText = forbidden}}
     local info, counts, applications = {}, {}, {}
+    local classes = ClientClasses(forever)
     search.results, search.applications, search.ScrollBox.elements = {}, {}, {}
     for i = 1, 10 do
         info[i] = { searchResultID = i, partyGUID = "Party-" .. i, age = 45,
             requiredItemLevel = 230, leaderOverallDungeonScore = 2500, activityIDs = {77},
             isDelisted = false, hasSelf = false, name = "Title " .. i, leaderName = "Leader" .. i,
             numMembers = 3, censored = false }
-        counts[i] = { TANK = 0, HEALER = 1, DAMAGER = 2, MAGE = 1, DRUID = 1, MONK = 1, TANK_REMAINING = 1 }
+        counts[i] = { TANK = 0, HEALER = 1, DAMAGER = 2, MAGE = 1, DRUID = 1, WARRIOR = 1, TANK_REMAINING = 1 }
+        for _, token in ipairs(classes) do counts[i][token] = counts[i][token] or 0 end
         search.results[i] = i
         local entry = {resultID = i}
         search.ScrollBox.elements[i] = forever and { data = entry } or entry
@@ -128,8 +179,15 @@ local function Run(forever, combatReload)
     local combat, restricted, empowered = combatReload, false, true
     local watcher, timer, refresh, lfgFrame, tooltip
     local queued = {}
+    local function Flush()
+        while #queued > 0 do table.remove(queued, 1)() end
+    end
+    local restriction = { Inactive = 0, Activating = 1 }
+    local chat = 5
     local env = setmetatable({
         UIParent = Frame(), PVEFrame = Frame(), LFGParentFrame = Frame(),
+        CLASS_SORT_ORDER = classes,
+        Enum = { AddOnRestrictionType = { Chat = chat }, AddOnRestrictionState = restriction },
         InCombatLockdown = function() return combat end,
         C_ChatInfo = { InChatMessagingLockdown = function() return restricted end },
         C_LFGList = api, HEALER = "Healer",
@@ -271,6 +329,66 @@ local function Run(forever, combatReload)
     local box = dock:Child("kind", "EditBox")
     assert(first.data and not search.selectedResult and not dialog:IsShown())
     assert(not cover:IsShown() and dock:IsVisible())
+    CheckProviders(ns.GroupFinder, classes, forever, counts)
+
+    cfg.privacy = true
+    refresh()
+    local function RevealSecondPage()
+        dock:Child("text", "Reveal List"):OnClick()
+        dock:Child("text", "Next"):OnClick()
+        assert(not cover:IsShown() and dock:Child("text", "2 / 2"))
+    end
+    RevealSecondPage()
+    box:SetFocus()
+    box:SetText("bad(")
+    box:OnEnterPressed()
+    box:OnEscapePressed()
+    assert(box.text == cfg.expression and not cover:IsShown() and dock:Child("text", "2 / 2"),
+        "Escape discards the edit without resetting privacy or pagination")
+    box:SetFocus()
+    box:ClearFocus()
+    assert(not cover:IsShown() and dock:Child("text", "2 / 2"), "blur must preserve current view")
+    box:SetFocus()
+    box:OnEnterPressed()
+    assert(not cover:IsShown() and dock:Child("text", "2 / 2"), "an unchanged filter keeps the current page")
+    local expression = cfg.expression
+    box:SetFocus()
+    box:SetText("members > 0")
+    box:OnEnterPressed()
+    assert(cover:IsShown() and dock:Child("text", "1 / 2"), "committing a different filter resets the view")
+    cfg.expression = expression
+    search:Hide()
+    watcher:OnEvent("LFG_LIST_SEARCH_RESULTS_RECEIVED")
+    assert(#queued == 0)
+    search:Show()
+    RevealSecondPage()
+    watcher:OnEvent("LFG_LIST_SEARCH_RESULT_UPDATED")
+    Flush()
+    assert(not cover:IsShown() and dock:Child("text", "2 / 2"), "ignore hidden search completions")
+    watcher:OnEvent("LFG_LIST_SEARCH_RESULT_UPDATED")
+    watcher:OnEvent("LFG_LIST_SEARCH_RESULTS_RECEIVED")
+    search:Hide()
+    search:Show()
+    RevealSecondPage()
+    Flush()
+    assert(not cover:IsShown() and dock:Child("text", "2 / 2"), "discard a previous window's queued reset")
+    watcher:OnEvent("LFG_LIST_SEARCH_RESULT_UPDATED")
+    watcher:OnEvent("LFG_LIST_SEARCH_RESULTS_RECEIVED")
+    assert(cover:IsShown(), "new results are covered before the deferred list refresh")
+    Flush()
+    assert(cover:IsShown() and dock:Child("text", "1 / 2"), "a live new search restores privacy and page one")
+    RevealSecondPage()
+    watcher:OnEvent("ADDON_RESTRICTION_STATE_CHANGED", chat, restriction.Activating)
+    assert(not dock:IsVisible() and timer.cancelled and cover:IsVisible() and not first.data,
+        "cover the list before chat lockdown takes effect")
+    restricted = true
+    Flush()
+    restricted = false
+    watcher:OnEvent("ADDON_RESTRICTION_STATE_CHANGED", chat, restriction.Inactive)
+    Flush()
+    assert(dock:IsVisible() and cover:IsVisible() and first.data)
+    cfg.privacy = false
+    refresh()
     if forever then
         assert(first.data.id == 1 and first.data.title == "Leader1")
         info[1].hasSelf = true
@@ -383,6 +501,39 @@ local function Run(forever, combatReload)
     assert(notes:IsVisible() and not notes.buttons[1].enabled and notes.buttons[2].enabled)
     notes.buttons[2]:OnClick()
     assert(notes.box.text == cfg.note2 and notes.box.highlight)
+    watcher:OnEvent("LFG_LIST_SEARCH_RESULT_UPDATED")
+    Flush()
+    assert(notes.box:HasFocus() and notes.box.text == cfg.note2, "list updates preserve the selected note")
+    watcher:OnEvent("ADDON_RESTRICTION_STATE_CHANGED", 4, restriction.Activating)
+    Flush()
+    assert(notes.box:HasFocus() and notes.box.text == cfg.note2, "unrelated map restrictions preserve the note")
+    search:Hide()
+    assert(notes:IsVisible() and not viewer:IsVisible())
+    watcher:OnEvent("ADDON_RESTRICTION_STATE_CHANGED", chat, restriction.Activating)
+    assert(not notes:IsShown() and not notes.box:HasFocus() and notes.box.text == "",
+        "clear and suspend the independent application dialog before chat lockdown")
+    notes.buttons[2]:OnClick()
+    assert(notes.box.text == "", "a pending restriction blocks note selection before the API changes")
+    restricted = true
+    Flush()
+    notes.buttons[2]:OnClick()
+    assert(not notes:IsVisible() and notes.box.text == "")
+    restricted = false
+    watcher:OnEvent("ADDON_RESTRICTION_STATE_CHANGED", chat, restriction.Inactive)
+    Flush()
+    assert(notes:IsVisible() and notes.buttons[2].enabled and notes.box.text == "",
+        "restore the note choices without restoring private text")
+    search:Show()
+    notes.buttons[2]:OnClick()
+    watcher:OnEvent("LFG_LIST_SEARCH_RESULT_UPDATED")
+    watcher:OnEvent("ADDON_RESTRICTION_STATE_CHANGED", chat, restriction.Activating)
+    restricted = true
+    Flush()
+    assert(not notes:IsShown() and notes.box.text == "" and not dock:IsVisible())
+    restricted = false
+    watcher:OnEvent("ADDON_RESTRICTION_STATE_CHANGED", chat, restriction.Inactive)
+    Flush()
+    assert(notes:IsVisible() and dock:IsVisible(), "resume both controls with the dialog still open")
     dialog:Hide()
     assert(notes.box.text == "" and not notes:IsShown())
     box:SetFocus()
@@ -455,9 +606,43 @@ local function Run(forever, combatReload)
     assert(applicants:IsShown() and member.data)
     local second = ns.GroupFinder.Applicants(viewer, cfg)[2]
     assert(not second.name and not second.role and not second.rating and not second.spec)
+    assert(watcher.events.PARTY_LEADER_CHANGED)
+    member:OnEnter()
+    member:OnMouseDown()
+    assert(tooltip and member.pressed)
+    watcher:OnEvent("LFG_LIST_APPLICANT_UPDATED")
     empowered = false
+    watcher:OnEvent("PARTY_LEADER_CHANGED")
+    assert(not member.data and not member.pressed and not tooltip and not member:IsVisible(),
+        "revoke applicant access immediately, even during a queued update")
+    assert(member.title.text == "" and member.stats.text == "" and member.tag.text == "",
+        "discard private labels on the reused button")
+    Flush()
+    assert(not member.data and not tooltip)
+    empowered = true
+    watcher:OnEvent("PARTY_LEADER_CHANGED")
+    Flush()
+    assert(member:IsVisible() and member.data.name == "Player-Realm", "populate applicants after promotion")
+    empowered = secret
+    watcher:OnEvent("GROUP_ROSTER_UPDATE")
+    assert(not member.data and not tooltip, "fail closed when roster permissions become unreadable")
+    Flush()
+    empowered = true
+    cfg.privacy = true
     refresh()
-    assert(not member.data and not tooltip, "clear row details when applicant access is lost")
+    local shield = viewer:Child("anchor", viewer.ScrollBox)
+    applicants:Child("text", "Reveal List"):OnClick()
+    watcher:OnEvent("LFG_LIST_SEARCH_RESULTS_RECEIVED")
+    Flush()
+    assert(not shield:IsShown(), "search completions cannot reset the applicant view")
+    empowered = false
+    watcher:OnEvent("PARTY_LEADER_CHANGED")
+    assert(shield:IsVisible() and not member.data, "losing access also restores the applicant cover")
+    Flush()
+    empowered = true
+    watcher:OnEvent("PARTY_LEADER_CHANGED")
+    Flush()
+    assert(shield:IsVisible() and member.data and not member.data.name)
     cfg.enabled = false
     refresh()
     assert(not applicants:IsShown() and not cover:IsShown() and not next(watcher.events))
