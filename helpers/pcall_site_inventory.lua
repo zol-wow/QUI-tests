@@ -125,7 +125,7 @@ return {
     "modules/qol/qol.lua::2",
     "modules/qol/quicksalvage.lua::1",
     "modules/qol/tooltip.lua::46",
-    "modules/qol/tooltip_inspect.lua::4",
+    "modules/qol/tooltip_inspect.lua::6",
     "modules/qol/tooltip_provider.lua::8",
     "modules/qol/vendor_rules.lua::3",
     "modules/skinning/character_pane/character.lua::28",
