@@ -60,7 +60,7 @@ ns.QUI_QoLTile.Register({})
 local expected = {
     "fpsPreset", "combatText", "automation", "popupBlocker", "quickSalvage", "consumables",
     "targetDistance", "merchantGrid", "friendsList", "extendedIgnore", "eventSounds",
-    "soundMute", "notifications", "bonusRoll",
+    "soundMute", "notifications", "bonusRoll", "groupFinder",
 }
 assert(#specs.qol.subPages == #expected, "QoL keeps every page outside Options Window")
 for index, id in ipairs(expected) do

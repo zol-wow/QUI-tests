@@ -1,0 +1,349 @@
+-- Exercise the runtime against the two native ScrollBox layouts, without a client.
+local function noop() end
+local function forbidden() error("addon attempted a protected action") end
+local secret = setmetatable({}, {
+    __tostring = forbidden, __index = forbidden, __lt = forbidden, __le = forbidden,
+})
+local opaque = setmetatable({}, { __index = forbidden })
+local function IsSecret(value) return rawequal(value, secret) end
+
+local methods = {}
+for _, name in ipairs({
+    "SetWidth", "SetHeight", "SetFrameLevel", "SetClampedToScreen", "SetJustifyH", "SetPoint",
+    "ClearAllPoints", "SetTextColor", "EnableMouse", "EnableMouseWheel", "SetTextInsets",
+    "SetMaxLetters", "SetAutoFocus", "SetCursorPosition", "SetVertexColor", "SetColorTexture",
+}) do methods[name] = noop end
+local function Frame(parent)
+    local f = setmetatable({parent = parent, shown = true, events = {}, children = {}}, {__index = methods})
+    if parent then parent.children[#parent.children + 1] = f end
+    return f
+end
+function methods:GetParent() return self.parent end
+function methods:SetAllPoints(target) self.anchor = target end
+function methods:SetSize(w, h) self.width, self.height = w, h end
+function methods:GetWidth() return self.width or 1600 end
+function methods:GetLeft() return 0 end
+function methods:GetRight() return 600 end
+function methods:GetFrameLevel() return 3 end
+function methods:SetScript(event, handler) self[event] = handler end
+function methods:HookScript(event, handler)
+    assert(not self[event], "duplicate hook")
+    self[event] = handler
+end
+function methods:RegisterEvent(event) self.events[event] = true end
+function methods:UnregisterAllEvents() self.events = {} end
+function methods:CreateTexture() return Frame(self) end
+function methods:SetText(text) assert(not IsSecret(text)); self.text = text end
+function methods:GetText() return self.text end
+function methods:HighlightText() self.highlight = true end
+function methods:SetEnabled(enabled) self.enabled = enabled end
+function methods:IsEnabled() return self.enabled end
+function methods:SetFocus() self.focus = true end
+function methods:HasFocus() return self.focus end
+function methods:ClearFocus()
+    local focused = self.focus
+    self.focus = nil
+    if focused and self.OnEditFocusLost then self:OnEditFocusLost() end
+end
+function methods:SetShown(shown)
+    if self.shown == shown then return end
+    self.shown = shown
+    if shown and self.OnShow then self:OnShow() end
+    if not shown and self.OnHide then self:OnHide() end
+end
+function methods:Hide() self:SetShown(false) end
+function methods:Show() self:SetShown(true) end
+function methods:IsShown() return self.shown end
+function methods:IsVisible() return self.shown and (not self.parent or self.parent:IsVisible()) end
+function methods:GetDataProvider() return self.elements end
+function methods:FindElementDataByPredicate(test)
+    for _, element in ipairs(self.elements) do if test(element) then return element end end
+end
+function methods:ScrollToElementDataByPredicate(test)
+    self.scrolled = self:FindElementDataByPredicate(test)
+end
+function methods:Child(key, value)
+    for _, child in ipairs(self.children) do if child[key] == value then return child end end
+    error("missing " .. key .. "=" .. tostring(value))
+end
+local function Panel()
+    local panel = Frame()
+    panel.ScrollBox, panel.SignUpButton = Frame(panel), Frame(panel)
+    panel.SignUpButton:SetEnabled(true)
+    panel:Hide()
+    return panel
+end
+
+local function Run(forever)
+    local cfg = {enabled = false, expression = "hasBL and hasBR and healer > 0", prioritize = true,
+        applicants = true, review = true, staleSeconds = 60, note2 = "Ready to heal"}
+    local search, viewer, dialog = Panel(), Panel(), Frame()
+    dialog:Hide()
+    dialog.Description = {EditBox = {SetText = forbidden, GetText = forbidden}}
+    local info, counts, applications = {}, {}, {}
+    search.results, search.applications, search.ScrollBox.elements = {}, {}, {}
+    for i = 1, 10 do
+        info[i] = { searchResultID = i, partyGUID = "Party-" .. i, age = 45,
+            requiredItemLevel = 230, leaderOverallDungeonScore = 2500, activityIDs = {77},
+            isDelisted = false, hasSelf = false, name = "Title " .. i, leaderName = "Leader" .. i,
+            numMembers = 3, censored = false }
+        counts[i] = { TANK = 0, HEALER = 1, DAMAGER = 2, MAGE = 1, DRUID = 1, MONK = 1, TANK_REMAINING = 1 }
+        search.results[i] = i
+        local entry = {resultID = i}
+        search.ScrollBox.elements[i] = forever and { data = entry } or entry
+    end
+    local api = {
+        ApplyToGroup = forbidden, CancelApplication = forbidden, InviteApplicant = forbidden, Search = forbidden,
+        GetSearchResultInfo = function(id) return info[id] end,
+        GetSearchResultMemberCounts = function(id) return counts[id] end,
+        GetActivityInfoTable = function(id) assert(id == 77); return {fullName = "Dungeon"} end,
+        GetApplicationInfo = function(id)
+            assert(not forever)
+            local state = applications[id] or {}
+            return id, state[1] or "none", state[2], state[3] or 0
+        end,
+        GetApplicantInfo = function(id)
+            assert(id == 54)
+            return {applicantID = 54, numMembers = 2, applicationStatus = "applied"}
+        end,
+        GetApplicantMemberInfo = function(id, idx)
+            assert(id == 54)
+            if idx == 2 then
+                return secret, secret, secret, 80, secret, 0, false, false, true, secret, nil, secret, 0, 0, 0, secret
+            end
+            return "Player-Realm", "PRIEST", "Priest", 80, 260, 0, false, true, false, "HEALER", nil, 2800, 0, 0, 0, 257
+        end,
+    }
+    viewer.applicants, viewer.ScrollBox.elements = {54}, {{id = 54, numMembers = 2}}
+    local combat, restricted, empowered = false, false, true
+    local watcher, timer, refresh, lfgFrame
+    local queued = {}
+    local env = setmetatable({
+        UIParent = Frame(), PVEFrame = Frame(), LFGParentFrame = Frame(),
+        InCombatLockdown = function() return combat end,
+        C_ChatInfo = { InChatMessagingLockdown = function() return restricted end },
+        C_LFGList = api, HEALER = "Healer",
+        GetCurrentRegionName = function() return "EU" end,
+        PlayerUtil = {GetSpecNameBySpecID = function(id) assert(id == 257); return "Holy" end},
+        CreateFrame = function(kind, _, parent)
+            local frame = Frame(parent)
+            frame.kind = kind
+            if not watcher then watcher = frame end
+            return frame
+        end,
+        C_Timer = {
+            After = function(_, callback) queued[#queued + 1] = callback end,
+            NewTicker = function(_, callback)
+                timer = { callback = callback, Cancel = function(self) self.cancelled = true end }
+                return timer
+            end,
+        },
+        LFGListUtil_IsEntryEmpowered = function() return empowered end,
+        LFGListSearchPanelUtil_CanSelectResult = function(id) return applications[id] == nil end,
+        LFGListSearchPanel_SelectResult = function(panel, id)
+            assert(not combat and not restricted and not forever and panel == search)
+            panel.selectedResult = id
+        end,
+        LFGListSearchPanel_SignUp = function(panel)
+            assert(panel.selectedResult and panel.SignUpButton:IsEnabled())
+            dialog.resultID = panel.selectedResult
+            dialog:Show()
+        end,
+    }, {__index = _G})
+    env._G = env
+    if forever then
+        search.selectionBehavior = {
+            SelectElementDataByPredicate = function(_, test)
+                search.selectedResult = search.ScrollBox:FindElementDataByPredicate(test).data.resultID
+            end,
+        }
+    else
+        lfgFrame = {SearchPanel = search, ApplicationViewer = viewer}
+        env.LFGListFrame, env.LFGListApplicationDialog = lfgFrame, dialog
+        applications[2] = {"applied", nil, 15}
+        applications[3] = {"applied", nil, 120}
+        applications[4] = {"invited"}
+        applications[10] = {"applied", nil, 110}
+        search.applications = {2,3,4,10}
+        search.results[10] = nil
+        counts[3].HEALER = 0
+        counts[10].HEALER = secret
+    end
+    local function color() return 1,1,1,1,0,0,0 end
+    local ns = {
+        Client = {isForever = forever},
+        Registry = {Register = function(_, name, module) assert(name == "groupFinder"); refresh = module.refresh end},
+        WhenLoggedIn = function(callback) callback() end,
+        Helpers = {
+            IsSecretValue = IsSecret, HasSecretValue = function(a,b) return IsSecret(a) or IsSecret(b) end,
+            CanAccessTable = function(t) return t ~= opaque end,
+            CreateDBGetter = function() return function() return {groupFinder = cfg} end end,
+            ApplyFontWithFallback = noop,
+        },
+        UIKit = {
+            GetWindowColors = color, GetSkinTextAccent = color, UpdateBorderLines = noop,
+            HideTooltipOption = noop, AttachTooltipOption = noop, ResolveFontPath = noop,
+            CreateText = Frame, CreateBackground = Frame,
+            CreateButton = function(parent, opts)
+                local button = Frame(parent)
+                button.OnClick, button.text = opts.onClick, opts.text
+                return button
+            end,
+        },
+    }
+    dofile("tests/helpers/locale.lua")(ns)
+    for _, suffix in ipairs({"_filter", "_data", ""}) do
+        local chunk = assert(loadfile("modules/qol/group_finder" .. suffix .. ".lua"))
+        setfenv(chunk, env)("QUI", ns)
+    end
+    assert(not search.OnShow and not next(watcher.events), "disabled by default")
+    cfg.enabled = true
+    refresh()
+    if forever then
+        assert(watcher.events.ADDON_LOADED)
+        env.LFGBrowseFrame = search
+        watcher:OnEvent("ADDON_LOADED", "Blizzard_GroupFinder_VanillaStyle")
+    end
+    assert(search.OnShow and not timer)
+    search:Show()
+    local dock = search:Child("height", 414)
+    local cover = search:Child("anchor", search.ScrollBox)
+    local first = dock:Child("height", 40)
+    local box = dock:Child("kind", "EditBox")
+    assert(first.data and not search.selectedResult and not dialog:IsShown())
+    assert(not cover:IsShown() and dock:IsVisible())
+    if forever then
+        assert(first.data.id == 1 and first.data.title == "Leader1")
+        first:OnClick()
+        assert(search.selectedResult == 1 and not dialog:IsShown())
+        info[1].numMembers = 1
+        counts[1].LEADER_ROLE_HEALER = false
+        timer.callback()
+        assert(first.data.id == 2, "use the role offered by solo players")
+        cfg.privacy = true
+        refresh()
+        assert(cover:IsShown() and not first.data.title)
+        search:Hide()
+        assert(timer.cancelled)
+        return
+    end
+    assert(first.data.id == 2 and first.data.stale)
+    assert(dock:Child("text", "10 groups shown"), "merge and deduplicate applications")
+    first:OnClick()
+    assert(search.ScrollBox.scrolled.resultID == 2 and not search.selectedResult and not dialog:IsShown())
+    dock:Child("text", "Review (2)"):OnClick()
+    assert(dock:Child("text", "2 groups shown") and first.data.id == 2)
+    dock:Child("text", "Show All"):OnClick()
+    local rows = ns.GroupFinder.Results(search, cfg, ns.GroupFinder.Filter(cfg))
+    assert(rows[2].id == 3 and rows[2].mismatch)
+    assert(rows[3].id == 4 and rows[3].invited and not rows[3].stale)
+    assert(rows[4].id == 10 and not rows[4].mismatch, "unobservable values are not mismatches")
+    assert(search.results[1] == 1 and not search.results[10], "native list must not be changed")
+    dock:Child("text", "Next"):OnClick()
+    assert(first.data.id == 7)
+    dock:Child("text", "Previous"):OnClick()
+    cfg.prioritize, cfg.review = false, false
+    refresh()
+    assert(first.data.id == 1)
+    first:OnClick()
+    assert(search.selectedResult == 1 and not dialog:IsShown())
+    cfg.quickSignup = true
+    first:OnMouseDown()
+    dock:Child("text", "Next"):OnClick()
+    first:OnClick()
+    assert(not dialog:IsShown(), "never act on a different row at mouse-up")
+    dock:Child("text", "Previous"):OnClick()
+    search.SignUpButton:SetEnabled(false)
+    first:OnClick()
+    assert(not dialog:IsShown(), "never bypass the native disabled state")
+    search.SignUpButton:SetEnabled(true)
+    local elements = search.ScrollBox.elements
+    search.ScrollBox.elements = nil
+    first:OnClick()
+    assert(not dialog:IsShown(), "never act after the native provider was removed")
+    search.ScrollBox.elements = elements
+    info[1].partyGUID = "replacement"
+    first:OnClick()
+    assert(not dialog:IsShown(), "reused search ID")
+    info[1].partyGUID = "Party-1"
+    applications[1] = {"none", "applied"}
+    first:OnClick()
+    assert(not dialog:IsShown())
+    applications[1] = nil
+    info[1].isDelisted = true
+    first:OnClick()
+    assert(not dialog:IsShown())
+    info[1].isDelisted = false
+    info[1].censored = secret
+    first:OnClick()
+    assert(not dialog:IsShown())
+    info[1].censored = false
+    first:OnClick()
+    assert(dialog:IsShown() and dialog.resultID == 1)
+    local notes = dialog:Child("width", 306)
+    assert(notes:IsVisible() and not notes.buttons[1].enabled and notes.buttons[2].enabled)
+    notes.buttons[2]:OnClick()
+    assert(notes.box.text == cfg.note2 and notes.box.highlight)
+    dialog:Hide()
+    assert(notes.box.text == "" and not notes:IsShown())
+    box:SetFocus()
+    box:SetText("bad(")
+    box:OnEnterPressed()
+    assert(box:HasFocus() and cfg.expression ~= "bad(")
+    box:SetText("age > 55")
+    box:OnEnterPressed()
+    assert(first.data.id == 2 and not first.data.stale and not first.data.mismatch)
+    dock:Child("text", "Clear"):OnClick()
+    assert(cfg.expression == "" and first.data.id == 1)
+    info[1], info[2], info[3] = opaque, secret, nil
+    info[4].isDelisted = secret
+    info[5].name = secret
+    counts[5] = opaque
+    search.results[6] = secret
+    watcher:OnEvent("LFG_LIST_SEARCH_RESULTS_RECEIVED")
+    watcher:OnEvent("LFG_LIST_SEARCH_RESULT_UPDATED")
+    assert(#queued == 1, "combine update bursts")
+    table.remove(queued, 1)()
+    assert(first.data.id == 5 and not first.data.title and first.data.healer == nil)
+    cfg.privacy = true
+    refresh()
+    assert(cover:IsShown() and not first.data.title)
+    dock:Child("text", "Reveal List"):OnClick()
+    assert(not cover:IsShown())
+    search:Hide()
+    assert(timer.cancelled)
+    search:Show()
+    assert(cover:IsShown(), "reopening the panel must restore privacy")
+    combat = true
+    watcher:OnEvent("PLAYER_REGEN_DISABLED")
+    assert(not dock:IsVisible() and timer.cancelled and not first.data and cover:IsShown())
+    combat, restricted = false, secret
+    watcher:OnEvent("PLAYER_REGEN_ENABLED")
+    assert(not dock:IsVisible())
+    restricted = false
+    watcher:OnEvent("ADDON_RESTRICTION_STATE_CHANGED")
+    table.remove(queued, 1)()
+    assert(dock:IsVisible())
+    search:Hide()
+    viewer:Show()
+    local applicants = viewer:Child("height", 414)
+    local member = applicants:Child("height", 40)
+    assert(not member.data.name and member.data.spec == "Holy" and member.data.rating == 2800)
+    member:OnClick()
+    assert(viewer.ScrollBox.scrolled.id == 54)
+    cfg.privacy = false
+    refresh()
+    assert(member.data.name == "Player-Realm" and applicants:Child("text","Game region   EU"))
+    local second = ns.GroupFinder.Applicants(viewer, cfg)[2]
+    assert(not second.name and not second.role and not second.rating and not second.spec)
+    empowered = false
+    refresh()
+    assert(not member.data, "unempowered viewers must not see applicant data")
+    cfg.enabled = false
+    refresh()
+    assert(not applicants:IsShown() and not cover:IsShown() and not next(watcher.events))
+end
+
+Run(false)
+Run(true)
+print("OK: group_finder_test")
