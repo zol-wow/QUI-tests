@@ -119,6 +119,12 @@ for _, spec in ipairs(chrome.STATUS_ICONS) do
     raid[spec.show] = true
 end
 assert(not party.showCombat, "party and raid must not share settings")
+db.enabled, db.raid.enabled = true, false
+state.ConfigureStatusEvents()
+assert(not status.watchPings and not hooks[source], "disabled raid should not install ping hooks")
+assert(not listener.events.PLAYER_ROLES_ASSIGNED and not listener.events.RAID_ROSTER_UPDATE)
+assert(not state.unitEventActive.PLAYER_FLAGS_CHANGED and not state.unitEventActive.UNIT_CLASSIFICATION_CHANGED)
+db.raid.enabled = true
 party.showAFK, party.showPvPObjective = true, true
 raid.afkAnchor, raid.afkOffsetX, raid.afkOffsetY, raid.afkSize = "BOTTOMRIGHT", -4, 3, 21
 state.ConfigureStatusEvents()
