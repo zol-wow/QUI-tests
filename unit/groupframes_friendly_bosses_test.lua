@@ -230,11 +230,13 @@ local function run(forever)
     combat = false
     fire("PLAYER_REGEN_ENABLED")
     tick()
-    cc:RefreshBindings()
     assert(not bosses.buttons and not next(env.ClickCastFrames))
     for _, button in ipairs(buttons) do
         assert(not button.shown and not button.attrs["clickcast-active"] and not next(button.healthBar.events))
+        assert(not button.attrs["shift-clickbutton1"], "teardown must release the click proxy before a refresh")
     end
+    cc:RefreshBindings()
+    assert(not next(env.ClickCastFrames), "refresh must not register retired boss buttons")
     bosses:Configure()
     assert(bosses.buttons == buttons and buttons[5].shown)
     checkBinding(buttons[5])
