@@ -708,6 +708,8 @@ assert(enableCell ~= groupHost and enableRow == controls.party:GetParent():GetPa
 assert(skinningRow ~= enableRow and skinningRow:GetParent() == enableRow:GetParent()
     and skinningRow == controls.iconSkin:GetParent():GetParent(),
     "Skinning controls must share a separate measured row in the same card")
+assert(select(5, skinningRow:GetPoint()) <= select(5, enableRow:GetPoint()) - enableRow:GetHeight(),
+    "Skinning controls must sit below the enable toggles without overlap")
 assert(enableHeight < 110, "Group Frames general settings must not reserve the old 142-unit gap")
 local enableCard = enableCell:GetParent():GetParent()
 local nextGroupSection = Frame(nil, nil, groupHost)
