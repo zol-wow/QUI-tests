@@ -59,6 +59,7 @@ local function harness(groupBy, forever)
     env.UnitGUID = function(unit) local m = member(unit); return m and m.name or unit end
     env.UnitIsPlayer = function() return true end
     env.UnitIsConnected = function() return true end
+    env.UnitIsDeadOrGhost = function() return false end
     env.IsPlayerSpell = function() return false end
     env.GetPartyAssignment = function() return false end
     env.GetRaidRosterInfo = function(i)
