@@ -163,6 +163,7 @@ return { party = ConfigurePartyHeader, raid = ConfigureRaidHeader, groups = Conf
     useSections = UseRaidSectionHeaders, state = _state, pending = _pending }
 ]])), env)("QUI_GroupFrames", ns)
     local gf = ns.QUI_GroupFrames
+    gf.initialized, api.state.cachedModuleEnabled = true, true
     gf.headers.party, gf.headers.raid = header(), header()
     for i = 1, 14 do gf.raidGroupHeaders[i] = header() end
     local party, single, groups = gf.headers.party, gf.headers.raid, gf.raidGroupHeaders
@@ -258,7 +259,6 @@ return { party = ConfigurePartyHeader, raid = ConfigureRaidHeader, groups = Conf
     env.SecureGroupHeader_OnEvent(single, "GROUP_ROSTER_UPDATE")
     expect(single, "Aria-East,Aria-West,Fox,New,Zulu,Heal,Bram,Fin,Sol")
     api.state.ApplyMemberOrder()
-    gf.initialized = true
     gf:RefreshSettings()
     assert(api.pending.refreshSettings and api.pending.visibilityUpdate and not single.attrs.nameList)
     combat = false
