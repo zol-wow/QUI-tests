@@ -61,7 +61,11 @@ local env = setmetatable({
     UnitGUID = function(unit) return units[unit] and units[unit].id end,
     UnitIsConnected = function(unit) return units[unit] and not units[unit].offline end,
     UnitIsUnit = function(a,b) return units[a] == units[b] end,
-    UnitFullName = UnitName,
+    UnitFullName = function(unit)
+        local name, realm = UnitName(unit)
+        if realm == "Home" then return name, "" end
+        return name, realm
+    end,
     UnitNameUnmodified = function(unit) return units[unit].name, units[unit].surname end,
     Constants = {CharacterNameSeparatorConsts = {CHARACTERNAME_SURNAME_SEPARATOR = " "}},
     CreateFrame = function() return frame end,
@@ -108,11 +112,13 @@ settings.personal = "夜空"
 configure()
 assert(selfLabel.value == "夜空" and #sent == 0 and not ticker)
 assert(names.Preview("Sample", true, 1) == "夜" and names.Preview("Sample", false, 1) == "S")
+count = 2
 settings.share, settings.overrides = true, "Aria=Private"
 configure()
 assert(not registered.CHAT_MSG_ADDON and not prefix, "publishing must work without receiving")
 assert(localLabel.value == "Private" and #sent == 1 and sent[1][2] == "1:夜空")
 local publishedPrefix = sent[1][1]
+count = 3
 settings.share, settings.overrides = false, ""
 configure()
 tick(6)
@@ -132,6 +138,8 @@ for _, bad in ipairs({"", " ", " x", "x ", "a  b", "---", "a\0b", "a\nb", "a\tb"
 end
 assert(not names.Validate(secret) and not names.ParseOverrides("Aria=Bad|r"))
 assert(names.ParseOverrides("Aria-Other Realm=Friend")["aria-otherrealm"] == "Friend")
+assert(names.ParseOverrides("Aria-Azjol-Nerub=Friend")["aria-azjolnerub"] == "Friend")
+assert(names.ParseOverrides("Aria-Quel'Thalas=Friend")["aria-quelthalas"] == "Friend")
 assert(not names.ParseOverrides("Aria=Friend,") and not names.ParseOverrides("Aria=Friend=A"))
 message("Aria-Away", "2:Invalid")
 message("Aria-Away", "1:Bad", "WHISPER")
@@ -147,11 +155,19 @@ assert(not comm.ForUnit("party1") and not comm.ForUnit("party2") and selfLabel.v
 message("Aria-Away", "1:Guest")
 message("Aria-Home", "1:Friend")
 assert(localLabel.value == "Friend" and remoteLabel.value == "Guest" and #sent == 0)
+tick(4.95)
+message("Aria-Home", "1:Updated")
+assert(localLabel.value == "Updated", "a correction just under five seconds later must not be dropped")
+message("Aria-Away", "1:Guest")
 local before = remoteLabel.writes
 message("Aria-Away", "1:Flood")
 tick(6)
 message("Aria-Away", "1:Guest")
 assert(remoteLabel.writes == before and comm.ForUnit("party2") == "Guest")
+localPeer.realm = nil
+fire("GROUP_ROSTER_UPDATE")
+assert(comm.ForUnit("party1") == "Updated")
+localPeer.realm = "Home"
 settings.overrides = "aria=Neighbor, Aria-Away=Keeper"
 configure()
 assert(localLabel.value == "Neighbor" and remoteLabel.value == "Keeper")
@@ -187,8 +203,10 @@ assert(remoteLabel.value == "Aria")
 remotePeer.offline = nil
 fire("UNIT_CONNECTION", "party2")
 message("Aria-Away", "1:Fresh")
+locked = true
 tick(181)
-assert(remoteLabel.value == "Aria" and #sent == 0)
+assert(remoteLabel.value == "Aria" and #sent == 0, "locked chat must not extend consent")
+locked = false
 
 settings.showShared, settings.share = false, true
 configure()
@@ -238,32 +256,92 @@ display.showName = false
 gf:RefreshNameText()
 assert(raidPeer.value == "")
 display.showName, display.maxNameLength = true, 16
+local getRealm = env.GetNormalizedRealmName
+env.GetNormalizedRealmName = function() return nil end
+message("Unknown", "1:Bad")
+env.GetNormalizedRealmName = function() return secret end
+message("Unknown", "1:Bad")
+env.GetNormalizedRealmName = getRealm
 ns.Client.isForever = true
-remotePeer.surname, localPeer.surname = "Moon", "Sun"
-fire("GROUP_ROSTER_UPDATE")
-message("Aria-Away", "1:Bad")
-assert(not comm.ForUnit("raid2"))
-message("Aria Moon-Away", "1:Luna")
-assert(raidPeer.value == "Luna")
-remotePeer.surname = secret
-assert(not comm.ForUnit("raid2"))
-remotePeer.surname = "Moon"
+env.RegionalUniqueNamesEnabled = function() return false end
+local withSurname = env.UnitNameUnmodified
+env.UnitNameUnmodified = UnitName
 channel = nil
 fire("GROUP_ROSTER_UPDATE")
 assert(raidPeer.value == "Aria" and ticker.cancelled)
 channel = "RAID"
 fire("GROUP_ROSTER_UPDATE")
-message("Aria Moon-Away", "1:Again")
-assert(raidPeer.value == "Again")
+message("Aria Away-Away", "1:Bad")
+assert(not comm.ForUnit("raid2"))
+message("Aria-Away", "1:Again")
+assert(raidPeer.value == "Again", "a realm must not double as a surname")
 env.RegionalUniqueNamesEnabled = function() return true end
-env.UnitFullName = env.UnitNameUnmodified
+remotePeer.surname, localPeer.surname = "Moon", "Sun"
+env.UnitNameUnmodified, env.UnitFullName = withSurname, withSurname
 fire("GROUP_ROSTER_UPDATE")
+env.GetNormalizedRealmName = function() error("regional names need no realm") end
 message("Aria", "1:Bad")
 assert(raidPeer.value == "Aria")
 message("Aria Moon", "1:Region")
 assert(raidPeer.value == "Region", "region-wide identities must include the surname exactly once")
+remotePeer.surname = secret
+assert(not comm.ForUnit("raid2"))
+remotePeer.surname = "Moon"
+env.GetNormalizedRealmName = getRealm
 comm.Disable()
 assert(raidPeer.value == "Aria" and not next(registered) and ticker.cancelled)
 tick(180)
 assert(#sent == 4)
+
+-- Exercise both pages through the serialized search entries, which have no
+-- access to the page's original callbacks.
+local function testSearchFields()
+    local file = assert(io.open("tools/generate_search_cache.lua", "r"))
+    local source = file:read("*a")
+    file:close()
+    local cut = assert(source:find('local frame = create_stub_node("Frame", nil, false)', 1, true))
+    local ns = assert((loadstring or load)(source:sub(1, cut - 1) .. "\nreturn ns"))()
+    local GUI = _G.QUI.GUI
+    _G.QUI.db.global = {}
+    assert(loadfile("core/group_frame_nicknames.lua"))("QUI", ns)
+    local values = {personal = "Local", overrides = "Aria=Friend"}
+    _G.QUI.db.char = {groupFrameNicknames = values}
+    local parent = CreateFrame("Frame")
+    assert(loadfile("core/pack.lua"))("QUI", ns)
+    assert(loadfile("QUI_Options/search_cache.lua"))("QUI_Options", ns)
+    local index
+    for i, key in ipairs(ns.QUI_SearchCacheSchema.settings) do
+        if key == "widgetDescriptor" then index = i end
+    end
+    local seen = {}
+    local function searchField(descriptor, bad, good)
+        local key = descriptor.dbKey
+        seen[descriptor.providerKey .. "." .. key] = true
+        local field = assert(GUI:CreateSearchWidgetFromDescriptor(parent, {widgetDescriptor = descriptor, label = key}))
+        local previous = values[key]
+        field:SetValue(bad)
+        assert(values[key] == previous and field:GetValue() == previous)
+        field:SetValue(good)
+        assert(values[key] == good and field:GetValue() == good)
+        field:SetValue("")
+        assert(values[key] == "")
+        values[key] = bad
+        assert(field:GetValue() == "", "invalid saved text must not be rendered")
+        values[key] = previous
+    end
+    for _, row in ipairs(ns.Unpack(ns.QUI_SearchCachePacked, "@QUI_Options/search_cache.lua").settings) do
+        local entry = row[index]
+        if entry and entry.kind == "editbox" and entry.dbPath == "char.groupFrameNicknames" then
+            if entry.dbKey == "personal" then
+                searchField(entry, "|cff00ff00Bad|r", "Friend")
+            elseif entry.dbKey == "overrides" then
+                searchField(entry, "Aria=Friend,", "Aria-Away=Buddy")
+            end
+        end
+    end
+    for _, provider in ipairs({ "partyFrames", "raidFrames" }) do
+        assert(seen[provider .. ".personal"] and seen[provider .. ".overrides"])
+    end
+end
+testSearchFields()
 print("OK: groupframes_nickname_sharing_test")
