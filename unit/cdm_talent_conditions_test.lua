@@ -1,6 +1,7 @@
 -- End-to-end from the active config through the curated list, layout and alerts.
 local frames, timers, sounds, voices = {}, {}, {}, {}
 local combat, config, scans, saves = false, 1, 0, 0
+local ns
 local secret = {}
 local function noop() end
 _G.issecretvalue = function(value) return value == secret end
@@ -33,10 +34,11 @@ local nodes = {
     [4] = { activeRank = 1, subTreeActive = false, activeEntry = { entryID = 15 }, entryIDs = { 15 } },
     [5] = { activeRank = secret, entryIDs = { 16 } },
     [6] = { activeRank = 1, entryIDs = { 17 } },
+    [7] = { activeRank = 0, isVisible = false, entryIDs = { 16, 18 } },
 }
 _G.C_ClassTalents = { GetActiveConfigID = function()
     scans = scans + 1
-    assert(not combat)
+    assert(not combat or ns._inInitSafeWindow)
     return config
 end }
 _G.C_Traits = {
@@ -44,7 +46,7 @@ _G.C_Traits = {
         if id == 999 then error("secret value") end
         return { treeIDs = { 51, 52 } }
     end,
-    GetTreeNodes = function(tree) return tree == 51 and { 1, 2, 3 } or { 4, 5, 6 } end,
+    GetTreeNodes = function(tree) return tree == 51 and { 1, 2, 3 } or { 4, 5, 6, 7 } end,
     GetNodeInfo = function(_, id) return nodes[id] end,
     GetEntryInfo = function(_, id) return { definitionID = id + 10 } end,
     GetDefinitionInfo = function(id) return { spellID = id + 80, overriddenSpellID = 200 } end,
@@ -66,7 +68,7 @@ local essential = {
 local utility = { ownedSpells = { Spell(200) } }
 local custom = { containerType = "customBar", entries = { Spell(200) } }
 local ncdm = { essential = essential, utility = utility, containers = { custom = custom } }
-local ns = {
+ns = {
     L = setmetatable({}, { __index = function(_, key) return key end }),
     Addon = { db = { profile = { ncdm = ncdm }, global = {} } },
     Helpers = { IsSecretValue = issecretvalue, SafeValue = function(v) return v end },
@@ -93,9 +95,9 @@ local function Load(name)
 end
 Load("cdm_talent_conditions")
 local events = frames[#frames]
-local function Fire(event)
+local function Fire(event, ...)
     assert(events.events[event], event)
-    events:OnEvent(event)
+    events:OnEvent(event, ...)
 end
 Load("cdm_alerts")
 Load("cdm_spelldata")
@@ -123,9 +125,11 @@ assert(list[2].quiAlerts == entry.quiAlerts and data:GetSpellOverride("essential
 assert(not rules.Check({ [101] = true, [102] = true }))
 assert(not rules.Check({ [101] = true, [103] = false }))
 assert(not rules.Check({ [101] = true, [104] = true }))
+-- A hidden copy of spell 106 cannot prove absence while its visible rank is secret.
 assert(not rules.Check({ [106] = false }) and not rules.Check({ [107] = false }))
+assert(rules.Check({ [108] = false }))
 assert(not data:SetTalentConditions("essential", 2, entry, { [101] = true, [102] = true }))
-assert(not data:SetTalentConditions("essential", 2, entry, { [108] = false }))
+assert(not data:SetTalentConditions("essential", 2, entry, { [109] = false }))
 assert(not data:SetTalentConditions("essential", 2, entry, { [101] = 1 }))
 assert(not data:SetTalentConditions("essential", 2, entry, { [-1] = true }))
 assert(not data:SetTalentConditions("essential", 1, entry, {}))
@@ -138,15 +142,29 @@ local function State(onCooldown)
 end
 State(false)
 State(true)
+-- Other players and non-class configs must not silence an existing icon
+-- or drop it from a viewer-driven layout refresh, even during lockdown.
+for _, locked in ipairs({ false, true }) do
+    combat = locked
+    Fire("PLAYER_SPECIALIZATION_CHANGED", "raid7")
+    Fire("TRAIT_CONFIG_UPDATED", 99)
+    assert(rules.AllowsAlert(icon._spellEntry))
+    assert(#data:BuildSpellListFromOwned("essential") == 3)
+    assert(scans == 1 and #timers == 0)
+end
 State(false)
 assert(sounds[1] == "Bell" and voices[1] == "Used")
+combat = false
+Fire("PLAYER_REGEN_ENABLED")
+assert(#timers == 0)
 State(true)
 for _ = 1, 100 do State(true) end
 assert(scans == 1)
 
 -- Same config ID, another choice. Suppress stale frames immediately.
 nodes[1].activeEntry.entryID = 12
-Fire("TRAIT_CONFIG_UPDATED")
+Fire("TRAIT_CONFIG_UPDATED", config)
+assert(not rules.AllowsAlert(icon._spellEntry))
 Fire("PLAYER_TALENT_UPDATE")
 assert(#timers == 1)
 State(false)
@@ -218,7 +236,7 @@ assert(data:SetTalentConditions("essential", 2, entry, { [102] = false }))
 Drain()
 for _, unavailable in ipairs({ false, secret, 999 }) do
     config = unavailable
-    Fire("PLAYER_SPECIALIZATION_CHANGED")
+    Fire("PLAYER_SPECIALIZATION_CHANGED", "player")
     Drain()
     assert(#list == 2 and not rules.Matches(entry.talentConditions))
 end
@@ -273,4 +291,60 @@ assert(added == 2 and removed == 1 and #data:GetSpellList("utility") == 1)
 assert(#list == 3 and list[2].id == 200 and list[2].overrideSpellID == 201)
 assert(not rules.Supports("buff", {}, Spell(200)))
 assert(not rules.Supports("custom", custom, { kind = "aura" }))
+
+-- A combat reload can request the list before the containers' safe window.
+-- Such a lookup must not cache a failed match through RefreshAll(true).
+combat = true
+Load("cdm_talent_conditions")
+rules, events = ns.CDMTalentConditions, frames[#frames]
+local before = scans
+Fire("PLAYER_ENTERING_WORLD", false, true)
+assert(#data:BuildSpellListFromOwned("essential") == 2 and scans == before)
+ns._inInitSafeWindow = true
+local reloaded = data:BuildSpellListFromOwned("essential")
+ns._inInitSafeWindow = nil
+assert(#reloaded == 3 and rules.AllowsAlert(reloaded[2]) and scans == before + 1)
+assert(#data:BuildSpellListFromOwned("utility") == 1 and scans == before + 1)
+
+-- List updates may describe unrelated loadouts. Keep the current snapshot
+-- until it is safe to reconcile, then evaluate the committed change once.
+nodes[1].activeEntry.entryID = 12
+Fire("TRAIT_CONFIG_LIST_UPDATED")
+Fire("SELECTED_LOADOUT_CHANGED")
+Fire("TRAIT_CONFIG_UPDATED", secret)
+assert(rules.AllowsAlert(reloaded[2]) and #data:BuildSpellListFromOwned("essential") == 3)
+assert(#timers == 0 and scans == before + 1)
+combat = false
+Fire("PLAYER_REGEN_ENABLED")
+Drain()
+assert(#list == 2 and scans == before + 2 and not rules.AllowsAlert(reloaded[2]))
+
+-- A cold reload with no readable config must still retry on combat exit
+-- even if no talent event arrives in the meantime.
+Load("cdm_talent_conditions")
+events = frames[#frames]
+combat, config = true, nil
+Fire("PLAYER_ENTERING_WORLD", false, true)
+ns._inInitSafeWindow = true
+assert(#data:BuildSpellListFromOwned("essential") == 2)
+ns._inInitSafeWindow = nil
+combat, config, nodes[1].activeEntry.entryID = false, 2, 11
+Fire("PLAYER_REGEN_ENABLED")
+Drain()
+assert(#list == 3)
+
+-- One shared custom bar follows the player between specs without losing
+-- an exclusion when the second spec cannot select that talent.
+assert(data:SetTalentConditions("custom", 1, custom.entries[1], { [108] = false }))
+Drain()
+assert(#_G.QUI_GetCDMPreviewEntries("custom", custom) == 1)
+nodes[7].isVisible, nodes[7].activeRank, nodes[7].activeEntry = true, 1, { entryID = 18 }
+Fire("PLAYER_SPECIALIZATION_CHANGED", "player")
+Drain()
+assert(#_G.QUI_GetCDMPreviewEntries("custom", custom) == 0)
+nodes[7].isVisible = false
+Fire("PLAYER_SPECIALIZATION_CHANGED", "player")
+Drain()
+assert(#_G.QUI_GetCDMPreviewEntries("custom", custom) == 1)
+assert(custom.entries[1].talentConditions[108] == false)
 print("OK: cdm_talent_conditions_test")

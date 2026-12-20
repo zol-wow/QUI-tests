@@ -32,8 +32,12 @@ end
 _G.C_ClassTalents = { GetActiveConfigID = function() return 1 end }
 _G.C_Traits = {
     GetConfigInfo = function() return { treeIDs = { 1 } } end,
-    GetTreeNodes = function() return { 1 } end,
-    GetNodeInfo = function()
+    GetTreeNodes = function() return { 1, 2 } end,
+    GetNodeInfo = function(_, id)
+        if id == 2 then
+            -- The other spec repeats one visible spell and has one unique spell.
+            return { isVisible = false, activeRank = 1, activeEntry = { entryID = 3 }, entryIDs = { 1, 3 } }
+        end
         return { activeRank = 1, activeEntry = { entryID = 1 }, entryIDs = { 1, 2 } }
     end,
     GetEntryInfo = function(_, id) return { definitionID = id } end,
@@ -112,6 +116,17 @@ assert(first.talentConditions[100] and panel.shown)
 combat = false
 Click("Save")
 assert(first.talentConditions == nil and not panel.shown)
+-- Existing conditions on the other spec stay editable without offering
+-- that spec's invisible nodes as new choices.
+other.talentConditions = { [300] = false }
+open("utility", other, 2)
+assert(#picker.options == 2 and panel.status.text == "Talent conditions met.")
+Click("Save")
+assert(not panel.shown and other.talentConditions[300] == false)
+other.talentConditions = { [300] = true }
+open("utility", other, 2)
+assert(panel.save.enabled and panel.status.text == "Hidden by talent conditions.")
+Click("Cancel")
 other.talentConditions = { [999] = false }
 open("utility", other, 2)
 assert(not panel.save.enabled)
