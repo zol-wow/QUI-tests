@@ -60,6 +60,27 @@ value:SetText("265")
 buttons["Set Value"]()
 assert(o.values["quiUnitFrames.player.width"] == 265)
 assert(profile.quiUnitFrames.player.width ~= 265)
+
+-- A parked copy reuses the table but replaces its rules. A newly opened page
+-- cannot match the old winning indices to the incoming rules.
+do
+    local original = Store()
+    local incoming = ns.Helpers.DeepCopy(original)
+    incoming.rules[1].name = "RaidOnly"
+    incoming.rules[1].activities = { raid = true }
+    QUI.QUICore._parkedProfileChange = true
+    profile.conditionalOverrides = incoming
+    o:Refresh(true)
+    assert(o.pending and o.store == original and o.winners["quiUnitFrames.player.width"])
+    o.onChanged()
+    local label = fields.rule.options[2].text
+    assert(label:find("RaidOnly", 1, true) and label:find("Inactive", 1, true), label)
+    QUI.QUICore._parkedProfileChange = nil
+    profile.conditionalOverrides = original
+    o:Refresh(true)
+    assert(fields.rule.options[2].text:find("Active", 1, true))
+    fields.path:SetValue("quiUnitFrames.player.width")
+end
 ruleName:SetText("Unfinished rule edit")
 fields.path:SetValue("crosshair.enabled")
 fields.switch:SetValue(false)

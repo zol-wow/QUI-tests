@@ -141,8 +141,17 @@ local power = assert(first.powerBar, "missing boss power bar after override")
 assert(power.visible and power.height == 12 and power.alpha == first.healthBar.alpha)
 assert(first.powerBarSeparator.visible and first.healthBar.point[5] == 14)
 assert(uf.frames.boss2.powerBar.visible and not boss.showPowerBar)
+-- A size-only override has no frameAnchoring entry. Layout Mode still
+-- needs the dependent anchors reapplied before capturing the base geometry.
+local apply, forced = _G.QUI_ApplyAllFrameAnchors, false
+_G.QUI_ApplyAllFrameAnchors = function(force)
+    forced = forced or force == true
+    return apply(force)
+end
+assert(overrides.tree and not overrides.tree.frameAnchoring)
 overrides:SetLayoutMode(true)
-_G.QUI_ApplyFrameAnchor("petCastbar")
+assert(forced, "size-only changes must bypass the normal anchor throttle")
+_G.QUI_ApplyAllFrameAnchors = apply
 assert(petCastbar.width == 50 and not power.visible and not first.powerBarSeparator.visible)
 assert(first.healthBar.point[5] == 1, "unused power bar gap")
 overrides:SetLayoutMode(false)
