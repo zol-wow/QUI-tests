@@ -371,6 +371,8 @@ return UpdateHeaderVisibility, OnEvent, _state, _pending
         render(true)
         layout.splitDPS = true
         render(true)
+        expect(party, "Guard,Hero,Blade,Zed-West,Arc")
+        assert(requests == 1 and #callbacks == 0 and not tooltip:GetCachedPlayerData("party1"))
         itemLevel = 640
         roster[2][5] = 0
         inspect(2)
@@ -385,6 +387,25 @@ return UpdateHeaderVisibility, OnEvent, _state, _pending
         changeSpec("party1")
         flush()
         assert(not tooltip:GetCachedPlayerData("party1"))
+        -- Keep the readable spec while restricted gear blocks tooltip requests.
+        itemLevel, roster[2][5] = secret, 255
+        inspect(2)
+        flush()
+        layout.splitDPS = false
+        render(true)
+        roster[2][5] = 0
+        layout.splitDPS = true
+        render(true)
+        expect(party, "Guard,Hero,Zed-West,Blade,Arc")
+        assert(not tooltip:GetCachedPlayerData("party1") and not tooltip:QueueInspect("party1"))
+        assert(#callbacks == 0 and requests == 1)
+        layout.splitDPS = false
+        render(true)
+        now = now + 601
+        layout.splitDPS = true
+        render(true)
+        expect(party, "Guard,Hero,Blade,Arc,Zed-West")
+
         itemLevel, roster[2][5] = nil, 253
         db.hiddenPlayers = "Arc"
         render(true)
@@ -451,12 +472,11 @@ return UpdateHeaderVisibility, OnEvent, _state, _pending
     roster[2] = { "Other", "HUNTER", "DAMAGER", 1, 255 }
     render(true)
     expect(party, "Guard,Hero,Blade,Arc,Other")
+    -- The returning GUID still has a valid spec, even without gear.
     roster[2] = original
     render(true)
-    expect(party, "Guard,Hero,Blade,Arc,Zed-West")
-    inspect(2)
-    flush()
     expect(party, "Guard,Hero,Blade,Zed-West,Arc")
+    assert(requests == 0 and #callbacks == 0)
     for _, unit in ipairs({ "arena1", "mouseover", secret }) do
         changeSpec(unit)
         assert(#callbacks == 0, "unrelated or unreadable token must not invalidate the roster")
@@ -633,6 +653,9 @@ return UpdateHeaderVisibility, OnEvent, _state, _pending
     expect(single, "Arc,Hero,Flame,Wild,Blade,Zed-East,Zed-West,Guard,Leaf")
     roster[2].guid = nil
     render(true)
+    expect(single, "Arc,Hero,Flame,Zed-East,Wild,Blade,Zed-West,Guard,Leaf")
+    changeSpec("raid2")
+    flush()
     expect(single, "Arc,Hero,Flame,Wild,Blade,Zed-East,Zed-West,Guard,Leaf")
     inspect(2)
     local before = reads
