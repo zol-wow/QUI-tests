@@ -14,6 +14,7 @@ local root = db.profile.quiGroupFrames
 root.party.layout = { spacing = 2, showSolo = false, growDirection = "DOWN" }
 root.raid.layout = { spacing = 4, groupBy = "GROUP" }
 root.testMode.raidCount = 15
+root.friendlyBosses = { width = 180, position = { offsetX = -280 } }
 root.party.general = { healthBarColor = { 1, 0, 0, 1 } }
 local create = _G.CreateFrame
 local buttons = {}
@@ -277,4 +278,35 @@ party.spacing = 4
 commit()
 assert(localHistory.Replay(false) == "party" and party.spacing == 7)
 assert(general.healthBarColor[2] == restricted)
+-- Shared controls belong to both views. Replay still returns to the
+-- context where the edit was made, including nested position controls.
+surface.SetContextMode("party")
+surface.SetActiveTab("general")
+local boss = root.friendlyBosses
+widget(boss, "width"):SetValue(190)
+widget(boss.position, "offsetX"):SetValue(77)
+assert(boss.width == 190 and boss.position.offsetX == 77)
+surface.SetContextMode("raid")
+click(undo)
+assert(boss.position.offsetX == -280 and surface.GetContextMode() == "party")
+click(undo)
+assert(boss.width == 180)
+state(false, true)
+click(redo)
+click(redo)
+assert(boss.width == 190 and boss.position.offsetX == 77)
+
+-- A later pin supersedes the older step even when its value is unchanged.
+local pins = ns.Settings.Pins
+local path = "quiGroupFrames.friendlyBosses.width"
+widget(boss, "width"):SetValue(200)
+state(true, false)
+assert(pins:Pin(path, { kind = "slider", value = 200 }))
+assert(pins:IsPinned(path))
+click(undo)
+assert(boss.width == 200 and pins:GetEntry(path).value == 200)
+state(true, false)
+click(undo)
+assert(boss.position.offsetX == -280 and boss.width == 200)
+state(true, true)
 print("groupframes_settings_undo_test: ok")
