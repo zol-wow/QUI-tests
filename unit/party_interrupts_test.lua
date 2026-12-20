@@ -26,7 +26,7 @@ local function Widget(kind, name, parent)
     function f:SetText(s) assert(s ~= secret) self.text = s end
     function f:SetTexture(t) assert(t ~= secret) self.texture = t end
     function f:SetMinMaxValues(_, max) self.max = max end
-    function f:SetValue(v) self.value = v end
+    function f:SetValue(v) self.value, self.native = v, nil end
     function f:SetHeight(v) self.height = v end
     function f:SetSize(w, ht) self.width, self.height = w, ht end
     function f:ClearAllPoints() self.point = nil end
@@ -85,13 +85,23 @@ _G.C_SpecializationInfo = {
     GetInspectSpecialization = function(unit) return people[unit][3] or 0 end,
 }
 local cooldown = { isEnabled = true, isActive = false }
+local native, durationReads = "native", 0
+local override, lastQuery
 local known = { [1766] = true }
 _G.C_SpellBook = { IsSpellKnown = function(id) return known[id] or false end }
 _G.C_Spell = {
     GetSpellTexture = function(id) return id end,
     GetSpellName = function(id) return tostring(id) end,
-    GetSpellCooldown = function(id) assert(known[id]) return cooldown end,
-    GetSpellCooldownDuration = function(_, ignore) assert(ignore) return "native" end,
+    GetSpellCooldown = function(id)
+        assert(known[id] or id == override)
+        lastQuery = id
+        return cooldown
+    end,
+    GetSpellCooldownDuration = function(id, ignore)
+        assert(known[id] and ignore)
+        durationReads = durationReads + 1
+        return native
+    end,
 }
 _G.C_Secrets = { ShouldUnitSpellCastBeSecret = function() return restricted end }
 _G.C_NamePlate = {
@@ -167,6 +177,77 @@ Fire("SPELL_UPDATE_COOLDOWN", 1766)
 Check(1, "Self", "15")
 cooldown = { isEnabled = true, isActive = false }
 Advance(16)
+Check(1, "Self", "Ready")
+assert(not ticker)
+
+-- A duration object is a snapshot. Replace it on a matching update,
+-- reuse it between events and confirm expiry even without a final event.
+cooldown = { isEnabled = true, isActive = true, startTime = secret, duration = secret, modRate = secret }
+Cast("player", 1766)
+Fire("SPELL_UPDATE_COOLDOWN", 1766)
+Check(1, "Self", "CD")
+assert(bars[1].native == native and durationReads == 1)
+Advance(1)
+Fire("SPELL_UPDATE_COOLDOWN", 123)
+assert(durationReads == 1)
+native = "shortened"
+Fire("SPELL_UPDATE_COOLDOWN", 123, 1766)
+assert(bars[1].native == native and durationReads == 2, "shorter cooldown needs a fresh duration")
+Advance(12)
+native = "second kick"
+Cast("player", 1766)
+Fire("SPELL_UPDATE_COOLDOWN", 1766)
+assert(bars[1].native == native and durationReads == 3, "new cast must replace the old timer")
+Advance(15)
+Check(1, "Self", "CD")
+assert(ticker and durationReads == 3, "an estimate must never confirm readiness")
+cooldown.isActive = false
+Advance(1)
+Check(1, "Self", "Ready")
+assert(not ticker and not bars[1].native)
+
+-- Only the cooldown event makes isOnGCD trustworthy. A hidden duration
+-- object must not reach the status bar, and a held spell is never ready.
+cooldown.isActive, cooldown.isOnGCD = true, true
+Fire("SPELL_UPDATE_COOLDOWN", 1766)
+Advance(1)
+Check(1, "Self", "?")
+assert(ticker and durationReads == 3)
+native, cooldown.isOnGCD = secret, false
+Fire("SPELL_UPDATE_COOLDOWN", 1766)
+cooldown.isOnGCD = true
+Advance(1)
+Check(1, "Self", "CD")
+assert(ticker and not bars[1].native and durationReads == 4)
+cooldown.isEnabled, cooldown.isActive = false, false
+Advance(1)
+Check(1, "Self", "?")
+assert(not ticker)
+cooldown.isEnabled, cooldown.isActive, cooldown.isOnGCD = true, true, false
+Cast("player", 1766)
+Fire("SPELL_UPDATE_COOLDOWN", 1766)
+cooldown = secret
+Advance(16)
+Check(1, "Self", "?")
+assert(not ticker, "an unreadable spell must not advertise estimated readiness or poll forever")
+cooldown = { isEnabled = true, isActive = false }
+Fire("SPELL_UPDATE_COOLDOWN")
+native = "native"
+
+-- A status can lag the end of a plain timer by a frame.
+cooldown = { isEnabled = true, isActive = true, startTime = now, duration = 15, modRate = 1 }
+Fire("SPELL_UPDATE_COOLDOWN", 1766)
+Advance(15)
+assert(ticker)
+cooldown.isActive = false
+Advance(1)
+Check(1, "Self", "Ready")
+assert(not ticker)
+cooldown = { isEnabled = true, isActive = true, startTime = now, duration = 15, modRate = 1.5 }
+Fire("SPELL_UPDATE_COOLDOWN", 1766)
+Check(1, "Self", "CD")
+cooldown.isActive = false
+Advance(10)
 Check(1, "Self", "Ready")
 assert(not ticker)
 
@@ -278,6 +359,12 @@ Fire("NAME_PLATE_UNIT_REMOVED", "nameplate2")
 Fire("UNIT_SPELLCAST_INTERRUPTED", "nameplate2", "mob2", 123, "Ice")
 deferred[1]()
 assert(Badge(plates.nameplate2).credit.text == "Ice")
+Advance(0.1)
+Fire("SPELLS_CHANGED")
+Fire("UNIT_PET", "party3")
+Fire("PLAYER_REGEN_ENABLED")
+assert(Badge(plates.nameplate2).credit.text == "Ice" and #deferred == 2,
+    "routine rebuilds must preserve the original credit and its expiry")
 deferred[2]()
 assert(not Badge(plates.nameplate2))
 plates.nameplate1.IsForbidden = nil
@@ -335,6 +422,80 @@ Fire("PLAYER_SPECIALIZATION_CHANGED", "party2")
 Check(3, "PetOwner", "?")
 assert(not ticker)
 
+-- An inspect can be the first notification of a different build.
+-- The old cached specialization cannot exclude a newly changed character.
+Fire("PLAYER_SPECIALIZATION_CHANGED", "party2")
+Check(3, "Healer", "?")
+people.party2[3] = 258
+Fire("INSPECT_READY", "Healer")
+Cast("party2", 15487)
+Check(3, "Healer", "~30")
+people.party2[3] = 257
+Fire("INSPECT_READY", "Healer")
+Check(3, "PetOwner", "?")
+assert(not ticker)
+people.party2 = { "Druid", "DRUID", 102 }
+Fire("GROUP_ROSTER_UPDATE")
+Cast("party2", 78675)
+people.party2[3] = 103
+Fire("INSPECT_READY", "Druid")
+Check(3, "Druid", "?")
+assert(bars[3].icon.texture == 106839 and not ticker)
+
+-- A hidden source can belong to any watched unit. Invalidate both a
+-- ready estimate and a running estimate without erasing its countdown.
+Cast("party2", 106839)
+Advance(16)
+Check(3, "Druid", "~Ready")
+Cast("party1", 57994)
+Cast(secret, secret, secret)
+Check(3, "Druid", "?")
+Check(2, "Different", "~30")
+Advance(31)
+Check(2, "Different", "?")
+
+-- The observed secondary interrupt explains the credit. An unmatched
+-- interruption later on must still retire the primary estimate.
+people.party2 = { "Tank", "WARRIOR", 73 }
+Fire("GROUP_ROSTER_UPDATE")
+Cast("party2", 6552)
+Advance(16)
+Check(3, "Tank", "~Ready")
+Cast("party2", 386071)
+Fire("UNIT_SPELLCAST_INTERRUPTED", "nameplate2", "mob", 123, "Tank")
+Check(3, "Tank", "~Ready")
+Check(4, "Tank", "~90")
+Advance(91)
+Fire("UNIT_SPELLCAST_INTERRUPTED", "nameplate2", "mob", 123, "Tank")
+Cast("party2", 386071)
+Check(3, "Tank", "~Ready")
+Check(4, "Tank", "~90")
+Advance(1)
+Fire("UNIT_SPELLCAST_INTERRUPTED", "nameplate2", "mob", 123, "Tank")
+Check(3, "Tank", "?")
+tracker.Reset()
+assert(not Badge(plates.nameplate2) and not ticker)
+
+-- Unlearning either interrupt must retire its row and pending checks.
+people.player = { "Self", "WARRIOR", 73 }
+known = { [6552] = true, [386071] = true }
+cooldown = { isEnabled = true, isActive = false }
+tracker.Refresh()
+Cast("player", 6552)
+Cast("player", 386071)
+cooldown = { isEnabled = true, isActive = true, startTime = secret, duration = secret }
+Fire("SPELL_UPDATE_COOLDOWN")
+Check(1, "Self", "CD")
+Check(2, "Self", "CD")
+known[386071] = nil
+Fire("PLAYER_TALENT_UPDATE")
+Check(1, "Self", "CD")
+Check(2, "Different", "?")
+known[6552] = nil
+Fire("SPELLS_CHANGED")
+Check(1, "Different", "?")
+assert(not ticker)
+
 -- A local pet uses the verified pet bank. Invalidating the pet must
 -- discard both the slot and the prior pet's cooldown.
 people.player, people.pet = { "Self", "WARLOCK", 266 }, { "Guard" }
@@ -348,10 +509,54 @@ end
 db.enabled = true
 tracker.Refresh()
 Check(1, "Self", "30")
-C_SpellBook.FindSpellBookSlotForSpell = function() return 4, 0 end
+local petDuration = "first pet cast"
+local petCooldown = { startTime = secret, duration = secret, isActive = true, isEnabled = true }
+C_SpellBook.GetSpellBookItemCooldown = function(index, bank)
+    assert(index == 4 and bank == 1)
+    return petCooldown
+end
+C_SpellBook.GetSpellBookItemCooldownDuration = function(index, bank, ignore)
+    assert(index == 4 and bank == 1 and ignore)
+    return petDuration
+end
+Fire("PET_BAR_UPDATE_COOLDOWN")
+Check(1, "Self", "CD")
+assert(bars[1].native == petDuration)
+petDuration = "another pet cast"
+Fire("PET_BAR_UPDATE_COOLDOWN")
+assert(bars[1].native == petDuration and ticker)
+petCooldown.isActive = false
+Advance(1)
+Check(1, "Self", "Ready")
+assert(not ticker and not bars[1].native)
+petCooldown.isActive = true
+Fire("PET_BAR_UPDATE_COOLDOWN")
+Check(1, "Self", "CD")
 people.pet = { "NewGuard" }
+petCooldown.isActive = false
+Advance(1)
+Check(1, "Self", "?")
+assert(not ticker and not bars[1].native, "a recycled pet slot must be rejected before the roster event")
+C_SpellBook.FindSpellBookSlotForSpell = function() return 4, 0 end
 Fire("UNIT_PET", "player")
 Check(1, "Self", "?")
+assert(not ticker and not bars[1].native)
+
+-- The command overrides are in the player spellbook. Sacrifice has no pet.
+known = {}
+C_SpellBook.IsSpellKnownOrInSpellBook = function(id) return id == override end
+for _, id in ipairs({ 119910, 119914, 132409 }) do
+    override, lastQuery = id, nil
+    if id == 132409 then people.pet = nil end
+    cooldown = { isEnabled = true, isActive = false }
+    Fire("SPELLS_CHANGED")
+    Check(1, "Self", "Ready")
+    assert(lastQuery == id)
+    cooldown = { isEnabled = true, isActive = true, startTime = now, duration = 24, modRate = 1 }
+    Fire("SPELL_UPDATE_COOLDOWN", id, 119898)
+    Check(1, "Self", "24")
+end
+override, C_SpellBook.IsSpellKnownOrInSpellBook = nil, nil
 db.enabled = false
 tracker.Refresh()
 assert(not ticker)
@@ -368,4 +573,55 @@ Cast("party1", 10414)
 Check(1, "Different", "~6")
 Advance(11)
 assert(not host.shown and not ticker)
+
+-- A short global cooldown can mask the end of Earth Shock. Keep checking
+-- even when the unknown row is hidden and the event-only GCD flag is stale.
+tracker.Reset()
+people.player = { "Self", "SHAMAN" }
+known = { [10414] = true }
+db.showPlayer, db.showReady = true, true
+cooldown = { isEnabled = true, isActive = true, isOnGCD = true, startTime = now, duration = 6, modRate = 1 }
+tracker.Refresh()
+Check(1, "Self", "6")
+cooldown = { isEnabled = true, isActive = true, startTime = now + 5, duration = 1.5, modRate = 1 }
+Advance(6)
+assert(not host.shown and ticker, "hidden global cooldown needs another check")
+cooldown = { isEnabled = true, isActive = false }
+Advance(1)
+Check(1, "Self", "Ready")
+assert(not ticker)
+
+-- A rebuild cannot distinguish a hidden GCD from an interrupt timer.
+cooldown = { isEnabled = true, isActive = true, isOnGCD = true, startTime = secret, duration = secret }
+Fire("GROUP_ROSTER_UPDATE")
+assert(not host.shown and ticker, "an ambiguous GCD must not produce a cooldown bar")
+cooldown.isActive = false
+Advance(2)
+Check(1, "Self", "Ready")
+assert(not ticker)
+
+-- Shield Bash and Pummel may both be learned. Keep the last known
+-- rank through unrelated rebuilds and follow the next observed switch.
+people.player = { "Self", "WARRIOR" }
+known = { [6552] = true, [1672] = true }
+tracker.Refresh()
+assert(lastQuery == 6552)
+Cast("player", 1672)
+cooldown = { isEnabled = true, isActive = true, startTime = now, duration = 12, modRate = 1 }
+Fire("SPELL_UPDATE_COOLDOWN", 1672)
+Check(1, "Self", "12")
+Fire("GROUP_ROSTER_UPDATE")
+assert(lastQuery == 1672 and bars[1].icon.texture == 72)
+Check(1, "Self", "12")
+cooldown = { isEnabled = true, isActive = true, startTime = now, duration = 10, modRate = 1 }
+Fire("SPELL_UPDATE_COOLDOWN", 6552)
+Cast("player", 6552)
+Check(1, "Self", "10")
+assert(lastQuery == 6552 and bars[1].icon.texture == 6552)
+cooldown.isActive = false
+Advance(11)
+Check(1, "Self", "Ready")
+assert(not ticker)
+local probes = ns.SafeCallStats()["secret-probe"]
+assert(not probes or probes.unexpected == 0, "unexpected error in a protected API read")
 print("OK: party interrupt observations, privacy, talents, roster, UI and profiles")
