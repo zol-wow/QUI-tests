@@ -6118,6 +6118,7 @@ return {
               width = 60
             },
             auras = {
+              automaticDebuffPriority = false,
               debuffBorderByType = false,
               enabled = true
             },
@@ -6542,6 +6543,7 @@ return {
               width = 60
             },
             auras = {
+              automaticDebuffPriority = false,
               debuffBorderByType = false,
               enabled = true
             },

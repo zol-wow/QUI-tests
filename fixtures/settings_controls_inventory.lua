@@ -1235,6 +1235,8 @@ dropdown||||all:All;mine:Only my auras;defensives:Defensives;important:Important
     ["control|auras|2|aurasGroupPage|Arcane Intellect (Mage)|||raidFrames|auras||||CreateFormCheckbox|checkbox"] = "checkbox|||||searchable",
     ["control|auras|2|aurasGroupPage|Aura Type|||raidFrames|auras||||CreateFormDropdown|dropdown"] = "dropdown||||HELPFUL:Buffs (Helpful);HARMFUL:Debuffs (Harmful)|searchable",
     ["control|auras|2|aurasGroupPage|Auto-Detect My Buff|||raidFrames|auras||||CreateFormCheckbox|checkbox"] = "checkbox|||||searchable",
+    ["control|auras|2|aurasGroupPage|Automatic Debuff Priority|profile.quiGroupFrames.party.auras|automaticDebuffPriority|partyFrames|auras||||CreateFormCheckbox|checkbox"] = "checkbox|||||searchable",
+    ["control|auras|2|aurasGroupPage|Automatic Debuff Priority|profile.quiGroupFrames.raid.auras|automaticDebuffPriority|raidFrames|auras||||CreateFormCheckbox|checkbox"] = "checkbox|||||searchable",
     ["control|auras|2|aurasGroupPage|Background Color|||raidFrames|auras||||CreateFormColorPicker|colorpicker"] = "colorpicker|||||searchable",
     ["control|auras|2|aurasGroupPage|Bar Color|||raidFrames|auras||||CreateFormColorPicker|colorpicker"] = "colorpicker|||||searchable",
     ["control|auras|2|aurasGroupPage|Battle Shout (Warrior)|||raidFrames|auras||||CreateFormCheckbox|checkbox"] = "checkbox|||||searchable",
@@ -1272,6 +1274,7 @@ dropdown||||all:All;mine:Only my auras;defensives:Defensives;important:Important
     ["control|auras|2|aurasGroupPage|Custom Tooltip Anchor|||raidFrames|auras||||CreateFormCheckbox|checkbox"] = "checkbox|||||searchable",
     ["control|auras|2|aurasGroupPage|Debuff Border by Type|profile.quiGroupFrames.party.auras|debuffBorderByType|partyFrames|auras||||CreateFormCheckbox|checkbox"] = "checkbox|||||searchable",
     ["control|auras|2|aurasGroupPage|Debuff Border by Type|profile.quiGroupFrames.raid.auras|debuffBorderByType|raidFrames|auras||||CreateFormCheckbox|checkbox"] = "checkbox|||||searchable",
+    ["control|auras|2|aurasGroupPage|Debuff Strip Priority|||raidFrames|auras||||CreateFormDropdown|dropdown"] = "dropdown||||1:1 (First);2:2;3:3;4:4 (Last);0:Independent|searchable",
     ["control|auras|2|aurasGroupPage|Delete|||partyFrames|auras||||CreateButton|action_button"] = "action_button|||||searchable",
     ["control|auras|2|aurasGroupPage|Delete|||raidFrames|auras||||CreateButton|action_button"] = "action_button|||||searchable",
     ["control|auras|2|aurasGroupPage|Disease Color|profile.quiGroupFrames.party.healer.cleanseGlow.colors|Disease|partyFrames|appearance||||CreateFormColorPicker|colorpicker"] = "colorpicker|||||searchable",
@@ -1406,7 +1409,7 @@ dropdown||||all:All;mine:Only my auras;defensives:Defensives;important:Important
     ["control|auras|2|aurasGroupPage|Unit Group|||raidFrames|||||CreateFormDropdown|dropdown"] = "dropdown||||party:Party;raid:Raid|searchable",
     ["control|auras|2|aurasGroupPage|Unit Group||||||||CreateFormDropdown|dropdown"] = "dropdown||||party:Party;raid:Raid|searchable",
     ["control|auras|2|aurasGroupPage|Use Class Colors|||raidFrames|auras||||CreateFormCheckbox|checkbox"] = "checkbox|||||searchable",
-    ["control|auras|2|aurasGroupPage|What to Show|||raidFrames|auras||||CreateFormDropdown|dropdown"] = "dropdown||||all:All;dispellable:Dispellable by me;crowdControl:Crowd control;important:Important;boss:Boss debuffs;roleBoss:Role-relevant boss debuffs;encounter:Encounter Debuffs;whitelist:Specific spells;custom:Custom…|searchable\
+    ["control|auras|2|aurasGroupPage|What to Show|||raidFrames|auras||||CreateFormDropdown|dropdown"] = "dropdown||||all:All;dispellable:Dispellable by me;crowdControl:Crowd control;important:Important;boss:Boss debuffs;roleBoss:Role-relevant boss debuffs;encounter:Encounter Debuffs;whitelist:Specific spells;bossMagic:Boss Magic debuffs;custom:Custom…|searchable\
 dropdown||||all:All;mine:Only my auras;defensives:Defensives;important:Important;purgeable:Purgeable;whitelist:Specific spells;custom:Custom…|searchable",
     ["control|auras|2|aurasGroupPage|X Offset|profile.quiGroupFrames.party.targetedSpells|offsetX|partyFrames|auras||||CreateFormSlider|slider"] = "slider|-100|100|1||searchable",
     ["control|auras|2|aurasGroupPage|X Offset|profile.quiGroupFrames.raid.targetedSpells|offsetX|raidFrames|auras||||CreateFormSlider|slider"] = "slider|-100|100|1||searchable",
@@ -3281,6 +3284,8 @@ dropdown||||all:All;mine:Only my auras;defensives:Defensives;important:Important
     ["control|group_frames|1|groupFramesPage|Aura Type|||raidFrames|auras||||CreateFormDropdown|dropdown"] = "dropdown||||HELPFUL:Buffs (Helpful);HARMFUL:Debuffs (Harmful)|searchable",
     ["control|group_frames|1|groupFramesPage|Auras|||partyFrames|general||||CreateFormToggle|toggle"] = "toggle|||||excluded:metadata",
     ["control|group_frames|1|groupFramesPage|Auto-Detect My Buff|||raidFrames|auras||||CreateFormCheckbox|checkbox"] = "checkbox|||||searchable",
+    ["control|group_frames|1|groupFramesPage|Automatic Debuff Priority|profile.quiGroupFrames.party.auras|automaticDebuffPriority|partyFrames|auras||||CreateFormCheckbox|checkbox"] = "checkbox|||||searchable",
+    ["control|group_frames|1|groupFramesPage|Automatic Debuff Priority|profile.quiGroupFrames.raid.auras|automaticDebuffPriority|raidFrames|auras||||CreateFormCheckbox|checkbox"] = "checkbox|||||searchable",
     ["control|group_frames|1|groupFramesPage|Background Color|profile.quiGroupFrames.party.general|defaultBgColor|partyFrames|appearance||||CreateFormColorPicker|colorpicker"] = "colorpicker|||||searchable",
     ["control|group_frames|1|groupFramesPage|Background Color|profile.quiGroupFrames.raid.general|defaultBgColor|raidFrames|appearance||||CreateFormColorPicker|colorpicker"] = "colorpicker|||||searchable",
     ["control|group_frames|1|groupFramesPage|Background Color|||raidFrames|auras||||CreateFormColorPicker|colorpicker"] = "colorpicker|||||searchable",
@@ -3368,6 +3373,7 @@ dropdown||||all:All;mine:Only my auras;defensives:Defensives;important:Important
     ["control|group_frames|1|groupFramesPage|Dark Mode|profile.quiGroupFrames.raid.general|darkMode|raidFrames|appearance||||CreateFormCheckbox|checkbox"] = "checkbox|||||searchable",
     ["control|group_frames|1|groupFramesPage|Debuff Border by Type|profile.quiGroupFrames.party.auras|debuffBorderByType|partyFrames|auras||||CreateFormCheckbox|checkbox"] = "checkbox|||||searchable",
     ["control|group_frames|1|groupFramesPage|Debuff Border by Type|profile.quiGroupFrames.raid.auras|debuffBorderByType|raidFrames|auras||||CreateFormCheckbox|checkbox"] = "checkbox|||||searchable",
+    ["control|group_frames|1|groupFramesPage|Debuff Strip Priority|||raidFrames|auras||||CreateFormDropdown|dropdown"] = "dropdown||||1:1 (First);2:2;3:3;4:4 (Last);0:Independent|searchable",
     ["control|group_frames|1|groupFramesPage|Delete|||partyFrames|auras||||CreateButton|action_button"] = "action_button|||||searchable",
     ["control|group_frames|1|groupFramesPage|Delete|||raidFrames|auras||||CreateButton|action_button"] = "action_button|||||searchable",
     ["control|group_frames|1|groupFramesPage|Disease Color|profile.quiGroupFrames.party.healer.cleanseGlow.colors|Disease|partyFrames|appearance||||CreateFormColorPicker|colorpicker"] = "colorpicker|||||searchable",
@@ -3795,7 +3801,7 @@ dropdown||||all:All;mine:Only my auras;defensives:Defensives;important:Important
     ["control|group_frames|1|groupFramesPage|Use Class Color|profile.quiGroupFrames.raid.name|nameTextUseClassColor|raidFrames|appearance||||CreateFormCheckbox|checkbox"] = "checkbox|||||searchable",
     ["control|group_frames|1|groupFramesPage|Use Power Type Color|profile.quiGroupFrames.party.power|powerBarUsePowerColor|partyFrames|appearance||||CreateFormCheckbox|checkbox"] = "checkbox|||||searchable",
     ["control|group_frames|1|groupFramesPage|Use Power Type Color|profile.quiGroupFrames.raid.power|powerBarUsePowerColor|raidFrames|appearance||||CreateFormCheckbox|checkbox"] = "checkbox|||||searchable",
-    ["control|group_frames|1|groupFramesPage|What to Show|||raidFrames|auras||||CreateFormDropdown|dropdown"] = "dropdown||||all:All;dispellable:Dispellable by me;crowdControl:Crowd control;important:Important;boss:Boss debuffs;roleBoss:Role-relevant boss debuffs;encounter:Encounter Debuffs;whitelist:Specific spells;custom:Custom…|searchable\
+    ["control|group_frames|1|groupFramesPage|What to Show|||raidFrames|auras||||CreateFormDropdown|dropdown"] = "dropdown||||all:All;dispellable:Dispellable by me;crowdControl:Crowd control;important:Important;boss:Boss debuffs;roleBoss:Role-relevant boss debuffs;encounter:Encounter Debuffs;whitelist:Specific spells;bossMagic:Boss Magic debuffs;custom:Custom…|searchable\
 dropdown||||all:All;mine:Only my auras;defensives:Defensives;important:Important;purgeable:Purgeable;whitelist:Specific spells;custom:Custom…|searchable",
     ["control|group_frames|1|groupFramesPage|Width|profile.quiGroupFrames.party.dimensions|partyWidth|partyFrames|layout||||CreateFormSlider|slider"] = "slider|80|400|1||searchable",
     ["control|group_frames|1|groupFramesPage|Width|profile.quiGroupFrames.raid.dimensions|largeRaidWidth|raidFrames|layout||||CreateFormSlider|slider"] = "slider|40|250|1||searchable",
