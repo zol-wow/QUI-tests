@@ -222,6 +222,22 @@ for _, forever in ipairs({ false, true }) do
         assert(gf.initialized and not db.party.enabled and db.raid.enabled)
         h:checkOwnership(false, true)
     end
+    local bosses = setup("GROUP", forever)
+    bosses.db.party.enabled, bosses.db.raid.enabled = false, false
+    bosses.db.friendlyBosses = { enabled = true }
+    local displayed = false
+    bosses.ns.QUI_GroupFrameFriendlyBosses = {
+        Configure = function() displayed = true end,
+        Teardown = function() displayed = false end,
+    }
+    bosses:event("ADDON_LOADED", "QUI")
+    bosses:flushTimers()
+    assert(bosses.gf.initialized and displayed and bosses:count() == 0)
+    bosses:checkOwnership(false, false)
+    bosses.db.friendlyBosses.enabled = false
+    bosses:change(false, false)
+    assert(not displayed and not bosses.gf.initialized)
+
     local cold = setup("GROUP", forever)
     cold.db.raid.enabled, cold.db.party.enabled = false, false
     cold:event("ADDON_LOADED", "QUI")
