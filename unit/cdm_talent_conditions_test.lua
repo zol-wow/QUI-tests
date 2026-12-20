@@ -312,6 +312,8 @@ nodes[1].activeEntry.entryID = 12
 Fire("TRAIT_CONFIG_LIST_UPDATED")
 Fire("SELECTED_LOADOUT_CHANGED")
 Fire("TRAIT_CONFIG_UPDATED", secret)
+Fire("TRAIT_CONFIG_UPDATED", config)
+Fire("PLAYER_TALENT_UPDATE")
 assert(rules.AllowsAlert(reloaded[2]) and #data:BuildSpellListFromOwned("essential") == 3)
 assert(#timers == 0 and scans == before + 1)
 combat = false

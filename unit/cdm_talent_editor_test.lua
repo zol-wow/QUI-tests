@@ -1,18 +1,25 @@
 -- Exercise the composer's real picker actions with minimal frame doubles.
 local combat, panel, picker = false
-local buttons = {}
+local buttons, timers = {}, {}
+local events, selected, scans = nil, 1, 0
+local choices = { 1, 2 }
 local function noop() end
 local function Frame(_, name)
     local f = {
         SetPoint = noop, SetSize = noop, SetWidth = noop, SetHeight = noop,
         SetFrameLevel = noop, SetFrameStrata = noop, SetClampedToScreen = noop,
-        SetTextColor = noop, SetJustifyH = noop, SetWordWrap = noop, EnableMouse = noop,
-        RegisterEvent = noop, SetScrollChild = noop, IsObjectType = noop, CreateFontString = Frame,
+        SetJustifyH = noop, SetWordWrap = noop, EnableMouse = noop,
+        SetScrollChild = noop, IsObjectType = noop, CreateFontString = Frame,
     }
     function f:SetText(text) self.text = text end
+    function f:SetTextColor(r, g) self.red, self.green = r, g end
+    function f:RegisterEvent(event)
+        if event == "TRAIT_CONFIG_UPDATED" then events = self end
+    end
     function f:SetScript(key, fn) self[key] = fn end
     function f:SetEnabled(value) self.enabled = value end
     function f:Show() self.shown = true end
+    function f:IsShown() return self.shown end
     function f:Hide()
         if self.shown and self.OnHide then self:OnHide() end
         self.shown = false
@@ -21,6 +28,10 @@ local function Frame(_, name)
     return f
 end
 _G.CreateFrame = Frame
+_G.C_Timer = { After = function(_, callback) timers[#timers + 1] = callback end }
+local function Drain()
+    while timers[1] do table.remove(timers, 1)() end
+end
 _G.InCombatLockdown = function() return combat end
 _G.UISpecialFrames = {}
 _G.tinsert = table.insert
@@ -29,7 +40,11 @@ _G.CopyTable = function(t)
     for k, v in pairs(t) do r[k] = v end
     return r
 end
-_G.C_ClassTalents = { GetActiveConfigID = function() return 1 end }
+_G.C_ClassTalents = { GetActiveConfigID = function()
+    assert(not combat)
+    scans = scans + 1
+    return 1
+end }
 _G.C_Traits = {
     GetConfigInfo = function() return { treeIDs = { 1 } } end,
     GetTreeNodes = function() return { 1, 2 } end,
@@ -38,7 +53,7 @@ _G.C_Traits = {
             -- The other spec repeats one visible spell and has one unique spell.
             return { isVisible = false, activeRank = 1, activeEntry = { entryID = 3 }, entryIDs = { 1, 3 } }
         end
-        return { activeRank = 1, activeEntry = { entryID = 1 }, entryIDs = { 1, 2 } }
+        return { activeRank = 1, activeEntry = { entryID = selected }, entryIDs = choices }
     end,
     GetEntryInfo = function(_, id) return { definitionID = id } end,
     GetDefinitionInfo = function(id) return { spellID = id * 100 } end,
@@ -46,6 +61,7 @@ _G.C_Traits = {
 _G.QUI = { GUI = {
     CreateButton = function(_, parent, label, _, _, fn)
         local button = Frame()
+        button.parent = parent
         button.click = fn
         buttons[label] = buttons[label] or {}
         table.insert(buttons[label], button)
@@ -85,6 +101,48 @@ local function Click(label, index)
     button.click()
 end
 local open = ns.CDMComposer.ShowTalentConditions
+-- No icon has evaluated a condition yet. A talent change must still update
+-- the open picker and its unsaved first rule, without rebuilding the HUD.
+_G.QUI_OnSpellDataChanged = function() error("unexpected runtime refresh") end
+open("utility", other, 2)
+picker:SetValue(100)
+Click("Require")
+local row = buttons.Remove[1].parent
+assert(row.label.green == 1 and picker.options[1].text:find("Selected"))
+selected = 2
+events:OnEvent("TRAIT_CONFIG_UPDATED", 1)
+events:OnEvent("PLAYER_TALENT_UPDATE")
+Drain()
+assert(scans == 2 and panel.shown and panel.draft[100] and picker.value == 100)
+assert(not picker.options[1].text:find("Selected") and picker.options[2].text:find("Selected"))
+assert(row.label.red == 1 and panel.status.text == "Hidden by talent conditions.")
+assert(not other.talentConditions)
+combat, selected = true, 1
+events:OnEvent("TRAIT_SUB_TREE_CHANGED", 31)
+Drain()
+assert(scans == 2)
+combat = false
+events:OnEvent("PLAYER_REGEN_ENABLED")
+Drain()
+assert(scans == 3 and row.label.green == 1 and panel.status.text == "Talent conditions met.")
+-- A click can beat the coalesced refresh. A removed option is no longer
+-- addable, even if it is still the dropdown's most recent selection.
+picker:SetValue(200)
+choices = { 1 }
+events:OnEvent("PLAYER_TALENT_UPDATE")
+Click("Exclude")
+assert(not picker.value and panel.draft[200] == nil and panel.draft[100])
+Drain()
+assert(#picker.options == 1 and panel.draft[100])
+choices = { 1, 2 }
+db.utility.ownedSpells[2] = { id = 22, type = "spell" }
+events:OnEvent("PLAYER_TALENT_UPDATE")
+Drain()
+assert(not panel.shown, "a replaced icon must not retain an editable draft")
+db.utility.ownedSpells[2] = other
+events:OnEvent("PLAYER_TALENT_UPDATE")
+assert(#timers == 0, "a closed editor must not keep scheduling refreshes")
+_G.QUI_OnSpellDataChanged = nil
 open("utility", first, 1)
 assert(#picker.options == 2 and picker.options[1].text:find("Talent 100", 1, true))
 Click("Exclude")
