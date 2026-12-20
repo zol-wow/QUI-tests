@@ -6082,6 +6082,24 @@ return {
         quiGroupFrames = {
           enabled = false,
           externalSkinning = false,
+          friendlyBosses = {
+            enabled = false,
+            fontSize = 12,
+            growDirection = "DOWN",
+            healthBarColor = {
+              [1] = 0.10000000000000001,
+              [2] = 0.65000000000000002,
+              [3] = 0.45000000000000001,
+              [4] = 1
+            },
+            height = 36,
+            position = {
+              offsetX = -280,
+              offsetY = 180
+            },
+            spacing = 2,
+            width = 180
+          },
           hiddenPlayers = "",
           iconSkin = "Default",
           party = {
