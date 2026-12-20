@@ -3,13 +3,13 @@
 local root = "QUI_GroupFrames/groupframes/"
 local function noop() end
 local function wipe(t) for k in pairs(t) do t[k] = nil end end
-local function loadPart(path, first, last, env)
+local function loadPart(path, first, last, env, tail, ...)
     local f = assert(io.open(path))
     local src = f:read("*a")
     f:close()
     local i = assert(src:find(first, 1, true))
     local j = assert(src:find(last, i, true))
-    setfenv(assert(loadstring(src:sub(i, j - 1))), env)()
+    return setfenv(assert(loadstring(src:sub(i, j - 1) .. (tail or ""))), env)(...)
 end
 local function ids(list)
     local out = {}
@@ -27,7 +27,7 @@ local function run(prefix)
         for _, name in ipairs({ "SetSize", "SetWidth", "SetHeight", "SetColorTexture", "ClearAllPoints",
             "SetAllPoints", "SetTexCoord", "SetStatusBarTexture", "SetStatusBarColor", "SetDrawEdge",
             "SetDrawBling", "SetBlendMode", "SetWordWrap", "SetAlpha", "SetFrameLevel",
-            "SetHideCountdownNumbers", "SetFont", "SetTextColor", "SetMouseMotionEnabled", "Clear" }) do
+            "SetHideCountdownNumbers", "SetFont", "SetTextColor", "SetMouseMotionEnabled", "SetFrameStrata", "Clear" }) do
             f[name] = noop
         end
         function f:SetParent(owner) self.parent = owner end
@@ -66,6 +66,16 @@ local function run(prefix)
     c.CROWD_CONTROL, d.CROWD_CONTROL, a.IMPORTANT = true, true, true
     local list = { e, b, d, a, c }
     local probes, scans, reads, opaqueFilter, opaqueScan = 0, 0, 0, false, false
+    local assist, secrecy, assistCalls = true, 0, 0
+    local anchors, registrations, failAt, rejectRemoval = {}, 0, nil, false
+    local function activeAnchors(unit)
+        local active = {}
+        for _, args in pairs(anchors) do
+            assert(args.parent.shown and args.unitToken == unit and not active[args.auraIndex])
+            active[args.auraIndex] = args.parent
+        end
+        return active
+    end
     local function get(_, id)
         assert(not restricted)
         for _, data in ipairs(list) do if data.auraInstanceID == id then return data end end
@@ -74,6 +84,7 @@ local function run(prefix)
         probes = probes + 1
         if opaqueFilter then return secret end
         local data = get(unit, id)
+        if data.isNameplateOnly and not filter:find("INCLUDE_NAME_PLATE_ONLY", 1, true) then return true end
         for token in filter:gmatch("[^|]+") do
             if token == "HELPFUL" then return true end
             if token ~= "HARMFUL" and token ~= "INCLUDE_NAME_PLATE_ONLY" then
@@ -88,6 +99,11 @@ local function run(prefix)
         C_Timer = { After = function(_, fn) after[#after + 1] = fn end },
         InCombatLockdown = function() return combat end,
         UnitIsConnected = function() return connected end,
+        UnitCanAssist = function(player, unit, immune, uninteractable)
+            assert(player == "player" and unit == "party1" and immune and uninteractable)
+            assistCalls = assistCalls + 1
+            return assist
+        end,
         GetUnitName = function(unit) if unit == "player" then return "Healer" end end,
         UnitClassBase = function() return "DRUID" end,
         RAID_CLASS_COLORS = { DRUID = { r = 1, g = 0.49, b = 0.04 } },
@@ -96,19 +112,39 @@ local function run(prefix)
         GetSpecialization = function() return 1 end, GetSpecializationInfo = function() return spec end,
         GetTime = function() return scans + reads + probes end,
         C_Secrets = { ShouldAurasBeSecret = function() return restricted end,
-            GetSpellAuraSecrecy = function() return 0 end },
+            GetSpellAuraSecrecy = function(sid)
+                assert(type(sid) == "number")
+                if sid == 57723 then return 0 end
+                return secrecy
+            end },
         C_UnitAuras = {
+            AddPrivateAuraAnchor = function(args)
+                assert(not restricted and args.isContainer == false)
+                assert(args.parent == args.iconInfo.iconAnchor.relativeTo)
+                assert(args.iconInfo.iconWidth == args.iconInfo.iconHeight and args.iconInfo.iconWidth > 0)
+                assert(args.showCooldownFrame and args.showCountdownNumbers)
+                if args.auraIndex == failAt then return nil end
+                registrations = registrations + 1
+                anchors[registrations] = args
+                return registrations
+            end,
+            RemovePrivateAuraAnchor = function(id)
+                assert(anchors[id], "unknown anchor removed")
+                anchors[id] = nil
+            end,
             GetUnitAuras = function(_, filter)
                 assert(not restricted, "restricted scan")
                 scans = scans + 1
-                if filter == "HARMFUL" then return opaqueScan and secret or list end
+                if filter == "HARMFUL" or filter == "HARMFUL|INCLUDE_NAME_PLATE_ONLY" then
+                    return opaqueScan and secret or list
+                end
                 return {}
             end,
             GetAuraDataByAuraInstanceID = function(unit, id) reads = reads + 1; return get(unit, id) end,
             IsAuraFilteredOutByInstanceID = filtered,
             GetAuraDuration = noop,
         },
-        AuraContainerUtil = {}, Enum = { SecrecyLevel = { NeverSecret = 0 } },
+        Enum = { SecrecyLevel = { NeverSecret = 0 } },
         AuraUtil = { IsPriorityDebuff = function(sid) return sid == 100 end },
     }, { __index = _G })
     env._G = env
@@ -128,8 +164,11 @@ local function run(prefix)
     local path = prefix .. "/framexml/Interface/AddOns/"
     loadPart(path .. "Blizzard_FrameXMLUtil/AuraUtil.lua", "local function IsAuraFromPlayer",
         "AuraUtil.AuraFilters =", env)
+    -- The container utilities live in the secure environment. Use the pinned
+    -- policy as an independent oracle without exposing it to addon code.
+    local native = setmetatable({ AuraContainerUtil = {} }, { __index = env })
     loadPart(path .. "Blizzard_AuraContainer/Blizzard_AuraContainerUtil.lua",
-        "function AuraContainerUtil.CanApplyIdentityCandidateFilters", "local AuraContainerSortComparators", env)
+        "function AuraContainerUtil.CanApplyIdentityCandidateFilters", "local AuraContainerSortComparators", native)
     local db = { party = { auras = { enabled = true, elementsSeeded = true, elements = {} } } }
     local host = newFrame("Frame")
     host.unit = "party1"
@@ -149,7 +188,10 @@ local function run(prefix)
         AuraEvents = { Subscribe = function(_, name, fn) assert(name == "roster"); subscribed = fn end },
         QUI_GroupFrames = { initialized = true, GetFrameUnit = function(f) return f.unit end,
             unitFrameMap = { party1 = { host } } },
-        SafeCall = function(_, fn, ...) return true, fn(...) end,
+        SafeCall = function(_, fn, ...)
+            if rejectRemoval and fn == env.C_UnitAuras.RemovePrivateAuraAnchor then return false end
+            return true, fn(...)
+        end,
         SafeCallMethodIfPresent = function(_, obj, key, ...)
             if obj[key] then return true, obj[key](obj, ...) end
         end,
@@ -181,10 +223,10 @@ local function run(prefix)
         assert(ids(plan[2].matches) == two, "second got " .. ids(plan[2].matches))
         assert(ids(plan[3].matches) == three, "last got " .. ids(plan[3].matches))
     end
-    local function fire(event)
+    local function fire(event, unit)
         local f = assert(callbacks[event])
-        f.OnEvent(f, event)
-        table.remove(after, 1)()
+        f.OnEvent(f, event, unit)
+        if #after > 0 then table.remove(after, 1)() end
     end
     local plan = P.Compile(bucket)
     assert(P.Assign(plan, list, host.unit))
@@ -192,7 +234,7 @@ local function run(prefix)
     assert(bucket[1] == rest and plan[1].index == 3 and rest.debuffPriority == nil)
     assert(P.Rank({ debuffPriority = "bad" }) == 4)
     for _, data in ipairs(list) do
-        assert(env.AuraContainerUtil.DoesAuraPassCandidateFilters(host.unit, data, plan[1].candidates)
+        assert(native.AuraContainerUtil.DoesAuraPassCandidateFilters(host.unit, data, plan[1].candidates)
             == (data == a or data == b))
     end
     high.blacklist[100], middle.dispelFilterMode, middle.dispelTypes = true, "exclude", { Curse = true }
@@ -224,37 +266,132 @@ local function run(prefix)
     multi.filterMode, multi.whitelist, multi.blacklist = "whitelist", { [300] = true, [400] = true }, { [300] = true }
     plan = P.Compile({ multi, last })
     assert(P.Assign(plan, list, host.unit) and ids(plan[1].matches) == "4")
-    local identity = env.AuraContainerUtil.CanApplyIdentityCandidateFilters
-    env.AuraContainerUtil.CanApplyIdentityCandidateFilters = function() return false end
+    assert(assistCalls == 0, "never-secret spells should not need a reaction probe")
+    secrecy = 1
     assert(P.Assign(plan, list, host.unit) and ids(plan[1].matches) == "")
-    env.AuraContainerUtil.CanApplyIdentityCandidateFilters = function() return secret end
+    assert(not native.AuraContainerUtil.DoesAuraPassCandidateFilters(host.unit, d, plan[1].candidates))
+    assist = false
+    assert(P.Assign(plan, list, host.unit) and ids(plan[1].matches) == "4")
+    assert(native.AuraContainerUtil.DoesAuraPassCandidateFilters(host.unit, d, plan[1].candidates))
+    assist = secret
     assert(not P.Assign(plan, list, host.unit))
-    env.AuraContainerUtil.CanApplyIdentityCandidateFilters = identity
+    secrecy, assist = secret, true
+    assert(not P.Assign(plan, list, host.unit))
+    secrecy = 1
+    local encounter = strip(1, 0)
+    E.ApplyWhatToShow(encounter, "encounter")
+    encounter.blacklist[100] = true
+    local encounterPlan = P.Compile({ encounter, last })
+    local oldSpell = e.spellId
+    e.spellId = 57723
+    assert(P.Assign(encounterPlan, list, host.unit))
+    assert(ids(encounterPlan[1].matches) == "1,2,3,4" and ids(encounterPlan[2].matches) == "5")
+    e.spellId, secrecy = oldSpell, 0
     assert(not P.Assign(plan, { secret }, host.unit))
     assert(not P.Assign(plan, { { denied = true } }, host.unit))
-    for _, key in ipairs({ "spellId", "auraInstanceID", "dispelName", "duration", "isBossAura", "icon" }) do
+    for _, key in ipairs({ "spellId", "auraInstanceID", "dispelName", "duration", "isBossAura", "icon",
+        "applications", "sourceUnit", "isPrivate" }) do
         local old = a[key]
         a[key] = secret
         assert(not P.Assign(plan, list, host.unit), key)
         a[key] = old
     end
+    a.isPrivate = true
+    assert(not P.Assign(plan, list, host.unit))
+    a.isPrivate = nil
+    local important = strip(1, 1)
+    important.sortRule = "IMPORTANT_ONLY"
+    local importantPlan = P.Compile({ important, last }, host.unit)
+    env.C_Spell = { IsSpellImportant = function() return secret end }
+    assert(not P.Assign(importantPlan, list, host.unit), "opaque importance reached the comparator")
+    env.C_Spell.IsSpellImportant = function(id) return id == 400 end
+    assert(P.Assign(importantPlan, list, host.unit) and ids(importantPlan[1].matches) == "4")
 
     gfa.UpdateStripContainers(host)
     local pool = host._quiAuraContainers
     assert(not host._quiDebuffPriority and pool[1].shown and pool[2].shown and pool[3].shown)
+    assert(registrations == 0)
     auras.automaticDebuffPriority = true
     b.sourceUnit = "player"
     middle.casterName = { useClassColors = true }
     middle.dispelColors = { Magic = { r = 0.25, g = 0.5, b = 1 } }
     ns.QUI_GroupFrameAuraBorderCurve = function() return true end
+    local register = env.C_UnitAuras.AddPrivateAuraAnchor
+    env.C_UnitAuras.AddPrivateAuraAnchor = nil
+    gfa.UpdateStripContainers(host)
+    assert(pool[1].shown and pool[2].shown and pool[3].shown and not next(anchors))
+    env.C_UnitAuras.AddPrivateAuraAnchor = register
+    failAt = 2
+    gfa.UpdateStripContainers(host)
+    assert(pool[1].shown and pool[2].shown and pool[3].shown and not next(anchors),
+        "partial private coverage must roll back before replacing any strip")
+    failAt = nil
     gfa.UpdateStripContainers(host)
     check(host._quiDebuffPriority, "1", "2,3", "4,5")
     assert(not pool[1].shown and not pool[2].shown and pool[3].shown)
     assert(pool[3].groups[1].candidateFilters.isBossAura and pool[3].groups[1].candidateFilters.includeDispelTypes.Magic)
     assert(pool[2].groups[1].filter == "HARMFUL|RAID")
     local function icons(s) return assert(host._quiAuraRender[s.id]).icons end
+    local function expectPoint(icon, corner, target, x, y)
+        local point = icon.anchor
+        assert(point[1] == corner and point[3] == target and point[4] == x and point[5] == y,
+            ("got %s -> %s (%s,%s)"):format(point[1], point[3], point[4], point[5]))
+    end
+    local private = activeAnchors(host.unit)
+    assert(#private == 5, "one private display per unit frame, independent of the number of replacements")
+    expectPoint(private[1], "BOTTOMRIGHT", "BOTTOMRIGHT", -32, 0)
+    local before = registrations
+    gfa:RenderFrame(host)
+    assert(registrations == before, "unchanged update re-registered private anchors")
+    local saved = list
+    list = { d, e }
+    subscribed(host.unit, { isFullUpdate = true })
+    assert(pool[1].shown and pool[2].shown and pool[3].shown and not next(anchors))
+    list = saved
+    subscribed(host.unit, { isFullUpdate = true })
+    assert(#activeAnchors(host.unit) == 5)
+    assert(not gfa.ApplyAuraDelta(host.unit, { addedAuras = { secret } }, true))
+    assert(not gfa.ApplyAuraDelta(host.unit, { addedAuras = { { auraInstanceID = secret } } }, true))
+    assert(not gfa.ApplyAuraDelta(host.unit, { updatedAuraInstanceIDs = { secret } }, true))
+    assert(not gfa.ApplyAuraDelta(host.unit, { removedAuraInstanceIDs = { secret } }, true))
+    rest.growDirection, rest.iconsPerRow = "CENTER", 1
+    gfa.UpdateStripContainers(host)
+    expectPoint(icons(rest)[1], "BOTTOMLEFT", "BOTTOMRIGHT", -7, -15)
+    expectPoint(icons(rest)[2], "BOTTOMLEFT", "BOTTOMRIGHT", -7, 1)
+    rest.growDirection, rest.iconsPerRow = "LEFT", 0
+    gfa.UpdateStripContainers(host)
     assert(icons(middle)[1]._auraInstanceID == 2 and icons(rest)[1].icon.tex == d.icon)
     assert(icons(middle)[1]._stripCaster.text == "Healer" and icons(middle)[1].border[1] == 0.25)
+    high.blacklist[100], secrecy = true, 1
+    gfa.UpdateStripContainers(host)
+    check(host._quiDebuffPriority, "1", "2,3", "4,5")
+    local sameReaction = probes
+    fire("UNIT_FLAGS", "player")
+    assert(probes == sameReaction, "an unchanged reaction re-filtered the roster")
+    assist = false
+    fire("UNIT_FACTION", host.unit)
+    check(host._quiDebuffPriority, "", "1,2", "3,4,5")
+    assist = secret
+    fire("UNIT_FLAGS", "player")
+    assert(pool[1].shown and pool[2].shown and pool[3].shown)
+    assist = true
+    fire("UNIT_FACTION", "player")
+    check(host._quiDebuffPriority, "1", "2,3", "4,5")
+    high.blacklist[100], secrecy = nil, 0
+    gfa.UpdateStripContainers(host)
+    local hidden = aura(0, 800, nil, false, false)
+    hidden.isNameplateOnly = true
+    list[6] = hidden
+    subscribed(host.unit, { addedAuras = { hidden } })
+    check(host._quiDebuffPriority, "1", "2,3", "4,5")
+    rest.nameplateOnly = true
+    gfa.UpdateStripContainers(host)
+    check(host._quiDebuffPriority, "1", "2,3", "0,4,5")
+    rest.nameplateOnly = false
+    gfa.UpdateStripContainers(host)
+    check(host._quiDebuffPriority, "1", "2,3", "4,5")
+    list[6] = nil
+    subscribed(host.unit, { removedAuraInstanceIDs = { 0 } })
     local previousScans = scans
     a = aura(1, 100, "Magic", false, true)
     list[4] = a
@@ -266,9 +403,15 @@ local function run(prefix)
     local f = aura(6, 600, "Disease", false, true)
     a = aura(1, 100, "Magic", true, true)
     list[4], list[6] = a, f
+    rest.growDirection, rest.iconsPerRow, rest.rowSpacing, rest.anchor = "CENTER", 2, 6, "TOP"
     subscribed(host.unit, { addedAuras = { f }, updatedAuraInstanceIDs = { 1 } })
     assert(reads == 2 and scans == previousScans)
     check(host._quiDebuffPriority, "1", "2,3", "4,5,6")
+    expectPoint(icons(rest)[1], "TOPLEFT", "TOP", -15, 17)
+    expectPoint(icons(rest)[2], "TOPLEFT", "TOP", 1, 17)
+    expectPoint(icons(rest)[3], "TOPLEFT", "TOP", -15, -3)
+    expectPoint(activeAnchors(host.unit)[1], "TOPLEFT", "TOP", 1, -3)
+    rest.growDirection, rest.iconsPerRow, rest.rowSpacing, rest.anchor = "LEFT", 0, nil, "BOTTOMRIGHT"
     table.remove(list, 4)
     subscribed(host.unit, { removedAuraInstanceIDs = { 1 } })
     check(host._quiDebuffPriority, "2", "3,6", "4,5")
@@ -288,16 +431,30 @@ local function run(prefix)
     opaqueFilter = true
     subscribed(host.unit, { isFullUpdate = true })
     assert(pool[1].shown and pool[2].shown and pool[3].shown, "unreadable match must retain native strips")
+    assert(not next(anchors))
     opaqueFilter = false
     subscribed(host.unit, { isFullUpdate = true })
     assert(not pool[1].shown)
     restricted, combat = true, true
+    rejectRemoval = prefix == "tests/clients/forever"
     fire("ADDON_RESTRICTION_STATE_CHANGED")
     assert(pool[1].shown and pool[2].shown and pool[3].shown and not host._quiAuraRender[rest.id])
+    assert(not private[1].shown, "private backup survived native restoration")
+    if rejectRemoval then
+        assert(next(anchors))
+        for _, args in pairs(anchors) do assert(not args.parent.shown) end
+    else
+        assert(not next(anchors))
+    end
     assert(not gfa.unitAuraCache.party1.hasFullScan)
     local frozen = setmetatable({}, { __index = function() error("read frozen cache") end })
     gfa.RenderFrameElements(host, frozen)
     restricted, combat = false, false
+    if rejectRemoval then
+        rejectRemoval = false
+        fire("PLAYER_REGEN_ENABLED")
+        assert(not next(anchors), "blocked private anchor removal was not retried")
+    end
     gfa:RenderFrame(host)
     assert(pool[1].shown, "stale cache used after lift")
     subscribed(host.unit, { isFullUpdate = true })
@@ -329,7 +486,7 @@ local function run(prefix)
     auras.elements["*"] = bucket
     connected = false
     gfa.UpdateStripContainers(host)
-    assert(not host._quiDebuffPriority and not pool[1].shown)
+    assert(not host._quiDebuffPriority and not pool[1].shown and not next(anchors))
     connected, role = true, "TANK"
     E.EnableSpecOverride(auras, spec)
     local override = auras.elements[spec]
@@ -345,12 +502,13 @@ local function run(prefix)
     db.raid = { auras = { enabled = true, elementsSeeded = true, elements = { ["*"] = bucket } } }
     host._isRaid, host.unit = true, "raid1"
     gfa.UpdateStripContainers(host)
-    assert(not host._quiDebuffPriority and pool[1].shown and pool[1].unit == "raid1")
+    assert(not host._quiDebuffPriority and pool[1].shown and pool[1].unit == "raid1" and not next(anchors))
     db.raid.auras.automaticDebuffPriority = true
     gfa.UpdateStripContainers(host)
     assert(host._quiDebuffPriority.unit == "raid1" and not pool[1].shown)
+    assert(#activeAnchors("raid1") == 5)
     gfa.DisableStripContainers(host)
-    assert(not host._quiDebuffPriority and not pool[1].shown and not pool[2].shown)
+    assert(not host._quiDebuffPriority and not pool[1].shown and not pool[2].shown and not next(anchors))
     load(root .. "settings/group_frames_preview_driver.lua")
     local preview = ns.QUI_GroupFramesPreview
     local opts
@@ -366,6 +524,59 @@ local function run(prefix)
     auras.automaticDebuffPriority = false
     preview._RenderFrameAuras({}, { role = "TANK" }, auras, 0)
     assert(opts.icon(middle, 1) == nil)
+
+    -- Render both actual previews, with a nonzero power bar. The native
+    -- strips pin directly to the host, including at a bottom anchor.
+    local specific, overflow = strip(1, 3), strip(2, 3)
+    E.ApplyWhatToShow(specific, "whitelist")
+    E.ApplyWhatToShow(overflow, "whitelist")
+    specific.whitelist = { [3001] = true, [57723] = true, [25771] = true, [80354] = true }
+    specific.blacklist[3001] = true
+    overflow.whitelist = { [57723] = true, [3001] = true }
+    specific.growDirection, specific.iconsPerRow, specific.rowSpacing = "CENTER", 2, 6
+    specific.onlyMine = true
+    specific.dispelFilterMode, specific.dispelTypes = "include", { Poison = true }
+    auras.automaticDebuffPriority, auras.elements["*"] = true, { specific, overflow }
+    env.C_Spell = { GetSpellTexture = function(sid)
+        if sid == 3001 then return secret end
+        return sid + 100000
+    end }
+    local selected = P.Preview(auras.elements["*"])
+    assert(#selected[specific] == 3 and selected[specific][1].dispelName == "Poison")
+    assert(#selected[overflow] == 1 and selected[overflow][1].spellId == 3001)
+    assert(type(selected[overflow][1].icon) == "number", "unreadable texture needs a placeholder")
+    specific.maxIcons = 1
+    assert(#P.Preview(auras.elements["*"])[overflow] == 2, "whitelist overlap lost overflow")
+    specific.maxIcons = 3
+    env.C_Spell.GetSpellName = function(sid)
+        if sid == 3001 then return secret end
+        return sid == 80354 and "A" or "Z"
+    end
+    specific.sortRule = "NAME_ONLY"
+    assert(P.Preview(auras.elements["*"])[specific][1].spellId == 80354)
+    specific.sortRule = "INDEX"
+    ns.AuraPreview = nil
+    load("core/aura_preview.lua")
+    local settingsHost = { _bottomPad = 9 }
+    preview._RenderFrameAuras(settingsHost, { role = "TANK" }, auras, 0)
+    local renderEdit = loadPart(root .. "groupframes_editmode.lua", "local GetSpecialization =",
+        "local function CreateTestFrame(", env, [[
+        return function(frame, db)
+            RecycleStart(frame)
+            RenderAuraElementsPreview(frame, db, 20, 9, 1, nil, "party", "TANK", false)
+            RecycleFinish()
+            return frame._quiRecycle
+        end]], "QUI", ns)
+    local edit = renderEdit({}, auras)
+    for i, tex in ipairs({ 125771, 157723, 180354 }) do
+        assert(settingsHost._quiAuraPreview[i]._tex.tex == tex and edit.textures[i].tex == tex)
+    end
+    for _, frames in ipairs({ settingsHost._quiAuraPreview, edit.backdropFrames }) do
+        assert(#frames == 4)
+        expectPoint(frames[1], "BOTTOMLEFT", "BOTTOMRIGHT", -15, -17)
+        expectPoint(frames[2], "BOTTOMLEFT", "BOTTOMRIGHT", 1, -17)
+        expectPoint(frames[3], "BOTTOMLEFT", "BOTTOMRIGHT", -15, 3)
+    end
     print("OK: group frame debuff priority - " .. prefix)
 end
 run("tests")
