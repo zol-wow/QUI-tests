@@ -46,7 +46,7 @@ local function runFor(containerKey)
         buildBuffLayout = function(_, icons)
             local p = {}
             for i = 1, #icons do
-                p[i] = { icon = icons[i], x = i, y = -i, w = 30, h = 20, rowConfig = { size = 30 } }
+                p[i] = { icon = icons[i], x = i, y = -i, w = 30, h = 20, rowConfig = { size = 30, rowNum = 2 } }
             end
             return { placements = p, metrics = { iconWidth = 30, totalHeight = 20 } }
         end,
@@ -68,6 +68,8 @@ for _, key in ipairs({ "buff", "essential", "utility" }) do
     -- CRITICAL: the direct-anchored live frame resolves to its curated entry.
     assert(runtime:GetEntryForFrame(liveFrame) == entry,
         key .. ": direct-anchored live frame MUST be registered in _entryByFrame (proc-glow/keybinds)")
+    assert(runtime:GetRowForFrame(liveFrame) == 2 and entry._assignedRow == 1,
+        "picking must follow the rendered row without rewriting the preferred row")
     -- And it appears in the per-container re-anchored frame list.
     local reFrames = runtime:GetReanchoredFrames(key)
     assert(type(reFrames) == "table" and #reFrames == 1 and reFrames[1] == liveFrame,
@@ -82,6 +84,8 @@ for _, key in ipairs({ "buff", "essential", "utility" }) do
     runtime:RefreshContainer(key)
     assert(#runtime:GetReanchoredFrames(key) == 1, key .. ": registry rebuilt, not accumulated")
     assert(runtime:GetEntryForFrame(liveFrame) == entry, key .. ": mapping stable across refresh")
+    runtime:ClearContainerRegistry(key)
+    assert(runtime:GetRowForFrame(liveFrame) == nil, "released frames must forget their layout row")
 end
 
 do
