@@ -169,6 +169,36 @@ state(true, true)
 click(redo)
 assert(general.healthBarColor[1] == 0.4)
 
+-- A panel hide can be declined. Setting up the second picker replaces
+-- the live callbacks without an intervening OnHide in that case.
+do
+    local hide = _G.HideUIPanel
+    _G.HideUIPanel = function(frame) assert(frame == picker) end
+    general.defaultBgColor = { 0.1, 0, 0, 1 }
+    local function previewColor(key, red)
+        click(widget(general, key).swatch)
+        flush()
+        picker:Show()
+        picker.red = red
+        picker.info.swatchFunc()
+    end
+    previewColor("healthBarColor", 0.6)
+    previewColor("defaultBgColor", 0.3)
+    picker:Hide()
+    fire(picker, "OnHide")
+    flush()
+    assert(general.healthBarColor[1] == 0.6 and general.defaultBgColor[1] == 0.3)
+    click(undo)
+    assert(general.healthBarColor[1] == 0.6 and general.defaultBgColor[1] == 0.1)
+    click(undo)
+    assert(general.healthBarColor[1] == 0.4, "replacing a visible picker lost the first color edit")
+    click(redo)
+    assert(general.healthBarColor[1] == 0.6 and general.defaultBgColor[1] == 0.1)
+    click(redo)
+    assert(general.defaultBgColor[1] == 0.3)
+    _G.HideUIPanel = hide
+end
+
 -- Copy All is one action targeting the destination. The source and a
 -- subsequent unrelated field on the destination must both survive.
 surface.SetActiveTab("general")
