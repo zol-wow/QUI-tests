@@ -599,7 +599,7 @@ do
     surface.SetActiveTab("general")
     local from = { id = "from", mode = "tracked", displayType = "healthTint", spells = { 774 } }
     local to = { id = "to", mode = "tracked", displayType = "healthTint", spells = { 8936 },
-        showWhenMissing = true, healthTint = { animation = "pulse" } }
+        auraType = "HELPFUL", showWhenMissing = true, healthTint = { animation = "pulse" } }
     root.party.auras.elements = { ["*"] = { from } }
     local square = { id = "square", mode = "tracked", displayType = "square", spells = { 17 } }
     root.raid.auras.elements = { ["*"] = { to, square } }
@@ -612,7 +612,7 @@ do
     click(undo)
     assert(to.spells[1] == 8936 and to.healthTint.animation == "pulse", "customized tint was lost")
     local restoredSquare = root.raid.auras.elements["*"][2]
-    assert(not to.color and not restoredSquare.color, "copy must preserve implicit white displays")
+    assert(not to.color and not restoredSquare.color, "copy must preserve implicit display colors")
     click(redo)
     assert(to.spells[1] == 774 and not to.healthTint.animation and not from.healthTint)
 end
