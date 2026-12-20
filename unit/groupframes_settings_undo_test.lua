@@ -103,6 +103,24 @@ local function drag(control, ...)
     end
     fire(slider, "OnMouseUp")
 end
+-- Closing the window during a drag may suppress the mouse release.
+-- Reusing the cached control must start a fresh gesture.
+do
+    local control = widget(party, "spacing")
+    local slider = control.slider
+    fire(slider, "OnMouseDown")
+    slider:SetValue(6)
+    fire(slider, "OnValueChanged", 6, true)
+    fire(slider, "OnHide")
+    control:SetValue(7)
+    drag(control, 9)
+    click(undo)
+    assert(party.spacing == 7)
+    click(undo)
+    assert(party.spacing == 6)
+    click(undo)
+    assert(party.spacing == 2 and party.showSolo)
+end
 drag(widget(party, "spacing"), 3, 5, 6)
 drag(widget(party, "spacing"), 7, 9)
 party.otherSetting = 42
@@ -156,18 +174,48 @@ assert(general.healthBarColor[1] == 0.4)
 surface.SetActiveTab("general")
 local confirmation
 function GUI:ShowConfirmation(options) confirmation = options end
+-- Unopened tabs still have implicit layout, glow and aura defaults.
+-- The target uses its own default strips when the source has never seeded.
+local glow = { colors = {}, color = { 0.1, 1, 0.1, 0.7 } }
+root.raid.healer = { cleanseGlow = glow, dispelOverlay = { colors = { Magic = { 0.3, 0.5, 1, 1 } } } }
+local sourceGlow = root.party.healer.cleanseGlow
+sourceGlow.colors.Magic, sourceGlow.opacity = { 1, 0, 0, 1 }, 0.4
+raid.orientation = nil
+root.raid.spotlight = { growDirection = "LEFT" }
+root.party.spotlight = { filterMode = "NAME", orientation = "VERTICAL", growDirection = "DOWN" }
+root.party.auras = { enabled = true }
+root.raid.auras = { enabled = true }
+local auras = root.raid.auras
+ns.QUI_GroupFramesAuraModel.EnsureSeeded(auras, "raid")
+local strips = auras.elements["*"]
+strips[1].iconSize = 31
 click(assert(buttons["Copy All: Party -> Raid"]))
 assert(confirmation and confirmation.onAccept)
 confirmation.onAccept()
 assert(root.raid.layout == raid and raid.spacing == party.spacing)
 raid.unrelated = "preserve"
 party.spacing = 10
+surface.SetContextMode("raid")
+surface.SetActiveTab("auras")
+assert(auras.elements["*"][1].iconSize == 16 and not auras.elements["*"][3].enabled)
+assert(not root.party.auras.elements)
 click(undo)
+assert(auras.elements["*"] == strips and strips[1].iconSize == 31)
+surface.SetActiveTab("layout")
+assert(raid.orientation == "VERTICAL")
+assert(root.raid.spotlight.filterMode == "ROLE" and root.raid.spotlight.orientation == "HORIZONTAL")
+surface.SetActiveTab("appearance")
+local magic = glow.colors.Magic
+assert(magic[1] == 0.3 and glow.opacity == 0.7)
+assert(sourceGlow.colors.Magic[1] == 1 and sourceGlow.opacity == 0.4)
 assert(surface.GetContextMode() == "raid" and preview == "raid")
 assert(root.raid.layout == raid and raid.spacing == 5 and raid.unrelated == "preserve")
 assert(party.spacing == 10)
 click(redo)
 assert(raid.spacing == 6 and party.spacing == 10)
+assert(raid.orientation == "HORIZONTAL" and root.raid.spotlight.filterMode == "NAME")
+assert(glow.colors.Magic == magic and magic[1] == 1 and glow.opacity == 0.4)
+assert(auras.elements["*"] == strips and strips[1].iconSize == 16)
 surface.SetActiveTab("layout")
 widget(raid, "groupBy"):SetValue("NONE")
 assert(widget(raid, "unitsPerFlat"))
@@ -237,6 +285,77 @@ party.spacing = 7
 click(undo)
 assert(party.spacing == 7, "an external edit supersedes an obsolete step")
 state(false, false)
+
+-- Hiding a slider must not claim a later external change as part of the drag.
+do
+    surface.InvalidateTabBodies(true)
+    spacing = widget(party, "spacing")
+    local slider = spacing.slider
+    fire(slider, "OnMouseDown")
+    slider:SetValue(6)
+    fire(slider, "OnValueChanged", 6, true)
+    party.spacing = 4
+    fire(slider, "OnHide")
+    assert(party.spacing == 4)
+    state(false, false)
+end
+
+-- An external write can match the value of an earlier step. Skip all
+-- conflicting steps, including those below an unrelated edit, in both directions.
+do
+    local function toggleSolo() click(widget(party, "showSolo").track) end
+    local solo = party.showSolo
+    spacing:SetValue(5)
+    toggleSolo()
+    spacing:SetValue(8)
+    party.spacing = 5
+    click(undo)
+    assert(party.spacing == 5 and party.showSolo == solo)
+    state(false, true)
+    click(redo)
+    state(true, false)
+    click(undo)
+    assert(party.spacing == 5 and party.showSolo == solo)
+    spacing = widget(party, "spacing")
+    spacing:SetValue(6)
+    spacing:SetValue(7)
+    toggleSolo()
+    click(undo)
+    click(undo)
+    click(undo)
+    assert(party.spacing == 5 and party.showSolo == solo)
+    party.spacing = 6
+    click(redo)
+    assert(party.spacing == 6 and party.showSolo ~= solo)
+    state(true, false)
+    click(undo)
+    assert(party.spacing == 6 and party.showSolo == solo)
+    party.spacing = 7
+end
+
+-- A replacement and a nested edit overlap in either order. The external
+-- value matches the old step, but must survive every subsequent click.
+do
+    local edit = history.BucketEditor("party", "*")
+    local elements = {}
+    root.party.auras.elements = elements
+    local function change(write)
+        local finish = assert(edit())
+        write()
+        finish()
+    end
+    local originalBucket = { { enabled = true } }
+    change(function() elements["*"] = originalBucket end)
+    change(function() originalBucket[1].enabled = false end)
+    originalBucket[1].enabled = true
+    assert(not history.Replay(false) and elements["*"] == originalBucket)
+    state(false, false)
+    change(function() originalBucket[1].enabled = false end)
+    change(function() elements["*"] = nil end)
+    elements["*"] = originalBucket
+    assert(not history.Replay(false) and not originalBucket[1].enabled)
+    state(false, false)
+end
 local names = widget(root, "hiddenPlayers")
 names.editBox:SetText("Example")
 fire(names.editBox, "OnEnterPressed")
@@ -305,10 +424,8 @@ assert(pins:Pin(path, { kind = "slider", value = 200 }))
 assert(pins:IsPinned(path))
 click(undo)
 assert(boss.width == 200 and pins:GetEntry(path).value == 200)
-state(true, false)
-click(undo)
-assert(boss.position.offsetX == -280 and boss.width == 200)
-state(true, true)
+assert(boss.position.offsetX == -280, "one click must skip the pinned edit")
+state(false, true)
 
 -- Changing a sort option materializes the implicit role order. Undo
 -- must restore the absence of an override as well as the original key.
@@ -351,6 +468,28 @@ click(undo)
 assert(not focused and not root.hiddenPlayers and raid.spacing == 8)
 click(redo)
 assert(root.hiddenPlayers == "Example")
+-- Focusing an empty optional name list must preserve the absence of an
+-- override and the pending redo, even when replay clears focus itself.
+do
+    local spotlight = root.raid.spotlight
+    assert(spotlight.filterMode == "NAME" and not spotlight.nameList)
+    widget(raid, "spacing"):SetValue(9)
+    click(undo)
+    local empty = widget(spotlight, "nameList").editBox
+    function empty:ClearFocus()
+        focused = nil
+        fire(self, "OnEditFocusLost")
+    end
+    focused = empty
+    fire(empty, "OnEditFocusGained")
+    fire(empty, "OnEscapePressed")
+    assert(spotlight.nameList == nil)
+    state(true, true)
+    focused = empty
+    fire(empty, "OnEditFocusGained")
+    click(redo)
+    assert(not focused and spotlight.nameList == nil and raid.spacing == 9)
+end
 _G.GetCurrentKeyBoardFocus = nil
 
 surface.SetActiveTab("auras")
@@ -400,4 +539,35 @@ assert(pins:Pin("quiGroupFrames.raid.spotlight.orientation", { kind = "dropdown"
 assert(history.Replay(false) == "raid")
 assert(spotlight.orientation == "HORIZONTAL" and spotlight.growDirection == "RIGHT")
 assert(root.raid.general.borderSize == oldWidth)
+
+-- A later edit to one copied color protects the entire healer section.
+-- Undo and Redo must still replay the remaining independent section.
+do
+    local finish = assert(history.BeginCopy("raid", { healer = true, general = true }))
+    magic[1], glow.opacity = 0.6, 0.9
+    local newWidth = oldWidth == 4 and 5 or 4
+    root.raid.general.borderSize = newWidth
+    finish()
+    magic[1] = 1
+    assert(history.Replay(false) == "raid" and root.raid.general.borderSize == oldWidth)
+    assert(glow.colors.Magic == magic and magic[1] == 1 and glow.opacity == 0.9)
+    assert(history.Replay(true) == "raid" and root.raid.general.borderSize == newWidth)
+    assert(magic[1] == 1 and glow.opacity == 0.9)
+end
+
+-- Profile operations reset history without necessarily changing modes.
+-- Showing the cached Auras page must bind a fresh editor to this generation.
+do
+    local page = _G.CreateFrame("Frame")
+    page:SetSize(800, 640)
+    local feature = assert(ns.Settings.Registry:GetFeature("aurasGroupPage"))
+    ns.Settings.Schema:RenderFeature(feature, page)
+    local previousControl = widget(targeted, "maxIcons")
+    history.Reset()
+    fire(page._quiSettingsRuntime.sectionHosts.settings, "OnShow")
+    local current = widget(targeted, "maxIcons")
+    assert(current ~= previousControl)
+    current:SetValue(maxIcons == 3 and 4 or 3)
+    assert(history.Replay(false) == "raid" and targeted.maxIcons == maxIcons)
+end
 print("groupframes_settings_undo_test: ok")
