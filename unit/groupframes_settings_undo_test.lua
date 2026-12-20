@@ -386,4 +386,18 @@ local grow, groupGrow = raid.growDirection, raid.groupGrowDirection
 assert(pins:Pin("quiGroupFrames.raid.layout.orientation", { kind = "dropdown", value = nextOrientation }))
 click(undo)
 assert(raid.orientation == nextOrientation and raid.growDirection == grow and raid.groupGrowDirection == groupGrow)
+
+-- A copied section is indivisible. A late pin protects both Spotlight
+-- directions without blocking an independent change in another section.
+root.raid.spotlight = { orientation = "VERTICAL", growDirection = "DOWN" }
+local spotlight = root.raid.spotlight
+local oldWidth = root.raid.general.borderSize
+local finishCopy = assert(history.BeginCopy("raid", { spotlight = true, general = true }))
+spotlight.orientation, spotlight.growDirection = "HORIZONTAL", "RIGHT"
+root.raid.general.borderSize = oldWidth == 2 and 3 or 2
+finishCopy()
+assert(pins:Pin("quiGroupFrames.raid.spotlight.orientation", { kind = "dropdown", value = "HORIZONTAL" }))
+assert(history.Replay(false) == "raid")
+assert(spotlight.orientation == "HORIZONTAL" and spotlight.growDirection == "RIGHT")
+assert(root.raid.general.borderSize == oldWidth)
 print("groupframes_settings_undo_test: ok")
