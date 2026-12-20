@@ -51,7 +51,7 @@ local function fixture()
         unitEventFrames = {}, rangeListenerFrames = {}, unitEventRegistered = {},
     }
     local env = setmetatable({
-        ns = {}, QUI_GF = gf, _state = state, _range = { selfUnits = {}, cache = {}, cacheTime = {} },
+        ns = {}, QUI_GF = gf, frameState = {}, _state = state, _range = { selfUnits = {}, cache = {}, cacheTime = {} },
         GetTime = function() return 100 + ms / 1000 end,
         UnitExists = function(unit) return not missing[unit] end,
         CreateFrame = createFrame, gruCoalesceFrame = { SetScript = noop }, wipe = wipe,
