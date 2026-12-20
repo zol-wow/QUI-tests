@@ -1945,6 +1945,20 @@ return {
             sizeStable = true,
             widthAdjust = 0
           },
+          partyInterrupts = {
+            autoHeight = false,
+            autoWidth = false,
+            heightAdjust = 0,
+            hideWithParent = false,
+            keepInPlace = true,
+            offsetX = 360,
+            offsetY = -140,
+            parent = "screen",
+            point = "CENTER",
+            relative = "CENTER",
+            sizeStable = true,
+            widthAdjust = 0
+          },
           petBar = {
             autoHeight = false,
             autoWidth = false,
@@ -5781,6 +5795,45 @@ return {
             spellOverrides = {},
             usabilityIndicator = true
           }
+        },
+        partyInterrupts = {
+          backgroundColor = {
+            [1] = 0.040000000000000001,
+            [2] = 0.050000000000000003,
+            [3] = 0.070000000000000007,
+            [4] = 0.84999999999999998
+          },
+          barHeight = 20,
+          classColors = true,
+          cooldownColor = {
+            [1] = 0.17999999999999999,
+            [2] = 0.55000000000000004,
+            [3] = 0.92000000000000004,
+            [4] = 0.90000000000000002
+          },
+          dungeonsOnly = false,
+          enabled = false,
+          enemyPlates = false,
+          fontSize = 12,
+          friendlyPlates = false,
+          growUp = false,
+          plateSize = 20,
+          plateX = 0,
+          plateY = 12,
+          readyColor = {
+            [1] = 0.11,
+            [2] = 0.65000000000000002,
+            [3] = 0.41999999999999998,
+            [4] = 0.90000000000000002
+          },
+          showBars = true,
+          showIcons = true,
+          showPlayer = true,
+          showReady = true,
+          showSpell = false,
+          showUnknown = true,
+          spacing = 3,
+          width = 216
         },
         powerBar = {
           attachTo = "EssentialCooldownViewer",
