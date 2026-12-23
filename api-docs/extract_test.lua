@@ -220,4 +220,19 @@ APIDocumentation:AddDocumentationTable({Namespace = "C_Computed", Functions = {
     assert(not pcall(Extract.fromCorpus, dir), "missing corpus must fail")
 end
 
+do
+    local retail = Extract.fromCorpus("tests/api-docs/blizzard")
+    local rendered = assert((loadstring or load)(Extract.renderLua(retail)))()
+    assert_eq(rendered.SetAlpha.capabilities[1].required[1], "Color")
+    assert_eq(rendered.SetAlphaFromBoolean.capabilities[1].arguments[1][1], "Toggle")
+    assert_eq(rendered.SetAlphaFromBoolean.capabilities[1].arguments[3][1], "Color")
+    assert_eq(rendered.EvaluateRemainingDuration.capabilities[1].returns[1].policy, "RequiresNoSecretArgs")
+    assert_eq(rendered.EvaluateRemainingDuration.capabilities[1].returns[1].caps[1], "Scalar")
+    assert_eq(#rendered.Evaluate.capabilities, 2)
+    assert_eq(rendered["struct:SpellChargeInfo"].capabilities[1].fields.currentCharges.caps[1], "Scalar")
+    assert_eq(rendered["C_Spell.GetSpellCharges"].capabilities[1].returns[1].structure, "SpellChargeInfo")
+    assert_eq(rendered["event:SPELL_ACTIVATION_OVERLAY_SHOW"].capabilities[1].payload[2].caps[1], "Asset")
+    assert_eq(Extract.fromCorpus("tests/clients/forever/api-docs/blizzard").SetAlpha.capabilities, nil)
+end
+
 print("extract test passed")

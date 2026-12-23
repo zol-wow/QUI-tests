@@ -29,7 +29,7 @@ function HousingCatalogFrameMixin:OneTimeInit()
 	self.OptionsContainer:SetEntryDisplayContextGetter(function()
 		return {
 			showMarketInfo = false,
-			showBuyFromUIInfo = true,
+			showBuyFromUIInfo = false,
 			showVariantStacks = false,
 			showDestroyOptions = false,
 			showTrackingOptions = true
@@ -45,6 +45,7 @@ function HousingCatalogFrameMixin:OneTimeInit()
 
 	self.Filters:Initialize(self.catalogSearcher);
 	self.Filters:SetCollectionFiltersAvailable(true);
+	self.Filters:SetMarketFiltersAvailable(false);
 	self.Categories:Initialize(GenerateClosure(self.OnCategoryFocusChanged, self), { withStoredEntriesOnly = false, editorModeContext = displayContext });
 	self.SearchBox:Initialize(GenerateClosure(self.OnSearchTextUpdated, self));
 end
@@ -191,7 +192,7 @@ function HousingCatalogFrameMixin:OnSearchTextUpdated(newSearchText)
 		if newSearchText and newSearchText ~= "" then
 			self.catalogSearcher:SetFilteredCategoryID(nil);
 			self.catalogSearcher:SetFilteredSubcategoryID(nil);
-			self.Categories:SetFocus(Constants.HousingCatalogConsts.HOUSING_CATALOG_ALL_CATEGORY_ID);
+			self.Categories:SetFocus(nil);
 
 			self:UpdateCategoryText();
 		end
@@ -215,7 +216,7 @@ function HousingCatalogFrameMixin:OnCategoryFocusChanged(focusedCategoryID, focu
 
 	-- On focusing categories, clear out any previous search text
 	if (focusedCategoryID or focusedSubcategoryID) and self.catalogSearcher:GetSearchText() then
-		if focusedCategoryID ~= Constants.HousingCatalogConsts.HOUSING_CATALOG_ALL_CATEGORY_ID then
+		if not self.Categories:IsDefaultCategoryFocused() then
 			self:ClearSearchText();
 		end
 	end

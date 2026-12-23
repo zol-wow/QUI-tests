@@ -278,6 +278,10 @@ function HouseSettingsButtonMixin:CheckEnabled()
 		return false, ERR_SYSTEM_DISABLED;
 	end
 
+	if C_HouseEditor.IsHouseEditorActive() then
+		return false, HOUSING_CONTROLS_SETTINGS_UNAVAILABLE_EDITOR;
+	end
+
 	local editorPlayerType = C_HouseEditor.GetHouseEditorPlayerType();
 	if editorPlayerType == Enum.HouseEditorPlayerType.Owner then
 		return true;
@@ -293,7 +297,7 @@ function HouseGuestbookButtonMixin:EnterMode()
 	if not HousingGuestbookFrame then
 		C_AddOns.LoadAddOn("Blizzard_HousingGuestbook");
 	end
-	HousingGuestbookFrame:SetHouseInfo(C_Housing.GetCurrentHouseInfo());
+	HousingGuestbookFrame:SetHouseInfo(C_Housing.GetCurrentHouseInfo(), C_Housing.IsInsideOwnedHouseOrPlot());
 	ShowUIPanel(HousingGuestbookFrame);
 end
 
@@ -314,7 +318,7 @@ function HouseGuestbookButtonMixin:CheckEnabled()
 		return false, HOUSING_CONTROLS_GUESTBOOK_UNAVAILABLE_PERMISSION;
 	end
 
-	return false, HOUSING_CONTROLS_SETTINGS_UNAVAILABLE;
+	return true;
 end
 
 -- Inherits BaseHousingControlButtonMixin

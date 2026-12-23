@@ -80,6 +80,22 @@ local HousingCatalogUI =
 			},
 		},
 		{
+			Name = "GetBuyFromUIInfoForDecor",
+			Type = "Function",
+			SecretArguments = "AllowedWhenUntainted",
+			Documentation = { "Returns info for buying a decor straight from the Housing UI, if available" },
+
+			Arguments =
+			{
+				{ Name = "decorID", Type = "number", Nilable = false },
+			},
+
+			Returns =
+			{
+				{ Name = "buyFromUIInfo", Type = "HousingBuyFromUIInfo", Nilable = true },
+			},
+		},
+		{
 			Name = "GetCartSizeLimit",
 			Type = "Function",
 
@@ -438,6 +454,16 @@ local HousingCatalogUI =
 	Events =
 	{
 		{
+			Name = "HousingBuyFromUIResponse",
+			Type = "Event",
+			LiteralName = "HOUSING_BUY_FROM_UI_RESPONSE",
+			SynchronousEvent = true,
+			Payload =
+			{
+				{ Name = "result", Type = "HousingResult", Nilable = false },
+			},
+		},
+		{
 			Name = "HousingCatalogCategoryUpdated",
 			Type = "Event",
 			LiteralName = "HOUSING_CATALOG_CATEGORY_UPDATED",
@@ -592,7 +618,7 @@ local HousingCatalogUI =
 				{ Name = "uiModelSceneID", Type = "number", Nilable = true, Documentation = { "Specific UI model scene ID to use when previewing this entry's 3D model; If not set, the default catalog model scene is used" } },
 				{ Name = "categoryIDs", Type = "table", InnerType = "number", Nilable = false },
 				{ Name = "subcategoryIDs", Type = "table", InnerType = "number", Nilable = false },
-				{ Name = "dataTagsByID", Type = "LuaValueVariant", Nilable = false, Documentation = { "Simple localized 'tag' strings that are primarily used for things like categorization and filtering" } },
+				{ Name = "dataTagsByID", Type = "table", InnerType = "string", KeyType = "number", Nilable = false, Documentation = { "Simple localized 'tag' strings that are primarily used for things like categorization and filtering" } },
 				{ Name = "size", Type = "HousingCatalogEntrySize", Nilable = false },
 				{ Name = "placementCost", Type = "number", Nilable = false, Documentation = { "How much of the applicable budget placing this entry would cost (if any)" } },
 				{ Name = "totalNumStored", Type = "number", Nilable = false, Documentation = { "The total number of instances of this entry that exist in storage across all variants; Does not include unredeemed instances (see remainingRedeemable)" } },
@@ -607,7 +633,8 @@ local HousingCatalogUI =
 				{ Name = "quality", Type = "ItemQuality", Nilable = true },
 				{ Name = "firstAcquisitionBonus", Type = "number", Nilable = false, Documentation = { "House XP that can be gained upon acquiring this entry for the first time" } },
 				{ Name = "sourceText", Type = "cstring", Nilable = false, Documentation = { "Describes specific sources this entry may be gained from; Faction-specific sources may or may not be included based on the current player's faction" } },
-				{ Name = "buyFromUIInfo", Type = "HousingBuyFromUIInfo", Nilable = true, Documentation = { "Present only for entries available directly from the UI rather than the catalog shop, when included in the current decor vendor inventory" } },
+				{ Name = "earliestAcquiredDateTime", Type = "time_t", Nilable = true },
+				{ Name = "latestAcquiredDateTime", Type = "time_t", Nilable = true },
 			},
 		},
 		{

@@ -31,6 +31,7 @@ return {
         -- entry; it is QUI_Options/search_cache.lua now, covered above. The
         -- ten per-locale overlay trees are likewise retired — their chunks are
         -- covered by the "core/" entry below.)
+        "QUI_Reminders/",
         "QUI_ResourceBars/",
         "QUI_UnitFrames/",
         "core/",

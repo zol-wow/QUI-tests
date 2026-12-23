@@ -7,7 +7,7 @@
 -- data post-calls. GameTooltip intentionally has no Show hook, so SetOwner needs
 -- a narrow styling trigger for safe owners.
 
-local capturedSetOwnerHook
+local capturedSetOwnerHook, capturedHealthBarHook
 local updateBorderCalls = 0
 local roundedChrome
 
@@ -21,7 +21,10 @@ local function makeFrame(name, objectType)
 
     function frame:GetName() return self.name end
     function frame:GetObjectType() return self.objectType end
-    function frame:IsShown() return self.shown end
+    function frame:IsShown()
+        assert(self:CanBeAccessedInContext(), "IsShown called on a restricted frame")
+        return self.shown
+    end
     function frame:Show() self.shown = true end
     function frame:Hide() self.shown = false end
     function frame:SetShown(shown) self.shown = shown and true or false end
@@ -88,6 +91,7 @@ _G.UIParent = makeFrame("UIParent")
 _G.WorldFrame = makeFrame("WorldFrame")
 _G.GameTooltip = makeFrame("GameTooltip", "GameTooltip")
 _G.GameTooltip.NineSlice = makeNineSlice()
+_G.GameTooltip.StatusBar = makeFrame("GameTooltipStatusBar")
 _G.GameTooltipHeaderText = makeFontObject("Fonts\\FRIZQT__.TTF", 14, "")
 _G.GameTooltipText = makeFontObject("Fonts\\FRIZQT__.TTF", 12, "")
 _G.GameTooltipTextSmall = makeFontObject("Fonts\\FRIZQT__.TTF", 10, "")
@@ -105,11 +109,17 @@ _G.C_Timer = { After = function(_, callback) callback() end }
 _G.hooksecurefunc = function(target, method, callback)
     if target == _G.GameTooltip and method == "SetOwner" then
         capturedSetOwnerHook = callback
+    elseif target == GameTooltip.StatusBar and method == "Show" then
+        capturedHealthBarHook = callback
     end
 end
 _G.wipe = function(tbl)
     for key in pairs(tbl) do tbl[key] = nil end
 end
+
+_G.LibStub = function() end
+local utils = { SafeCallMethod = function(_, frame, method) frame[method](frame) end }
+assert(loadfile("core/utils.lua"))("QUI", utils)
 
 local ns = {
     Helpers = {
@@ -118,6 +128,7 @@ local ns = {
                 db = { profile = { tooltip = {
                     enabled = true,
                     skinTooltips = true,
+                    hideHealthBar = true,
                     fontSize = 13,
                 } } },
             }
@@ -129,7 +140,8 @@ local ns = {
         GetGeneralFont = function() return "Fonts\\FRIZQT__.TTF" end,
         GetGeneralFontOutline = function() return "" end,
         IsSecretValue = function() return false end,
-        CanAccessFrame = function(frame) return frame and frame:CanBeAccessedInContext() end,
+        CanAccessFrame = utils.Helpers.CanAccessFrame,
+        SafeHide = utils.Helpers.SafeHide,
         FrameIsProtected = function() return false end,
     },
     SkinBase = {
@@ -188,8 +200,6 @@ assert(_G.GameTooltip.NineSlice:IsShown() == false,
 assert(updateBorderCalls > 0,
     "safe combat GameTooltip:SetOwner hovers must refresh QUI tooltip chrome")
 
-print("OK: tooltip_game_setowner_plain_hover_test")
-
 assert(roundedChrome and roundedChrome.radius == 6 and roundedChrome.background,
     "plain hover tooltips must use rounded QUI chrome")
 assert(roundedChrome.bgColor[4] == 0.9 and roundedChrome.borderPixels == 1,
@@ -202,7 +212,25 @@ capturedSetOwnerHook(GameTooltip, safeOwner, "ANCHOR_RIGHT")
 assert(updateBorderCalls == 0 and GameTooltip.NineSlice:IsShown(),
     "SetOwner must leave restricted GameTooltip chrome to Blizzard")
 
+inCombat = false
+local bar = GameTooltip.StatusBar
+bar:Show()
+bar.accessible = false
+capturedHealthBarHook(bar)
+assert(bar.shown, "restricted tooltip health bar must remain untouched")
+bar.accessible = true
+capturedHealthBarHook(bar)
+assert(not bar.shown, "health bar hiding must resume when accessible")
+eventFrame.scripts.OnEvent(eventFrame, "PLAYER_REGEN_ENABLED")
+ns.QUI_RefreshTooltipSkinColors()
+assert(updateBorderCalls == 0, "restricted tooltip must skip post-combat styling")
+
 GameTooltip.accessible = true
+GameTooltip:Show()
+eventFrame.scripts.OnEvent(eventFrame, "PLAYER_REGEN_ENABLED")
+assert(updateBorderCalls > 0, "post-combat styling must resume when access returns")
+GameTooltip.NineSlice:Show()
+updateBorderCalls = 0
 safeOwner.accessible = false
 function safeOwner:GetParent() error("GetParent called on a restricted owner") end
 capturedSetOwnerHook(GameTooltip, safeOwner, "ANCHOR_RIGHT")
@@ -212,3 +240,5 @@ safeOwner.accessible = true
 safeOwner.GetParent = nil
 capturedSetOwnerHook(GameTooltip, safeOwner, "ANCHOR_RIGHT")
 assert(updateBorderCalls > 0, "SetOwner must resume styling when the tooltip is accessible")
+
+print("OK: tooltip_game_setowner_plain_hover_test")

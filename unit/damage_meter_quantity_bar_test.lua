@@ -34,7 +34,10 @@ local function loadMeter(requiresQuantity)
         SlashCmdList = {},
     }, { __index = _G })
     env._G = env
-    if requiresQuantity then
+    if requiresQuantity == "denied" then
+        env.Enum.SecretCapability = { Scalar = 2 }
+        env.hasallsecretcaps = function() error("secret value probe unavailable") end
+    elseif requiresQuantity then
         env.Enum.SecretTag = { Quantity = 0 }
         env.hassecrettag = function(value, tag)
             assert(tag == env.Enum.SecretTag.Quantity, "status bars only require the Quantity tag")
@@ -45,6 +48,7 @@ local function loadMeter(requiresQuantity)
         L = setmetatable({}, { __index = function(_, key) return key end }),
         Helpers = { IsSecretValue = isSecret, ApplyBarStyle = noop },
     }
+    dofile("tests/helpers/load_secret_caps.lua")(ns.Helpers, env)
     local path = "QUI_DamageMeter/damage_meter/damage_meter.lua"
     local file = assert(io.open(path))
     local source = file:read("*a")
@@ -75,7 +79,7 @@ local function newRow(requiresQuantity)
             end,
             SetValue = function(self, value)
                 assert(not rejectsValue(requiresQuantity, value),
-                    "SetValue rejects damage-meter secrets without the Quantity tag")
+                    "SetValue rejects a secret value without the required capability")
                 self.value = value
             end,
             SetStatusBarColor = noop,
@@ -134,6 +138,13 @@ assert(rawequal(row.Bar.high, quantityMax) and rawequal(row.Bar.value, quantityA
 meter.Breakdown._SetDeathRow(breakdown, row, deathEvent, secretMax)
 assert(row.Bar.high == 1 and row.Bar.value == 0 and row.Value.text == "-12",
     "an untagged death recap health value clears the fill and preserves damage text")
+
+local restrictedMeter = loadMeter("denied")
+parent.damageMeterType = 0
+restrictedMeter.Window._SetRowSource(parent, row, { name = "Test", totalAmount = quantityAmount }, quantityMax)
+assert(rawequal(row.Bar.high, quantityMax) and rawequal(row.Bar.value, quantityAmount))
+restrictedMeter.Window._SetRowSource(parent, row, { name = "Test", totalAmount = secretAmount }, quantityMax)
+assert(row.Bar.high == 1 and row.Bar.value == 0, "invalid fills must clear after denied probes")
 
 local legacyMeter = loadMeter(false)
 local legacyRow = newRow(false)

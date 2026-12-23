@@ -9,8 +9,8 @@ local page=env.NewFrame("Frame",nil,root);page.RegisterForWidgetSet=false;root.R
 for key,method in pairs(_G.LegacyRewardTrackPageMixin) do page[key]=method end
 local track=env.NewFrame("Frame",nil,page);track.RegisterForWidgetSet=false;page.LegacyRewardProgressFrame=track;track.ClipFrame={Mask=false};page.LegacyRewardProgressBar=false
 local levels={{level=1},{level=2},{level=3},{level=4},{level=5}}
-page.majorFactionData={factionID=1,maxLevel=5};page.actualLevel=2
-_G.C_MajorFactions={GetRenownLevels=function() return levels end,GetRenownRewardsForLevel=function() return {} end}
+page.legacySystemData={maxLevel=5};page.actualLevel=2
+_G.C_LegacySystem={GetLegacyRewardTrackLevels=function() return levels end,GetLegacyRewardTrackRewardsForLevel=function() return {} end}
 _G.InputUtil={IsMKBUIEnabled=function() return true end,IsGamepadUIEnabled=function() return false end}
 local elements={}
 function track:SetCenteringEnabled(v) self.centering=v end

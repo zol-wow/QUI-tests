@@ -65,7 +65,7 @@ local env = setmetatable({
     tremove = table.remove,
     UIParent = widget(),
     LootFrame = widget(),
-    GameTooltip_Hide = noop,
+    GameTooltip = widget(),
     InCombatLockdown = function() return false end,
     GetTime = function() return 100 end,
     GetCursorPosition = function() return cursor, cursor end,
@@ -98,6 +98,14 @@ local env = setmetatable({
     },
 }, { __index = _G })
 env._G = env
+env.GameTooltip.SetOwner = function(self, owner)
+    assert(self.accessible, "forbidden loot tooltip owner change")
+    self.owner = owner
+end
+env.GameTooltip_Hide = function()
+    assert(env.GameTooltip.accessible, "forbidden loot tooltip hide")
+    env.GameTooltip:Hide()
+end
 env.CreateFrame = function(_, name, parent)
     local frame = widget(parent)
     createdFrames[#createdFrames + 1] = frame
@@ -110,6 +118,7 @@ local ns = {
     Addon = { db = { profile = { loot = { enabled = true }, lootRoll = { enabled = true } } } },
     Helpers = { ApplyBarStyle = function(bar, path) bar:SetStatusBarTexture(path) end, ApplyIconStyle = function() end,
         CreateStateTable = function() return {} end,
+        CanAccessFrame = function(frame) return frame.accessible end,
         SetFrameBackdropColor = noop,
         SetFrameBackdropBorderColor = function(frame, ...) frame.borderColor = { ... } end,
     },
@@ -128,6 +137,7 @@ local ns = {
         end,
         SkinTrimScrollBar = noop,
     },
+    SafeCallMethod = function() return true end,
     LSM = { Fetch = function() return "test-font" end },
     UIKit = { CreateBorderLines = noop, UpdateBorderLines = function(frame, ...)
         local values = { ... }
@@ -185,6 +195,18 @@ assert(not env.QUI_LootSlot4:IsShown(), "unused slots should stay hidden")
 
 event("START_LOOT_ROLL", 1, 60)
 checkColor(env.QUI_LootRollFrame1, 4)
+for _, target in ipairs({ env.QUI_LootRollFrame1, env.QUI_LootRollFrame1.needBtn, env.QUI_LootSlot2 }) do
+    env.GameTooltip.accessible = false
+    target.scripts.OnEnter(target)
+    env.GameTooltip.accessible = true
+    target.scripts.OnEnter(target)
+    assert(env.GameTooltip.shown and env.GameTooltip.owner == target)
+    env.GameTooltip.accessible = false
+    target.scripts.OnLeave(target)
+    env.GameTooltip.accessible = true
+    target.scripts.OnLeave(target)
+    assert(not env.GameTooltip.shown)
+end
 event("START_LOOT_ROLL", 2, 60)
 checkColor(env.QUI_LootRollFrame2, 1)
 assert(env.QUI_LootRollFrame2.needBtn.enabled == false and env.QUI_LootRollFrame2.needBtn.alpha == 0.4

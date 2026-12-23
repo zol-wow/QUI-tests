@@ -3,8 +3,18 @@
 
 local SECRET = newproxy and newproxy(false) or setmetatable({}, {})
 
+local SCALAR = {}
+Enum = { SecretCapability = { Scalar = 2 }, StatusBarInterpolation = { ExponentialEaseOut = 1 } }
+local denied = false
+function hasallsecretcaps(value, cap)
+    if denied then error("secret value probe unavailable") end
+    return value == SCALAR and cap == Enum.SecretCapability.Scalar
+end
+
+local hiddenState, probedState = {}, false
 function issecretvalue(value)
-    return value == SECRET
+    if value == hiddenState then probedState = true; return true end
+    return value == SECRET or value == SCALAR
 end
 
 local now = 1000
@@ -65,6 +75,7 @@ local ns = {
     CDMSpellData = { GetSpellOverride = function() return nil end },
 }
 
+dofile("tests/helpers/load_secret_caps.lua")(ns.Helpers)
 assert(loadfile("QUI_CDM/cdm/cdm_bar_renderer.lua"))("QUI", ns)
 
 local bars = assert(ns.CDMBars, "CDMBars table was not exported")
@@ -109,9 +120,13 @@ local function newQUIBar(cooldownID, blzChild)
         written = written,
         StatusBar = {
             SetMinMaxValues = function(_, minValue, maxValue)
+                assert(minValue ~= SECRET and maxValue ~= SECRET, "restricted range reached SetMinMaxValues")
                 written.minValue, written.maxValue = minValue, maxValue
             end,
-            SetValue = function(_, value) written.value = value end,
+            SetValue = function(_, value, interpolation)
+                assert(value ~= SECRET, "secret value rejected by SetValue")
+                written.value, written.interpolation = value, interpolation
+            end,
         },
         NameText = { SetText = function(_, text) written.name = text end },
         DurationText = { SetText = function(_, text) written.duration = text end },
@@ -306,5 +321,39 @@ assert(inactiveBar._active == true,
     "the mirror ticker must recover a paired bar when Blizzard marks it active without another aura refresh")
 assert(layoutCalls == 1,
     "the mirror ticker must re-layout once when a paired bar's active state changes")
+
+local native = inactiveBlz.Bar
+local written = inactiveBar.written
+native.Duration.GetText = function() return "8" end
+for _, values in ipairs({ {0, SECRET, 8}, {SECRET, 30, 8}, {0, 30, SECRET} }) do
+    native.GetMinMaxValues = function() return values[1], values[2] end
+    native.GetValue = function() return values[3] end
+    tick()
+    assert(written.value == 1 and written.maxValue == 1 and written.duration == "8")
+end
+inactiveBlz.active = false
+tick()
+assert(written.value == 0, "inactive restricted fill must clear")
+native.GetMinMaxValues = function() return 0, SCALAR end
+native.GetValue = function() return SCALAR end
+inactiveBlz.active = true
+tick()
+assert(written.maxValue == SCALAR and written.value == SCALAR and written.interpolation == 0)
+tick()
+assert(written.interpolation == 1, "readable fill must resume easing")
+
+denied = true
+tick()
+assert(written.value == SCALAR and written.maxValue == SCALAR, "a denied probe must preserve compatible fills")
+native.GetValue = function() return SECRET end
+tick()
+assert(written.value == 1 and written.maxValue == 1, "a rejected fill must clear stale proportions")
+inactiveBlz.IsActive = nil
+inactiveBlz.IsShown = function() return hiddenState end
+tick()
+assert(probedState and inactiveBar._active == true, "an unknown shown state must keep the paired bar visible")
+inactiveBlz.IsShown = function() return false end
+tick()
+assert(inactiveBar._active == false, "readable hidden state must clear the paired bar")
 
 print("OK: cdm_bar_renderer_mirror_ticker_test")

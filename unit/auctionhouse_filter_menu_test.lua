@@ -66,6 +66,7 @@ function root:CreateCheckbox(label,selected,choose,id)
  self.checks[#self.checks+1]={label=label,selected=selected,choose=choose,id=id}
 end
 function root:AddMenuAcquiredCallback(fn) self.acquired=fn end
+function root:AddMenuReleasedCallback(fn) self.released=fn end
 generator(filter,root);root.initializer(range)
 local checkbox=frame("Button",menu)
 checkbox.Checkmark=checkbox:CreateTexture();checkbox.Checkmark:SetAtlas("common-icon-checkmark")

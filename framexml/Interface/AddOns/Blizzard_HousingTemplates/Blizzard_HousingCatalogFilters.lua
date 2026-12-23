@@ -21,6 +21,14 @@ function HousingCatalogFiltersMixin:Initialize(catalogSearcher)
 		self:AutoSaveFilterState();
 	end
 
+	local function getBuyFromUIOnly()
+		return self:TryCallSearcherFunc("IsBuyFromUIOnlyActive");
+	end
+	local function toggleBuyFromUIOnly() 
+		self:TryCallSearcherFunc("ToggleBuyFromUIOnly");
+		self:AutoSaveFilterState();
+	end
+
 	local function setLocation(state)
 		self:TryCallSearcherFunc("SetAllowedIndoors", state.indoors);
 		self:TryCallSearcherFunc("SetAllowedOutdoors", state.outdoors);
@@ -78,12 +86,22 @@ function HousingCatalogFiltersMixin:Initialize(catalogSearcher)
 
 	self.FilterDropdown:SetupMenu(function(dropdown, rootDescription)
 		local sortBySubmenu = rootDescription:CreateButton(HOUSING_CATALOG_SORT_LABEL);
+		sortBySubmenu:CreateRadio(HOUSING_CHEST_SORT_TYPE_DATE_ACQUIRED, IsSortTypeChecked, SetSortTypeChecked, Enum.HousingCatalogSortType.DateAcquired);
 		sortBySubmenu:CreateRadio(HOUSING_CHEST_SORT_TYPE_DATE_ADDED, IsSortTypeChecked, SetSortTypeChecked, Enum.HousingCatalogSortType.DateAdded);
 		sortBySubmenu:CreateRadio(HOUSING_CHEST_SORT_TYPE_ALPHABETICAL, IsSortTypeChecked, SetSortTypeChecked, Enum.HousingCatalogSortType.Alphabetical);
+		sortBySubmenu:CreateRadio(HOUSING_CHEST_SORT_TYPE_EXPANSION, IsSortTypeChecked, SetSortTypeChecked, Enum.HousingCatalogSortType.Expansion);
+		sortBySubmenu:CreateRadio(HOUSING_CHEST_SORT_TYPE_PLACEMENT_COST, IsSortTypeChecked, SetSortTypeChecked, Enum.HousingCatalogSortType.PlacementCost);
 
 		rootDescription:CreateDivider();
 
 		rootDescription:CreateCheckbox(HOUSING_CATALOG_FILTERS_DYEABLE, getCustomizableOnly, toggleCustomizableOnly);
+
+		if self.marketFiltersAvailable then
+			local checkboxDescription = rootDescription:CreateCheckbox(HOUSING_CATALOG_FILTERS_BUY_FROM_UI, getBuyFromUIOnly, toggleBuyFromUIOnly);
+			checkboxDescription:SetTooltip(function (tooltip, elementDescription)
+				GameTooltip_AddNormalLine(tooltip, HOUSING_CATALOG_FILTERS_BUY_FROM_UI_TOOLTIP);
+			end);
+		end
 
 		if self.collectionFiltersAvailable then
 			rootDescription:CreateCheckbox(HOUSING_CATALOG_FILTERS_FIRST_ACQUISITION, getFirstAcquisitionBonusOnly, toggleFirstAcquisitionBonusOnly);
@@ -200,6 +218,20 @@ function HousingCatalogFiltersMixin:SetCollectionFiltersAvailable(available)
 	self.FilterDropdown:ValidateResetState();
 end
 
+function HousingCatalogFiltersMixin:ResetMarketFilters()
+	self.catalogSearcher:SetBuyFromUIOnly(false);
+end
+
+function HousingCatalogFiltersMixin:SetMarketFiltersAvailable(available)
+	self.marketFiltersAvailable = available;
+
+	if not available then
+		self:ResetMarketFilters();
+	end
+
+	self.FilterDropdown:ValidateResetState();
+end
+
 function HousingCatalogFiltersMixin:SetSavedStateKey(key)
 	self.savedStateKey = key;
 end
@@ -226,6 +258,7 @@ function HousingCatalogFiltersMixin:SaveFilterState(key)
 	self.savedFilterStates[key] = {
 		sortType = self.catalogSearcher:GetSortType(),
 		customizableOnly = self.catalogSearcher:IsCustomizableOnlyActive(),
+		buyFromUIOnly = self.catalogSearcher:IsBuyFromUIOnlyActive(),
 		allowedIndoors = self.catalogSearcher:IsAllowedIndoorsActive(),
 		allowedOutdoors = self.catalogSearcher:IsAllowedOutdoorsActive(),
 		collected = self.catalogSearcher:IsCollectedActive(),
@@ -242,12 +275,14 @@ function HousingCatalogFiltersMixin:RestoreFilterState(key)
 
 	local savedState = self.savedFilterStates[key];
 	if not savedState then
+		self.catalogSearcher:SetSortType(Enum.HousingCatalogSortType.DateAcquired);
 		self:ResetFiltersToDefault();
 		return;
 	end
 
 	self.catalogSearcher:SetSortType(savedState.sortType);
 	self.catalogSearcher:SetCustomizableOnly(savedState.customizableOnly);
+	self.catalogSearcher:SetBuyFromUIOnly(savedState.buyFromUIOnly);
 	self.catalogSearcher:SetAllowedIndoors(savedState.allowedIndoors);
 	self.catalogSearcher:SetAllowedOutdoors(savedState.allowedOutdoors);
 	self.catalogSearcher:SetCollected(savedState.collected);

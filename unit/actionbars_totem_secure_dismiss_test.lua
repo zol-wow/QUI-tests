@@ -170,7 +170,10 @@ local ns = {
     },
 }
 
-assert(loadfile("QUI_ActionBars/actionbars/totems.lua"))("QUI", ns)
+local Secret = dofile("tests/helpers/secret_sentinel.lua")
+local Instrument = dofile("tests/helpers/secret_instrument.lua")
+local restore = Secret.InstallSecretStub()
+assert(Instrument.loadFile("QUI_ActionBars/actionbars/totems.lua"))("QUI", ns)
 
 local TotemBar = assert(ns.QUI_TotemBar, "totem bar module should export QUI_TotemBar")
 TotemBar:Refresh()
@@ -230,3 +233,23 @@ inCombat = false
 TotemBar:Refresh()
 assert(TotemBar.buttons[1].attributes["totem-slot"] == 1,
     "out-of-combat refresh should reconcile deferred slot-attribute mutations")
+
+local remaining = Secret.MakeSecretSentinel()
+local tick, displayed
+assert(loadfile("core/safecall.lua"))("QUI", ns)
+ns.Helpers.IsSecretValue = issecretvalue
+totemDB.hideDurationText = false
+C_Timer.NewTicker = function(_, fn)
+    tick = fn
+    return { Cancel = noop }
+end
+GetTotemInfo = function(slot) return slot == 1, "", 1, 10, 123 end
+GetTotemDuration = function() return { GetRemainingDuration = function() return remaining end } end
+TotemBar:Refresh()
+TotemBar.buttons[1].duration.SetFormattedText = function(_, fmt, value)
+    assert(fmt == "%.0f")
+    displayed = value
+end
+tick()
+assert(rawequal(displayed, remaining))
+Secret.RestoreSecretStub(restore)

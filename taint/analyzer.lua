@@ -3372,6 +3372,12 @@ local function walkFunctionBody(funcNode, taintSet, fieldTaintSet, findings, reg
                 local arg = argIndex >= 1 and funcNode.Arguments
                     and funcNode.Arguments[argIndex]
                 if arg and arg.Name then
+                    local contracts = registry.capabilities and registry.capabilities["event:" .. eventName]
+                    local flow = inheritedFlow.functionSummaries
+                    if contracts and flow.capabilityBindings[arg] ~= false then
+                        local payload = contracts[1].payload
+                        flow.payloadCaps[arg] = payload and payload[pos - 2]
+                    end
                     local set = entryPayloadEvents[arg.Name] or {}
                     set[eventName] = true
                     entryPayloadEvents[arg.Name] = set
@@ -3632,6 +3638,158 @@ local function runtimeArgumentTainted(arguments, taints, position, registry)
     local positional = multiReturnTaint(last, position - count + 1, registry)
     if positional ~= nil then return positional end
     return taints[count] == true
+end
+
+local function capabilityOrigin(expr, position, model)
+    while expr do
+        if expr.AstType == "Parentheses" then
+            if position ~= 1 then return end
+            expr = expr.Inner
+        elseif expr.AstType == "VarExpr" and position == 1 then
+            local binding = model.capabilityBindings[expr.Variable]
+            if not binding then return expr, position end
+            expr, position = binding.value, binding.position
+        else
+            return expr, position
+        end
+    end
+end
+
+local function capabilityCallable(expr, model)
+    local target, position = capabilityOrigin(expr, 1, model)
+    if position ~= 1 then return end
+    if target.AstType == "VarExpr" and target.Variable and not target.Variable.IsGlobal then return end
+    return callTargetName(target)
+end
+
+local function protectedCapabilityCall(expr, name, model)
+    local args = expr.Arguments or {}
+    if name == "ns.SafeCallMethod" or name == "ns.SafeCallMethodIfPresent" then
+        return stringLiteralValue(args[3]), 3
+    end
+    if name ~= "pcall" and name ~= "xpcall" and name ~= "ns.SafeCall" then return end
+    local target = stripParens(args[name == "ns.SafeCall" and 2 or 1])
+    if not target then return end
+    if target.AstType == "Function" then
+        local body = target.Body.Body
+        if #body == 1 and body[1].AstType == "ReturnStatement" and #body[1].Arguments == 1 then
+            return nil, nil, body[1].Arguments[1]
+        end
+        return
+    end
+    local skip = name == "pcall" and 1 or 2
+    local callee = capabilityCallable(target, model)
+    if target.AstType == "MemberExpr" and callTargetName(target.Base)
+        and callTargetName(target.Base) == callTargetName(args[skip + 1]) then
+        return target.Ident.Data, skip + 1
+    end
+    return callee, skip
+end
+
+local function capabilityResult(expr, position, model, registry, wrapped)
+    local contracts = registry.capabilities
+    local ref = stripParens(expr)
+    if isVarRef(ref) and safeRefSet and safeRefSet[ref.Name] then return end
+    local value, index = capabilityOrigin(expr, position, model)
+    if not value then return end
+    if value.AstType == "VarExpr" then return model.payloadCaps[value.Variable] end
+    if value.AstType == "MemberExpr" and index == 1 then
+        local result, possible, uncertain = capabilityResult(value.Base, 1, model, registry, wrapped)
+        local field = value.Ident.Data
+        if result and result.structure then
+            local structure = contracts["struct:" .. result.structure]
+            local member = structure[1].fields[field]
+            return member, possible, uncertain or (possible and member and member.policy == "RequiresNoSecretArgs")
+        end
+        if field:match("^[rgba]$") then return result, possible, uncertain end
+        return
+    end
+    if value.AstType ~= "CallExpr" then return end
+    local name, kind = capabilityCallable(value.Base, model)
+    if not name then return end
+    local indirect = wrapped or name ~= callTargetName(value.Base)
+    local callee, _, returned = protectedCapabilityCall(value, name, model)
+    if callee or returned then
+        if index == 1 then return end
+        if returned then return capabilityResult(returned, index - 1, model, registry, true) end
+        indirect = name == "ns.SafeCall" or callee ~= callTargetName(value.Arguments[1])
+        name, index = callee, index - 1
+    end
+    if kind == "method" then name = getMethodNameFromQualified(name) end
+    local variants = contracts[name]
+    if not variants then return end
+    local contract = variants[1]
+    local inputs = model.capabilityInputs[value]
+    if #variants > 1 and contract.returns then
+        local receiver = capabilityOrigin(value.Base.Base, 1, model)
+        local constructor = receiver and receiver.AstType == "CallExpr" and callTargetName(receiver.Base)
+        local system = constructor == "C_CurveUtil.CreateColorCurve" and "LuaColorCurveObjectAPI"
+            or constructor == "C_CurveUtil.CreateCurve" and "LuaCurveObjectAPI"
+        if not system then return nil, inputs end
+        for _, variant in ipairs(variants) do
+            if variant.system == system then contract = variant end
+        end
+    end
+    local result = contract.returns and contract.returns[index]
+    if not result then return end
+    local possible = contract.system == "LuaDurationObjectAPI"
+        or contract.system == "UnitHealPredictionCalculatorAPI"
+        or (indirect and registry:isSource(name)) or inputs
+    local uncertain = inputs and (result.policy == "RequiresNoSecretArgs"
+        or result.policy == "ReducedBySecretArgs"
+        or (result.policy == "RequiresQualifiedArgs" and inputs == "unknown"))
+    return result, possible, uncertain
+end
+
+local function checkCapabilities(expr, name, kind, taints, registry, findings, filePath)
+    local contracts = registry.capabilities
+    local model = fnEventCtx.functionSummaries
+    if not contracts or model.legacyCaps then return end
+    local arguments = expr.Arguments or {}
+    local callee, skip = protectedCapabilityCall(expr, name, model)
+    if callee and contracts[callee] then
+        local args, forwarded = {}, {}
+        for i = skip + 1, #arguments do
+            args[i - skip], forwarded[i - skip] = arguments[i], taints[i]
+        end
+        name, arguments, taints = callee, args, forwarded
+    end
+    local variants = contracts[kind == "method" and getMethodNameFromQualified(name) or name]
+    if not variants then return end
+    local contract = variants[1]
+    local last = #arguments
+    local limit = last
+    for i in pairs(contract.arguments or {}) do limit = math.max(limit, i) end
+    local inputs
+    for i = 1, limit do
+        local required = contract.arguments and contract.arguments[i] or contract.required
+        local tainted = runtimeArgumentTainted(arguments, taints, i, registry)
+        if tainted then inputs = inputs or true end
+        if required and last > 0 and (i <= last or expandsFinalArgument(arguments[last])) then
+            local result, possible, uncertain = capabilityResult(
+                arguments[math.min(i, last)], math.max(1, i - last + 1), model, registry)
+            if tainted or possible then
+                inputs = inputs or true
+                local known = result and result.caps
+                for _, cap in ipairs(required) do
+                    local allowed = false
+                    for _, provided in ipairs(known or {}) do
+                        if cap == provided then allowed = true end
+                    end
+                    if not allowed or uncertain then
+                        inputs = "unknown"
+                        local review = not known or allowed
+                        emit(findings, filePath, nodeLine(expr), 1, "<capability>", name,
+                            name .. " argument " .. i .. " requires " .. cap
+                            .. (review and " (unverified)" or " but receives " .. table.concat(known, "/")))
+                        if review then findings[#findings].severity = "review" end
+                        break
+                    end
+                end
+            end
+        end
+    end
+    model.capabilityInputs[expr] = inputs
 end
 
 local function runtimeArgumentsAnyTaintedFrom(
@@ -5018,6 +5176,7 @@ walkExpr = function(expr, taintSet, fieldTaintSet, findings, registry, filePath)
                     argTainted[i] = hadSource
                         or isValueTainted(arg, taintSet, fieldTaintSet, registry)
                 end
+                checkCapabilities(expr, name, kind, argTainted, registry, findings, filePath)
                 local callModel = {
                     summary = summary,
                     arguments = arguments,
@@ -5066,6 +5225,7 @@ walkExpr = function(expr, taintSet, fieldTaintSet, findings, registry, filePath)
                     argTainted[i] = argHadSource
                         or isValueTainted(a, taintSet, fieldTaintSet, registry)
                 end
+                checkCapabilities(expr, name, kind, argTainted, registry, findings, filePath)
                 local rejected = kind == "method"
                     and registry:safeSinkMethodRejectedArguments(
                         getMethodNameFromQualified(name))
@@ -5205,14 +5365,17 @@ walkExpr = function(expr, taintSet, fieldTaintSet, findings, registry, filePath)
         -- non-interprocedural boundary (hand-audit; see .taintrc header).
         if expr.Arguments then
             local nArgs = #expr.Arguments
+            local taints = (name == "pcall" or name == "xpcall" or name == "ns.SafeCall"
+                or name == "ns.SafeCallMethod" or name == "ns.SafeCallMethodIfPresent") and {}
             for i, a in ipairs(expr.Arguments) do
                 local argHadSource = walkExpr(a, taintSet, fieldTaintSet, findings, registry, filePath)
                 if argHadSource and isProtectedCallExpr(a)
                     and (i < nArgs or a.AstType == "Parentheses") then
                     argHadSource = false
                 end
-                if name and (argHadSource
-                    or isValueTainted(a, taintSet, fieldTaintSet, registry))
+                local tainted = argHadSource or isValueTainted(a, taintSet, fieldTaintSet, registry)
+                if taints then taints[i] = tainted end
+                if name and tainted
                     -- Registered probes/guards (issecretvalue et al) are the
                     -- sanctioned inspection surface: the doc index stamps
                     -- them SecretArguments=AllowedWhenUntainted (generator
@@ -5249,6 +5412,7 @@ walkExpr = function(expr, taintSet, fieldTaintSet, findings, registry, filePath)
                     end
                 end
             end
+            if taints then checkCapabilities(expr, name, kind, taints, registry, findings, filePath) end
         end
         return false
     end
@@ -8165,6 +8329,7 @@ walkStatements = function(stmts, taintSet, fieldTaintSet, findings, registry,
                                 branchTaint[n] = nil
                             end
                             markSafeRefs(guarded.refs)
+                            markSafeRefs(guarded.locals)
                             -- Round-13b: every LATER clause of this
                             -- if-statement runs when the probe said SECRET.
                             collapseRegionForLater = true
@@ -8175,6 +8340,8 @@ walkStatements = function(stmts, taintSet, fieldTaintSet, findings, registry,
                             for _, n in ipairs(guarded.locals) do
                                 subsequentUntaint[n] = true
                                 fallThroughUntaint[n] = true
+                                subsequentSafeRefs[n] = true
+                                fallThroughSafeRefs[n] = true
                             end
                             for _, key in ipairs(guarded.refs or {}) do
                                 subsequentSafeRefs[key] = true
@@ -8219,7 +8386,25 @@ walkStatements = function(stmts, taintSet, fieldTaintSet, findings, registry,
                         fnEventCtx.varargSecret = branchVarargSecret
                         fnEventCtx.activeSecretEvents = branchSecretEvents
                     end
-                    walkStatements(clause.Body.Body, branchTaint, branchFieldTaint, findings, registry, filePath, debug)
+                    local flow = fnEventCtx.functionSummaries
+                    local legacy = flow.legacyCaps
+                    local probe = stripParens(clause.Condition or stmt.Clauses[1].Condition)
+                    local positive = clause.Condition ~= nil
+                    if probe.AstType == "UnopExpr" and probe.Op == "not" then
+                        probe = stripParens(probe.Rhs)
+                        positive = not positive
+                    end
+                    local unreachable = false
+                    if callTargetName(probe) == "Enum.SecretCapability"
+                        and probe.Base.Variable and probe.Base.Variable.IsGlobal then
+                        flow.legacyCaps = legacy or not positive
+                        unreachable = positive and registry.hasSecretCapabilities == false
+                            and not next(registry.capabilities)
+                    end
+                    if not unreachable then
+                        walkStatements(clause.Body.Body, branchTaint, branchFieldTaint, findings, registry, filePath, debug)
+                    end
+                    flow.legacyCaps = legacy
                     if fnEventCtx then
                         fnEventCtx.suppressSpill = prevSuppress
                         fnEventCtx.varargSecret = prevVararg
@@ -9708,6 +9893,9 @@ local function collectIntraFileFunctionSummaries(ast, registry)
         binderOwners = {},
         nodeOwners = {},
         summariesByNode = {},
+        capabilityBindings = {},
+        capabilityInputs = {},
+        payloadCaps = {},
         events = {},
     }
 
@@ -9749,8 +9937,20 @@ local function collectIntraFileFunctionSummaries(ast, registry)
             end
             return
         elseif t == "LocalStatement" then
-            for _, binder in ipairs(node.LocalList or {}) do
+            local values = node.InitList or {}
+            for i, binder in ipairs(node.LocalList or {}) do
                 if binder.Name then model.binderOwners[binder] = owner end
+                if registry.capabilities and #values > 0 and model.capabilityBindings[binder] ~= false then
+                    model.capabilityBindings[binder] = {
+                        value = values[math.min(i, #values)], position = math.max(1, i - #values + 1),
+                    }
+                end
+            end
+        elseif t == "AssignmentStatement" then
+            for _, target in ipairs(node.Lhs or {}) do
+                if target.AstType == "VarExpr" and target.Variable then
+                    model.capabilityBindings[target.Variable] = false
+                end
             end
         elseif t == "NumericForStatement" and node.Variable then
             model.binderOwners[node.Variable] = owner

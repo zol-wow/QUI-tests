@@ -73,6 +73,11 @@ function ProfessionsCraftingPageMixin:OnLoad()
 	PaperDollItemSlotButton_SetAutoEquipSlotIDs(self.CookingToolSlot, self.CookingGear0Slot);
 	PaperDollItemSlotButton_SetAutoEquipSlotIDs(self.FishingToolSlot--[[, self.FishingGear0Slot, self.FishingGear1Slot]]);
 
+	local function OnPlayerTalentUpdate()
+		self.SchematicForm:HandleTalentChangeUpdate();
+	end
+	EventRegistry:RegisterFrameEventAndCallback("PLAYER_TALENT_UPDATE", OnPlayerTalentUpdate, self);
+
 	EventRegistry:RegisterCallback("ProfessionsRecipeListMixin.Event.OnRecipeSelected", self.OnRecipeSelected, self);
 
 	Professions.InitFilterMenu(self.RecipeList.FilterDropdown);
@@ -665,7 +670,8 @@ function ProfessionsCraftingPageMixin:ValidateCraftRequirements(currentRecipeInf
 		return FailValidationReason.DependentReagentMissing;
 	end
 
-	if not hasNoReagentCost and countMax <= 0 then
+	local isRuneforging = C_TradeSkillUI.IsRuneforging();
+	if not isRuneforging and not hasNoReagentCost and countMax <= 0 then
 		return FailValidationReason.InsufficientReagents;
 	end
 	
@@ -721,6 +727,7 @@ function ProfessionsCraftingPageMixin:ValidateControls(skipConstrainCount)
 		local hasNoReagentCost = C_TradeSkillUI.HasNoReagentCost(currentRecipeInfo.recipeID);
 
 		local canCreateMultiple = currentRecipeInfo.canCreateMultiple and 
+			not isRuneforging and
 			not hasNoReagentCost and
 			not transaction:HasRecraftAllocation() and
 			(not isEnchant or DoesEnchantTargetSupportStacks(transaction));

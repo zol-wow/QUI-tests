@@ -590,6 +590,9 @@ StaticPopupDialogs["GUILDBANK_WITHDRAW"] = {
 		WithdrawGuildBankMoney(MoneyInputFrame_GetCopper(dialog.MoneyInputFrame));
 		dialog:Hide();
 	end,
+	GetMaxTransfer = function()
+		return min(GetGuildBankMoney(), GetGuildBankWithdrawMoney());
+	end,
 	hasMoneyInputFrame = 1,
 	timeout = 0,
 	hideOnEscape = 1
@@ -608,6 +611,9 @@ StaticPopupDialogs["GUILDBANK_DEPOSIT"] = {
 		local dialog = editBox:GetParent():GetParent();
 		DepositGuildBankMoney(MoneyInputFrame_GetCopper(dialog.MoneyInputFrame));
 		dialog:Hide();
+	end,
+	GetMaxTransfer = function()
+		return GetMoney();
 	end,
 	hasMoneyInputFrame = 1,
 	timeout = 0,
@@ -2929,6 +2935,9 @@ StaticPopupDialogs["PICKUP_MONEY"] = {
 		local dialog = editBox:GetParent():GetParent();
 		MoneyInputFrame_PickupPlayerMoney(dialog.MoneyInputFrame);
 		dialog:Hide();
+	end,
+	GetMaxTransfer = function()
+		return GetMoney();
 	end,
 	hasMoneyInputFrame = 1,
 	timeout = 0,

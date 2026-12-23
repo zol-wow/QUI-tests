@@ -97,8 +97,13 @@ function HouseEditorCustomizeModeMixin:OnLoad()
 	self.PetCustomizationsPane:SetExpandButton(self.PetCustomizationsPaneExpandButton);
 end
 
+function HouseEditorCustomizeModeMixin:SetEditorContainer(editorContainer)
+	self.editorContainer = editorContainer;
+end
+
 function HouseEditorCustomizeModeMixin:OnEvent(event, ...)
 	if event == "HOUSING_CUSTOMIZE_MODE_SELECTED_TARGET_CHANGED" then
+		HousingFramesUtil.HideAnyTargetDecorPopups();
 		local hasTarget, targetType = ...;
 		if hasTarget  then
 			self:OnTargetSelected();

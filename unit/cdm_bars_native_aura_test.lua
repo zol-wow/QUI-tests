@@ -1,10 +1,12 @@
 local function noop() end
 local inCombat = false
+Enum = { SecretCapability = { Scalar = 2 } }
 local auraContainers = {}
 local candidateWrites = 0
 local aurasSecret = false
 C_Secrets = { ShouldAurasBeSecret = function() return aurasSecret end }
 local methods = {}
+local mirrorFrame
 local function object(kind, parent)
     return setmetatable({ kind = kind, parent = parent, scripts = {} }, {
         __index = function(self, key)
@@ -36,6 +38,7 @@ end
 function methods:GetWidth() assert(not self.native); return self.width end
 function methods:GetHeight() assert(not self.native); return self.height end
 function methods:SetScript(key, callback)
+    if key == "OnUpdate" and not mirrorFrame then mirrorFrame = self end
     assert(not self.native, "native aura bars must not install addon scripts")
     self.scripts[key] = callback
 end
@@ -49,6 +52,8 @@ function methods:Stop() self.playing = false end
 function methods:EnableMouse(enabled) self.mouseEnabled = enabled end
 function methods:SetEnabled(enabled) self.enabled = enabled end
 function methods:SetUnit(unit) self.unit = unit end
+function methods:GetUnit() return self.unit end
+function methods:UpdateAllAuras() self.refreshed = true end
 function methods:SetFlowLayoutAxis(axis) self.axis = axis end
 function methods:SetFlowLayoutAnchorPoint(anchor) self.anchor = anchor end
 function methods:SetIcon(texture)
@@ -107,6 +112,8 @@ local ns = {
         if owner and owner[name] then owner[name](owner, ...) end
     end,
    Helpers = {
+        IsSecretValue = function() return false end,
+        CanAccessFrame = function(frame) return frame and not frame.denied end,
         ApplyBarStyle = function(bar, path) bar:SetStatusBarTexture(path) end,
         ApplyTextureStyle = function(_, texture, path) texture:SetTexture(path) end,
         ApplyIconStyle = function() end,
@@ -145,6 +152,7 @@ local ns = {
         end,
     },
 }
+dofile("tests/helpers/load_secret_caps.lua")(ns.Helpers)
 assert(loadfile("core/aura_skin.lua"))("QUI", ns)
 assert(loadfile("QUI_CDM/cdm/cdm_managed_aura_mirrors.lua"))("QUI", ns)
 assert(loadfile("QUI_CDM/cdm/cdm_custom_aura_runs.lua"))("QUI", ns)
@@ -445,3 +453,47 @@ refreshStableBars()
 assert(not nativeRun.container.groups.bar1.options.candidateFilters.includeSpellIDs[910004],
     "bar candidate removals must update matching")
 print("OK: unchanged native bars and overlays skip full aura rebuild requests")
+
+local child = {
+    cooldownID = 27648,
+    cooldownInfo = { selfAura = true, hasAura = true, overrideTooltipSpellID = 51272 },
+    IsActive = function(self) assert(not self.denied); return true end,
+    Bar = { GetValue = function() error("native bar must own its fill") end },
+}
+local pairedEntries = { { spellID = 51271, cooldownID = 27648, frame = child, linkedSpellIDs = { 51273 } } }
+lists.trackedBar = { aura(51271, "trackedBar") }
+local function refreshPair()
+    bars:Refresh(tracked, settings, nil, "trackedBar", pairedEntries)
+    return bars:GetActiveBars()[1]
+end
+local pair = refreshPair()
+local run = assert(pair._nativeAuraRun, "paired Pillar of Frost needs a native duration bar")
+local group = run.container.groups.bar1
+local ids = group.options.candidateFilters.includeSpellIDs
+assert(ids[51271] and ids[51272] and ids[51273] and run.container.unit == "player")
+assert(group.button.boundBar == group.button.StatusBar and group.button.boundDuration == group.button.DurationText)
+assert(not pair.shown and run.container.enabled, "native visibility must control the active row")
+mirrorFrame.scripts.OnUpdate(mirrorFrame, 0.02)
+local before = candidateWrites
+inCombat, aurasSecret, child.denied = true, true, true
+bars:UpdateOwnedBars()
+mirrorFrame.scripts.OnUpdate(mirrorFrame, 0.02)
+assert(refreshPair()._nativeAuraRun == run and before == candidateWrites)
+inCombat, aurasSecret, child.denied = false, false, false
+child.cooldownInfo.selfAura = false
+assert(refreshPair()._nativeAuraRun == run and run.container.unit == "target" and group.filter == "HARMFUL|PLAYER")
+inCombat = true
+ns.CDMCustomAuraRuns.RefreshTargets(true, "focus")
+assert(not run.container.refreshed)
+ns.CDMCustomAuraRuns.RefreshTargets(true, "target")
+assert(run.container.refreshed, "target swap must refresh the native group during combat")
+inCombat = false
+child.totemData = { slot = 1 }
+assert(not refreshPair()._nativeAuraRun and not run.container.enabled and pair.shown)
+child.totemData = nil
+child.cooldownInfo.hasAura = false
+assert(not refreshPair()._nativeAuraRun)
+child.cooldownInfo.hasAura = true
+child.cooldownInfo.selfAura = nil
+assert(not refreshPair()._nativeAuraRun, "unknown aura unit must retain the viewer mirror")
+print("OK: paired native aura duration and fallback")

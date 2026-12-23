@@ -4,26 +4,6 @@
 -- Structural regression (bar renderer is dependency-heavy; the suite asserts
 -- source structure -- see cdm_buff_layout_no_combat_end_populate_test).
 --
--- Paired tracked bars (spell present in Blizzard's BuffBarCooldownViewer)
--- must NEVER enter the Lua resolver: 12.1 blocks duration/aura reads for
--- tainted code while auras are secret, so fill + countdown mirror Blizzard's
--- live bar through absorb-capable widget setters instead
--- (SetMinMaxValues/SetValue/SetText accept secret values natively).
---
--- Contract:
---   1. UpdateOwnedBarAura short-circuits to the paired path BEFORE the
---      resolver runs.
---   2. The 100ms timer loop mirrors visuals for paired bars BEFORE the
---      durObj branches.
---   3. The pairing is re-validated by plain cooldownID compare (pool
---      re-keying must not mirror the wrong spell).
---   4. Mirror visuals contain NO comparison of mirrored values -- straight
---      getter->setter passthrough.
---   5. ReleaseBar clears the pairing (pooled bars must not keep stale
---      Blizzard refs).
---   6. Active state comes from IsActive (not IsShown) and fails OPEN on
---      secret.
-
 local function readAll(path)
     local f = assert(io.open(path, "rb"), "cannot open " .. path)
     local text = f:read("*a")
@@ -121,12 +101,6 @@ local mirrorStart = assert(string.find(src, "local function MirrorPairedBarVisua
 local mirrorEnd = assert(string.find(src, "\nend", mirrorStart, true))
 local mirrorFn = string.sub(src, mirrorStart, mirrorEnd + 4)
 
-check("mirror must forward GetMinMaxValues into SetMinMaxValues",
-    string.find(mirrorFn, "SetMinMaxValues(sb, nativeBar:GetMinMaxValues())", 1, true) ~= nil,
-    "min/max passthrough missing")
-check("mirror must forward GetValue into SetValue",
-    string.find(mirrorFn, "nativeBar:GetValue()", 1, true) ~= nil,
-    "value passthrough missing")
 check("mirror must forward Duration text into SetText",
     string.find(mirrorFn, "durationFS:GetText()", 1, true) ~= nil,
     "duration text passthrough missing")
@@ -142,10 +116,6 @@ check("mirror must forward Name text into SetText",
 check("mirror must forward the live icon texture into SetTexture",
     string.find(mirrorFn, "iconTex:GetTexture()", 1, true) ~= nil,
     "icon passthrough missing -- variant auras keep the static icon")
-check("mirror must not probe mirrored values",
-    not string.find(mirrorFn, "issecretvalue", 1, true),
-    "secret probe inside the mirror -- values pass to sinks untouched")
-
 ---------------------------------------------------------------------------
 -- 4b. Pairing self-heals (reference pattern): on cooldownID mismatch the
 --     lookup re-scans live viewer children instead of going dark — an

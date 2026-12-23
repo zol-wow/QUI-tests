@@ -20,7 +20,7 @@ end
 
 local src = readAll("QUI_DamageMeter/damage_meter/damage_meter.lua")
 
-local start_pos = src:find("local function StatusBarRejectsValue")
+local start_pos = src:find("local function ComputeBarFill")
 assert(start_pos, "could not locate ComputeBarFill block in damage_meter.lua")
 local end_pos = src:find("QUI_DamageMeter%.ComputeBarFill", start_pos)
 assert(end_pos, "could not locate QUI_DamageMeter.ComputeBarFill assignment")
@@ -29,6 +29,7 @@ local chunk = src:sub(start_pos, end_pos - 1):match("^(.-)\n%s*$")
 assert(chunk, "failed to extract function chunk")
 
 local loader = assert(loadstring(chunk .. "\nreturn ComputeBarFill"))
+setfenv(loader, setmetatable({ Helpers = {} }, { __index = _G }))
 local ComputeBarFill = loader()
 
 local DEATHS = 9

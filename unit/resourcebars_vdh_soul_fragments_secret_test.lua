@@ -96,7 +96,7 @@ local bar = {
         end,
         SetValue = function(self, value)
             assert(not issecretvalue(value) or hasQuantity(value),
-                "12.2 StatusBar:SetValue rejects untagged secret cast counts")
+                "StatusBar:SetValue rejects a secret value without Scalar")
             self.fill = value
         end,
     },
@@ -139,6 +139,7 @@ local env = setmetatable({
     SafeShow = function() end,
 }, { __index = _G })
 env._G = env
+dofile("tests/helpers/load_secret_caps.lua")(env.Helpers, env)
 setfenv(assert(loadstring(chunk .. "\n" .. renderChunk)), env)()
 
 castCount = 4
@@ -177,6 +178,27 @@ core:UpdateSecondaryPowerBarValue(true)
 assert(rawequal(bar.StatusBar.max, devourerMax) and rawequal(bar.StatusBar.fill, devourerCount)
     and rawequal(bar.TextValue.value, devourerCount),
     "both tagged Devourer values still reach their supported sinks")
+
+resource = "STAGGER"
+env.UnitStagger = function() return devourerCount end
+env.UnitHealthMax = function() return devourerMax end
+for _, pair in ipairs({ { taggedCastCount, 100 }, { 42, taggedMax }, { taggedCastCount, taggedMax } }) do
+    devourerCount, devourerMax = pair[1], pair[2]
+    core:UpdateSecondaryPowerBarValue(true)
+    assert(rawequal(bar.StatusBar.max, devourerMax) and rawequal(bar.StatusBar.fill, devourerCount))
+    assert(rawequal(bar.TextValue.value, devourerCount), "restricted stagger needs a numeric label")
+end
+
+env.Enum.SecretTag = nil
+env.Enum.SecretCapability = { Scalar = 2 }
+env.hasallsecretcaps = function() error("secret value probe unavailable") end
+dofile("tests/helpers/load_secret_caps.lua")(env.Helpers, env)
+core:UpdateSecondaryPowerBarValue(true)
+assert(rawequal(bar.StatusBar.max, taggedMax) and rawequal(bar.StatusBar.fill, taggedCastCount))
+devourerCount = SecretSentinel.MakeSecretSentinel()
+core:UpdateSecondaryPowerBarValue(true)
+assert(rawequal(bar.StatusBar.max, taggedMax) and bar.StatusBar.fill == 0)
+assert(rawequal(bar.TextValue.value, devourerCount), "a rejected fill must not erase the count")
 
 SecretSentinel.RestoreSecretStub(restore)
 

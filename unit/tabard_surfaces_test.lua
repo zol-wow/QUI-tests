@@ -59,8 +59,8 @@ for index = 1, 5 do
     row.art = row:CreateTexture()
     _G[prefix .. "Text"] = row:CreateFontString()
     _G[prefix .. "Text"]:SetText("Native choice " .. index)
-    button(prefix .. "LeftButton", row, function(self) _G.TabardCustomization_Left(self:GetParent():GetID()) end):SetSize(32, 32)
-    button(prefix .. "RightButton", row, function(self) _G.TabardCustomization_Right(self:GetParent():GetID()) end):SetSize(32, 32)
+    button(prefix .. "LeftButton", row, _G.TabardCustomizationLeftMixin.OnClick):SetSize(32, 32)
+    button(prefix .. "RightButton", row, _G.TabardCustomizationRightMixin.OnClick):SetSize(32, 32)
 end
 local guild, rank, saveable, owned = true, 0, true, 1
 local model = env.NewFrame("TabardModel", "TabardModel", frame)
@@ -103,7 +103,13 @@ _G.SetPortraitTexture = function(texture) texture:SetTexture("native-npc") end
 _G.UnitName = function() return "Native vendor" end
 _G.ShowUIPanel = function(panel) panel:Show() end
 _G.CloseTabardCreation = function() error("styling must not close a valid native tabard window") end
-_G.TabardFrame_OnLoad(frame)
+for name, method in pairs(_G.TabardFrameMixin) do frame[name] = method end
+for _, key in ipairs({"EmblemTopRight", "EmblemTopLeft", "EmblemBottomRight", "EmblemBottomLeft",
+    "NameText", "GreetingText", "MoneyFrame", "MoneyInset", "MoneyBg", "CostFrame", "AcceptButton", "CancelButton"}) do
+    frame[key] = assert(_G["TabardFrame" .. key])
+end
+function frame:RegisterForTransitions() end
+frame:OnLoad()
 local callback, refresh
 skin.OnAddOnLoaded = function(name, fn) if name == "Blizzard_UIPanels_Game" then callback = fn end end
 ns.Registry = {Register = function(_, key, entry) if key == "skinTabard" then refresh = entry.refresh end end}
@@ -151,6 +157,11 @@ for _, suffix in ipairs({"TopRight", "TopLeft", "BottomRight", "BottomLeft"}) do
     local emblem = _G["TabardFrameEmblem" .. suffix]
     assert(emblem:GetAlpha() == 0.4 and emblem.texture:find("native", 1, true), "native emblem content/alpha must survive")
 end
+frame.decoration:SetAlpha(1)
+saveable = true
+frame:OnEvent("TABARD_CANSAVE_CHANGED")
+assert(frame.AcceptButton:IsEnabled() and frame.decoration:GetAlpha() == 0,
+    "native eligibility updates must also refresh the tabard skin")
 local backdrop = skin.GetBackdrop(_G.TabardFrameMoneyBg)
 backdrop._quiBorderR = -1
 refresh()

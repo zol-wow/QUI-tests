@@ -13,10 +13,7 @@ end
 
 local function BuyoutDialogOnEvent(popup, event, ...)
 	if event == "AUCTION_HOUSE_PURCHASE_COMPLETED" then
-		local auctionID = ...;
-		if auctionID == popup.data.auctionID then
-			return true;
-		end
+		return true;
 	elseif event == "AUCTION_HOUSE_SHOW_ERROR" then
 		return true;
 	end
@@ -131,6 +128,7 @@ StaticPopupDialogs["AUCTION_HOUSE_POST_ERROR"] = {
 AUCTION_HOUSE_STATIC_POPUPS = {
 	"BUYOUT_AUCTION",
 	"BID_AUCTION",
+	"BID_AUCTION_GAMEPAD",
 	"CANCEL_AUCTION",
 	"AUCTION_HOUSE_POST_WARNING",
 	"AUCTION_HOUSE_POST_ERROR",
@@ -384,6 +382,8 @@ function AuctionHouseFrameMixin:OnLoad()
 			self.tabsForDisplayMode[AuctionHouseFrameDisplayMode.WoWTokenBuy] = i;
 		end
 	end
+
+	self:RegisterForTransitions();
 end
 
 function AuctionHouseFrameMixin:OnShow()
@@ -402,6 +402,10 @@ function AuctionHouseFrameMixin:OnShow()
 	OpenAllBags(self);
 
 	PlaySound(SOUNDKIT.AUCTION_WINDOW_OPEN);
+
+	if InputUtil.IsGamepadUIEnabled() then
+		self.pendingGamepadFocusUpdate = true;
+	end
 end
 
 function AuctionHouseFrameMixin:OnEvent(event, ...)
@@ -449,6 +453,8 @@ function AuctionHouseFrameMixin:OnHide()
 	FrameUtil.UnregisterFrameForEvents(self, AUCTION_HOUSE_FRAME_EVENTS);
 
 	AuctionHouseMultisellProgressFrame:Hide();
+
+	self:HideItemPicker();
 
 	self.BrowseResultsFrame:Reset();
 	self:SetDialogOverlayShown(false);
@@ -524,6 +530,10 @@ AuctionHouseFrameDisplayMode = {
 	Auctions = {
 		"AuctionsFrame",
 	},
+
+	Bids = {
+		"AuctionsFrame",
+	},
 };
 
 AuctionHouseFrameDialogs = {
@@ -532,6 +542,7 @@ AuctionHouseFrameDialogs = {
 
 AuctionHouseFramePopups = {
 	"BID_AUCTION",
+	"BID_AUCTION_GAMEPAD",
 	"BUYOUT_AUCTION",
 	"CANCEL_AUCTION",
 	"TOKEN_AUCTIONABLE_TOKEN_OWNED",
@@ -554,6 +565,21 @@ function AuctionHouseFrameMixin:SetDisplayMode(displayMode)
 	elseif displayMode == AuctionHouseFrameDisplayMode.Buy then
 		if self:GetCategoriesList():IsWoWTokenCategorySelected() then
 			displayMode = AuctionHouseFrameDisplayMode.WoWTokenBuy;
+		end
+	end
+
+	if InputUtil.IsGamepadUIEnabled() then
+		if displayMode == AuctionHouseFrameDisplayMode.Auctions then
+			self.AuctionsFrame:SetTab(1);
+		elseif displayMode == AuctionHouseFrameDisplayMode.Bids then
+			self.AuctionsFrame:SetTab(2);
+		end
+
+		local isSellDisplayMode = displayMode == AuctionHouseFrameDisplayMode.ItemSell
+			or displayMode == AuctionHouseFrameDisplayMode.CommoditiesSell;
+
+		if not isSellDisplayMode then
+			self:HideItemPicker();
 		end
 	end
 
@@ -593,6 +619,18 @@ function AuctionHouseFrameMixin:SetDisplayMode(displayMode)
 
 	for i, popup in ipairs(AuctionHouseFramePopups) do
 		StaticPopup_Hide(popup);
+	end
+
+	if InputUtil.IsGamepadUIEnabled() then
+		if GamepadMode.FrameControlsManager:GetActiveFrame() == self then
+			SmartNavigation:RefreshButtonGroups();
+			self:UpdateGamepadFocusForDisplayMode();
+			self:UpdateActiveFooter();
+		else
+			self.pendingGamepadFocusUpdate = true;
+		end
+
+		self:UpdateGamepadTabIndex();
 	end
 end
 
@@ -676,8 +714,7 @@ end
 
 function AuctionHouseFrameMixin:GetCategorySearchContext()
 	local selectedCategoryIndex = self:GetCategoriesList():GetSelectedCategory();
-	local browseSearchContext = AuctionHouseUtil.ConvertCategoryToSearchContext(selectedCategoryIndex);
-	return browseSearchContext;
+	return AuctionHouseUtil.ConvertCategoryToSearchContext(selectedCategoryIndex);
 end
 
 function AuctionHouseFrameMixin:SelectBrowseResult(browseResult)
@@ -786,6 +823,12 @@ function AuctionHouseFrameMixin:SendBrowseQuery(searchString, minLevel, maxLevel
 	end
 
 	local browseSearchContext = self:GetCategorySearchContext();
+
+	if browseSearchContext == AuctionHouseSearchContext.AllFavorites then
+		self:QueryAll(AuctionHouseSearchContext.AllFavorites);
+		return;
+	end
+
 	self:SendBrowseQueryInternal(browseSearchContext, searchString, minLevel, maxLevel, filtersArray);
 	self:TriggerEvent(AuctionHouseFrameMixin.Event.BrowseSearchStarted);
 	self.BrowseResultsFrame:UpdateHeaders();
@@ -850,7 +893,9 @@ end
 function AuctionHouseFrameMixin:StartItemBid(auctionID, bid)
 	local function StartItemBid()
 		local data = { auctionID = auctionID, bid = bid };
-		StaticPopup_Show("BID_AUCTION", nil, nil, data);
+		local popupKey = InputUtil.IsGamepadUIEnabled() and "BID_AUCTION_GAMEPAD" or "BID_AUCTION";
+
+		StaticPopup_Show(popupKey, nil, nil, data);
 	end
 
 	self:StartItemPurchase(auctionID, StartItemBid);

@@ -9,7 +9,9 @@ local Localization =
 		{
 			Name = "AbbreviateLargeNumbers",
 			Type = "Function",
+			RequiresRestrictedAbbreviationBreakpoints = true,
 			SecretArguments = "AllowedWhenTainted",
+			SecretArgumentsRequiredCaps = { "Format" },
 
 			Arguments =
 			{
@@ -25,7 +27,9 @@ local Localization =
 		{
 			Name = "AbbreviateNumbers",
 			Type = "Function",
+			RequiresRestrictedAbbreviationBreakpoints = true,
 			SecretArguments = "AllowedWhenTainted",
+			SecretArgumentsRequiredCaps = { "Format" },
 
 			Arguments =
 			{
@@ -42,6 +46,7 @@ local Localization =
 			Name = "BreakUpLargeNumbers",
 			Type = "Function",
 			SecretArguments = "AllowedWhenTainted",
+			SecretArgumentsRequiredCaps = { "Format" },
 
 			Arguments =
 			{
@@ -73,7 +78,7 @@ local Localization =
 			Name = "CreateAbbreviateConfig",
 			Type = "Function",
 			RequiresRestrictedAbbreviationBreakpoints = true,
-			SecretArguments = "NotAllowed",
+			SecretArguments = "AllowedWhenUntainted",
 
 			Arguments =
 			{

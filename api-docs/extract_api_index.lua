@@ -127,6 +127,12 @@ local function mergeInto(index, key, entry)
         index[key] = entry
         return
     end
+    if entry.capabilities then
+        prev.capabilities = prev.capabilities or {}
+        for _, contract in ipairs(entry.capabilities) do
+            table.insert(prev.capabilities, contract)
+        end
+    end
     for _, k in ipairs(MERGE_BOOL_KEYS) do
         if entry[k] then prev[k] = true end
     end
@@ -156,6 +162,20 @@ local function mergeInto(index, key, entry)
         local er = SECRET_ARG_RANK[entry.secretArguments] or 4
         if er > pr then prev.secretArguments = entry.secretArguments end
     end
+end
+
+local function resultCaps(values, index, named)
+    local results
+    for i, value in ipairs(values or {}) do
+        local structure = index and index["struct:" .. tostring(value.Type)] and value.Type
+        if value.SecretCaps or value.SecretCapsPolicy or structure then
+            results = results or {}
+            results[named and value.Name or i] = {
+                caps = value.SecretCaps, policy = value.SecretCapsPolicy, structure = structure,
+            }
+        end
+    end
+    return results
 end
 
 local function processTable(tbl, index, returnArities)
@@ -216,6 +236,21 @@ local function processTable(tbl, index, returnArities)
             if fn.SecretWhenCooldownsRestricted then
                 -- Back-compat key: pre-existing coverage/config keys on it.
                 entry.secretWhenCooldownsRestricted = true
+                hasFlag = true
+            end
+            local contract = {
+                required = fn.SecretArgumentsRequiredCaps,
+                returns = resultCaps(fn.Returns, index),
+            }
+            for i, arg in ipairs(fn.Arguments or {}) do
+                if arg.SecretRequiredCaps then
+                    contract.arguments = contract.arguments or {}
+                    contract.arguments[i] = arg.SecretRequiredCaps
+                end
+            end
+            if next(contract) then
+                contract.system = tbl.Name
+                entry.capabilities = { contract }
                 hasFlag = true
             end
             if fn.SecretArguments then
@@ -331,6 +366,11 @@ local function processTable(tbl, index, returnArities)
                     if entry.secretPayload then break end
                 end
             end
+            local payload = resultCaps(ev.Payload, index)
+            if payload then
+                entry.capabilities = { { payload = payload } }
+                hasFlag = true
+            end
             if hasFlag and ev.LiteralName then
                 mergeInto(index, "event:" .. ev.LiteralName, entry)
             end
@@ -432,6 +472,14 @@ function M.fromCorpus(corpusDir)
     end
 
     local index = {}
+    for _, tbl in ipairs(captured) do
+        for _, structure in ipairs(tbl.Tables or {}) do
+            local fields = resultCaps(structure.Fields, nil, true)
+            if fields then
+                mergeInto(index, "struct:" .. structure.Name, { capabilities = { { fields = fields } } })
+            end
+        end
+    end
     local returnArities = {}
     for _, tbl in ipairs(captured) do
         processTable(tbl, index, returnArities)
@@ -471,9 +519,24 @@ function M.renderLua(index)
         return "{ " .. table.concat(values, ", ") .. " }"
     end
 
+    local function renderCaps(value)
+        if type(value) == "string" then return string.format("%q", value) end
+        local names, items = {}, {}
+        for key in pairs(value) do names[#names + 1] = key end
+        table.sort(names)
+        for i, key in ipairs(names) do
+            local prefix = type(key) == "string" and key .. " = "
+                or "[" .. key .. "] = "
+            items[i] = prefix .. renderCaps(value[key])
+        end
+        return "{ " .. table.concat(items, ", ") .. " }"
+    end
     for _, k in ipairs(keys) do
         local entry = index[k]
         local fields = {}
+        if entry.capabilities then
+            fields[#fields + 1] = "capabilities = " .. renderCaps(entry.capabilities)
+        end
         if entry.secretWhenCooldownsRestricted then
             fields[#fields + 1] = "secretWhenCooldownsRestricted = true"
         end

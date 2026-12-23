@@ -353,6 +353,14 @@ function CharacterSelectFrameMixin:OnUpdate(elapsed)
 	StaticPopup_CheckQueuedDialogs();
 end
 
+function CharacterSelectFrameMixin:CloseServicesFlow()
+	if CharSelectServicesFlowFrame.MinimizedFrame then
+		CharSelectServicesFlow_Minimize();
+	else
+		EndCharacterServicesFlow(false);
+	end
+end
+
 function CharacterSelectFrameMixin:OnKeyDown(key)
 	local handled = false;
 	if key == "ESCAPE" then
@@ -366,11 +374,7 @@ function CharacterSelectFrameMixin:OnKeyDown(key)
 			GlueMenuFrameUtil.ToggleMenu();
 			return false;
 		elseif CharSelectServicesFlowFrame:IsShown() then
-			if CharSelectServicesFlowFrame.MinimizedFrame then
-				CharSelectServicesFlow_Minimize();
-			else
-				EndCharacterServicesFlow(false);
-			end
+			self:CloseServicesFlow();
 			return false;
 		elseif CopyCharacterFrame:IsShown() then
 			CopyCharacterFrame:Hide();
@@ -434,6 +438,14 @@ function CharacterSelectFrameMixin:OnEvent(event, ...)
 					GlueParent_SetScreen("charcreate");
 				end
 				CharacterSelect_ShowTimerunningChoiceWhenActive();
+				-- Warn once per hardcore super district selection, when a player with no characters arrives.
+				-- If the player switched districts while already connected, the client first reports the old
+				-- connection's empty list. Skip it; the real list arrives once the new connection finishes joining.
+				local isJoiningRealm = loginState.wowConnectionState == LE_WOW_CONNECTION_STATE_CONNECTING;
+				if HardcorePopUpFrame and C_GameRules.IsHardcoreActive() and not CharacterSelectUtil.hasSeenHardcoreWarning and not isJoiningRealm then
+					CharacterSelectUtil.hasSeenHardcoreWarning = true;
+					HardcorePopUpFrame:ShowRealmSelectionWarning();
+				end
 				return;
 			end
 		end
@@ -1546,6 +1558,10 @@ function CharacterSelect_UpdateButtonState()
 		CharSelectReincarnateCharacterButton:SetShown(shouldShowReincarnate);
 		CharSelectReincarnateCharacterButton:Enable(); -- Disabled when we are restoring a deleted character
 	end
+
+	if CharacterSelect.frameFooter then
+		CharacterSelect.frameFooter:Refresh();
+	end
 end
 
 local KIOSK_AUTO_REALM_ADDRESS = nil
@@ -1734,6 +1750,8 @@ local function GetVASDistributions()
 						usable = DoesClientThinkTheCharacterIsEligibleForFCM(charID);
 					elseif vasType == Enum.ValueAddedServiceType.HardcoreCharacterTransfer then
 						usable = DoesClientThinkTheCharacterIsEligibleForHCT(charID);
+					elseif vasType == Enum.ValueAddedServiceType.LocalityTransfer then
+						usable = DoesClientThinkTheCharacterIsEligibleForLocalityMigration(charID);
 					end
 					if usable then
 						break;
@@ -1741,7 +1759,11 @@ local function GetVASDistributions()
 				end
 			end
 			if not usable then
-				distribution.tokenStatus = "noCharacters";
+				if vasType == Enum.ValueAddedServiceType.LocalityTransfer then
+					distribution.tokenStatus = "hidden";
+				else
+					distribution.tokenStatus = "noCharacters";
+				end
 			end
 		end
 	end
@@ -1840,7 +1862,7 @@ function CharacterServicesMaster_UpdateVASButtons(displayOrder)
 		if characterService.isVAS then
 			local vasType = characterService.serviceID;
 			local vasInfo = upgradeInfo[vasType];
-			if vasInfo and vasInfo.amount > 0 then
+			if vasInfo and vasInfo.amount > 0 and vasInfo.tokenStatus ~= "hidden" then
 				local vasDisplay = C_CharacterServices.GetCharacterServiceDisplayDataByVASType(vasType);
 				if vasDisplay then
 					AddVASButton(vasDisplay, vasInfo, "CharacterVASTemplate");
@@ -2016,6 +2038,8 @@ function CharacterUpgradePopup_BeginVASFlow(data, guid)
 		BeginCharacterServicesFlow(FreeCharacterTransferFlow, data);
 	elseif data.vasType == Enum.ValueAddedServiceType.HardcoreCharacterTransfer then
 		BeginCharacterServicesFlow(HardcoreCharacterTransferFlow, data);
+	elseif data.vasType == Enum.ValueAddedServiceType.LocalityTransfer then
+		BeginCharacterServicesFlow(DatacenterLocalityMigrationFlow, data);
 	else
 		error("Unsupported VAS Type Flow");
 	end
@@ -2468,7 +2492,7 @@ function CharacterUpgradeSecondChanceWarningFrameCancelButton_OnClick(self)
 	local master = CharacterServicesMaster;
 	CharSelectServicesFlowFrame.FinishButton:Show(master.currentBlock.Finish);
 	CharSelectServicesFlowFrame.BackButton:Show(master.currentBlock.Back);
-	CharSelectServicesFlowFrame.CloseButton:Show();
+	CharSelectServicesFlowFrame:SetCloseButtonShown(true);
 	CharacterUpgradeSecondChanceWarningFrame:Hide();
 
 	CharacterUpgradeSecondChanceWarningFrame.warningAccepted = false;
@@ -2629,6 +2653,9 @@ function CharSelectServicesFlowFrameMixin:OnShow()
 		PlaySound(SOUNDKIT.IG_CHARACTER_INFO_OPEN);
 		CharacterSelect_UpdateButtonState();
 		CharSelectServicesCover:Show();
+		if InputUtil.IsGamepadUIEnabled() then
+			SmartNavigation_MarkFrameIgnored(CharacterSelectUI.VisibilityFramesContainer.NavBar.ButtonTray);
+		end
 	end
 end
 
@@ -2637,6 +2664,9 @@ function CharSelectServicesFlowFrameMixin:OnHide()
 	CharacterSelect_UpdateButtonState();
 	CharSelectServicesCover:Hide();
 	CharacterServicesMaster_UpdateServiceButton();
+	if InputUtil.IsGamepadUIEnabled() then
+		SmartNavigation_ClearIgnoreStatus(CharacterSelectUI.VisibilityFramesContainer.NavBar.ButtonTray);
+	end
 end
 
 function CharSelectServicesFlowFrameMixin:SetErrorMessage(msg)
@@ -2659,6 +2689,10 @@ function CharSelectServicesFlowFrameMixin:ClearErrorMessage()
 	self.ErrorMessageContainer.isTruncated = nil;
 end
 
+function CharSelectServicesFlowFrameMixin:SetCloseButtonShown(shown)
+	self.CloseButton:SetShown(shown and not InputUtil.IsGamepadUIEnabled());
+end
+
 function CharSelectServicesFlowFrameMixin:Initialize(flow)
 	if not flow.MinimizedFrame then
 		self.IsMinimized = false; --flows that cant minimize should no longer be tracking that they are minimized.
@@ -2678,7 +2712,7 @@ function CharSelectServicesFlowFrameMixin:Initialize(flow)
 		self.Icon:Show();
 		self.IconBorder:Show();
 		self.TitleText:Show();
-		self.CloseButton:Show();
+		self:SetCloseButtonShown(true);
 
 		self.BackgroundRPE:Hide();
 		self.MinimizeButton:Hide();
@@ -2864,6 +2898,13 @@ end
 
 function CharacterSelectFrameMixin:SelectElement()
 	local element = SmartNavigation:GetCurrentButton();
+
+	-- Dropdowns open on mouse down, which Click() doesn't send.
+	if element and element.OpenMenu then
+		SmartNavigation:Click();
+		return;
+	end
+
 	if element and element.Click then
 		element:Click();
 	end
@@ -2875,11 +2916,13 @@ end
 
 function CharacterSelectFrameMixin:IsSelectContextActionValid()
 	local element = SmartNavigation:GetCurrentButton();
-	return element and element.buttonContext ~= "ButtonContext_CharacterSelectListCharacterButton"
+	-- Character buttons enter the world instead, except during a character services flow where they're picked by click.
+	return element and (element.buttonContext ~= "ButtonContext_CharacterSelectListCharacterButton" or CharacterServicesCharacterSelector:IsActive());
 end
 
 function CharacterSelectFrameMixin:IsCreateCharacterContextActionValid()
 	return not self:IsInMoveCharacterMode()
+		and not CharSelectServicesFlowFrame:IsShown()
 		and CanCreateCharacter()
 		and CharSelectCreateCharacterButton:IsEnabled();
 end
@@ -2897,7 +2940,7 @@ function CharacterSelectFrameMixin:IsPlaceCharacterContextActionValid()
 end
 
 function CharacterSelectFrameMixin:IsEnterWorldContextActionValid()
-	return not self:IsInMoveCharacterMode() and CharacterSelect_AllowedToEnterWorld();
+	return not self:IsInMoveCharacterMode() and not CharSelectServicesFlowFrame:IsShown() and CharacterSelect_AllowedToEnterWorld();
 end
 
 function CharacterSelectFrameMixin:IsPickupCharacterContextActionValid()
@@ -2905,12 +2948,11 @@ function CharacterSelectFrameMixin:IsPickupCharacterContextActionValid()
 end
 
 function CharacterSelectFrameMixin:IsMoveCharacterContextActionValid() 
-	local isSorting = GetCVarBool("sortCharListByLastActive");
-	return not self.isMovingCharacter and not isSorting;
+	return not self.isMovingCharacter and CharacterSelectListUtil.CanReorder();
 end
 
 function CharacterSelectFrameMixin:IsInSelectCharacterMode()
-	return not self:IsInMoveCharacterMode() and not self.undeleting;
+	return not self:IsInMoveCharacterMode() and not self.undeleting and not CharSelectServicesFlowFrame:IsShown();
 end
 
 function CharacterSelectFrameMixin:EnterMoveCharacterState()
@@ -2977,6 +3019,16 @@ end
 function CharacterSelectFrameMixin:OnGamepadCloseButton()
 	if self:IsMovingOrUndeleting() then
 		self:CancelCurrentMode();
+		return;
+	end
+
+	if CharSelectServicesFlowFrame:IsShown() then
+		-- Step back like the flow's Back button when it's available, otherwise close the flow like Escape does.
+		if CharSelectServicesFlowFrame.BackButton:IsShown() then
+			CharacterServicesMasterBackButton_OnClick();
+		else
+			self:CloseServicesFlow();
+		end
 		return;
 	end
 
@@ -3060,17 +3112,31 @@ function CharacterSelectFrameMixin:NavigateFromSearchBox(down)
 	searchBox:ClearFocus();
 
 	if down then
+		-- A services flow has no selected character, so fall back to normal navigation to reach the list.
+		if focusedButton == searchBox and CharacterServicesCharacterSelector:IsActive() then
+			return;
+		end
+
 		if focusedButton.InnerContent ~= nil then
-		focusedButton.InnerContent.Selected:Show();
-		return self:GetSelectedCharacterButton();
-	else
+			focusedButton.InnerContent.Selected:Show();
+			return self:GetSelectedCharacterButton();
+		else
 			return searchBox;
 		end
 	else
 		if focusedButton.InnerContent ~= nil then
-		focusedButton.InnerContent.Selected:Hide();
+			focusedButton.InnerContent.Selected:Hide();
 		end
-		return navBar.rightmostButton;
+		if CharacterSelect.VASPools then
+			for VASButton in CharacterSelect.VASPools:EnumerateActive() do
+				if VASButton.layoutIndex == 1 then
+					return VASButton;
+				end
+			end
+		end
+		if not SmartNavigation_IsFrameIgnored(navBar.ButtonTray) then
+			return navBar.rightmostButton;
+		end
 	end
 end
 
@@ -3151,7 +3217,7 @@ function CharacterSelectFrameMixin:SetUpGamepad()
 	charSelectMoreActions:AddMoreActionsRedEntry(DELETE_CHARACTER, CharacterSelect_Delete, nil);
 
 	local function IsUpgradeSubscribeButtonSelected()
-		return SmartNavigation:GetCurrentButton() == CharSelectAccountUpgradePanel.UpgradeButton;
+		return SmartNavigation:GetCurrentButton() == CharSelectAccountUpgradePanel.UpgradeButton and not CharSelectServicesFlowFrame:IsShown();
 	end
 	local function UpgradeExpandButtonClick()
 		CharSelectAccountUpgradePanel.ExpandBar.ExpandButton:Click();
@@ -3253,6 +3319,11 @@ function CharacterSelectFrameMixin:InitializeGamepad()
 
 	EventRegistry:RegisterCallback("CharacterSelectList.OnCharacterSelectionUpdated",
 	function()
+		-- A services flow clears the selection, so don't pull focus back to the search box.
+		if CharacterServicesCharacterSelector:IsActive() then
+			return;
+		end
+
 		if SmartNavigation:GetActiveFrame() ~= CharacterSelect then
 			-- The character list equates focus with selection, but the two can be updated
 			-- independently. If the selection is updated while CharacterSelect is out of focus,
@@ -3290,7 +3361,7 @@ function CharacterSelectFrameMixin:UninitializeGamepad()
 	CharacterSelectCharacterFrame.DeleteCharacterButton:Show();
 
 	CharacterSelectUI.VisibilityFramesContainer.CharacterList.SearchBox.FocusIcon:Hide();
-	CharacterSelectUI.VisibilityFramesContainer.CharacterList.SearchBox:SetPoint("TOPLEFT", 19, -25);
+	CharacterSelectUI.VisibilityFramesContainer.CharacterList:AdjustSearchBox();
 	CharacterSelectUI.VisibilityFramesContainer.ToolTray:SetPoint("RIGHT", CharSelectEnterWorldButton, "BOTTOMLEFT", -40, 0);
 	CharacterSelectUI.VisibilityFramesContainer.ConfigurationWarnings:SetPoint("LEFT", CharSelectEnterWorldButton, "RIGHT", 10, 0);
 	CharSelectCharacterName:SetPoint("BOTTOM", 0, 114);

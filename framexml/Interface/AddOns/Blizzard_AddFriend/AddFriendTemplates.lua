@@ -1,5 +1,27 @@
 BattleNetInviteFrameMixin = {};
 
+StaticPopupDialogs["BATTLE_NET_FRIEND_UPGRADE"] = {
+	text = BATTLE_NET_FRIEND_UPGRADE_PROMPT,
+	button1 = YES,
+	button2 = NO,
+	OnAccept = function()
+		C_BattleNet.SendTitleFriendUpgradeInvite();
+	end,
+	OnCancel = function()
+		C_BattleNet.CancelTitleFriendUpgradeInvite();
+	end,
+	timeout = 0,
+	exclusive = 1,
+	whileDead = 1,
+	hideOnEscape = 1,
+};
+
+EventRegistry:RegisterFrameEventAndCallback("BATTLE_NET_FRIEND_UPGRADE_PROMPT_SHOW", function(_owner, targetName)
+	-- Hide any previous prompt directly so its OnCancel doesn't clear the new pending invite
+	StaticPopup_Hide("BATTLE_NET_FRIEND_UPGRADE");
+	StaticPopup_Show("BATTLE_NET_FRIEND_UPGRADE", targetName);
+end);
+
 function BattleNetInviteFrameMixin:OnLoad()
 	self.exclusive = true;
 	self.hideOnEscape = true;
@@ -10,6 +32,7 @@ function BattleNetInviteFrameMixin:OnLoad()
 
 	EventRegistry:RegisterCallback("BattleNetInviteFrame.TitleFriendInviteByNameRequested", self.OnTitleFriendInviteByNameRequested, self);
 	EventRegistry:RegisterCallback("BattleNetInviteFrame.BattleTagFriendInviteByIDRequested", self.OnBattleTagFriendInviteByIDRequested, self);
+	EventRegistry:RegisterCallback("BattleNetInviteFrame.BattleTagFriendInviteToRecentAllyRequested", self.OnBattleTagFriendInviteToRecentAllyRequested, self);
 
 	self.SendButton:SetScript("OnClick", function()
 		if self.sendInviteCallback then
@@ -50,6 +73,11 @@ end
 function BattleNetInviteFrameMixin:OnBattleTagFriendInviteByIDRequested(bnetIDAccount, accountName)
 	local sendInviteCallback = GenerateClosure(BNSendFriendInviteByID, bnetIDAccount);
 	self:ShowInviteConfirmation(BNet_GetAccountNameForDisplay(accountName, bnetIDAccount), Enum.BattleNetFriendLevel.BattleTag, sendInviteCallback);
+end
+
+function BattleNetInviteFrameMixin:OnBattleTagFriendInviteToRecentAllyRequested(recentAllyGUID, recentAllyFullName)
+	local sendInviteCallback = GenerateClosure(C_BattleNet.SendBattleTagFriendInviteToRecentAlly, recentAllyGUID);
+	self:ShowInviteConfirmation(recentAllyFullName, Enum.BattleNetFriendLevel.BattleTag, sendInviteCallback);
 end
 
 function BattleNetInviteFrameMixin:ShowInviteConfirmation(name, friendLevel, sendInviteCallback)

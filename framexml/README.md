@@ -31,10 +31,10 @@ branch has the intended patch, rather than assuming `live` or `ptr` is newer.
 
 ## Current snapshot
 
-- **Patch:** 12.2.0.71269 (Midnight 12.2.0 PTR)
+- **Patch:** 12.2.0.71601 (Midnight 12.2.0 PTR)
 - **Source branch:** `ptr2` (Gethe/wow-ui-source)
-- **Source commit:** `74ed16a8532cde358ea16129af4d0af5678182a6`
-- **Vendored on:** 2026-12-03
+- **Source commit:** `a8c7d2407d7189ef471eba5a8b6057f14c15d174`
+- **Vendored on:** 2026-12-22
 
 The exact patch version is recorded in `version.txt` at the root of this
 directory and should always match the snapshot.

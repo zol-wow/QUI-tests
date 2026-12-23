@@ -23,6 +23,11 @@ function AuraContainerUtil.GetPandemicWindow(unitToken, auraData)
 
 	local pandemicEndTime = auraData.expirationTime;
 	local pandemicStartTime = pandemicEndTime - carriedOverDuration;
+	local timeNow = GetTime();
+
+	if ApproximatelyEqual(pandemicStartTime, timeNow) then
+		pandemicStartTime = timeNow;
+	end
 
 	return pandemicStartTime, pandemicEndTime;
 end
@@ -166,6 +171,10 @@ function AuraContainerUtil.DoesAuraPassCandidateFilters(unitToken, auraData, can
 	end
 
 	if (candidateFilters.nameplateShowPersonal ~= nil) and (auraData.nameplateShowPersonal ~= candidateFilters.nameplateShowPersonal) then
+		return false;
+	end
+
+	if (candidateFilters.hideOnPartyFrames ~= nil) and (auraData.hideOnPartyFrames ~= candidateFilters.hideOnPartyFrames) then
 		return false;
 	end
 
@@ -453,7 +462,7 @@ function AuraContainerUtil.ClearTooltipStyle(tooltip)
 end
 
 function AuraContainerUtil.SetTooltipNineSlice(options)
-	options = C_AuraContainerUtil.ProcessAuraTooltipNineSliceOptions(securecopy(options));
+	options = C_AuraContainerUtil.ProcessAuraTooltipNineSliceOptions(options);
 
 	local tooltip = AuraContainerUtil.GetDefaultTooltip();
 	AuraContainerUtil.ClearTooltipStyle(tooltip);
@@ -476,7 +485,7 @@ function AuraContainerUtil.SetTooltipNineSlice(options)
 end
 
 function AuraContainerUtil.SetTooltipTextureSlice(options)
-	options = C_AuraContainerUtil.ProcessAuraTooltipTextureSliceOptions(securecopy(options));
+	options = C_AuraContainerUtil.ProcessAuraTooltipTextureSliceOptions(options);
 
 	local tooltip = AuraContainerUtil.GetDefaultTooltip();
 	AuraContainerUtil.ClearTooltipStyle(tooltip);
@@ -518,7 +527,7 @@ function AuraContainerUtil.SetTooltipTextureSlice(options)
 end
 
 function AuraContainerUtil.SetTooltipBackdrop(options)
-	options = C_AuraContainerUtil.ProcessAuraTooltipBackdropOptions(securecopy(options));
+	options = C_AuraContainerUtil.ProcessAuraTooltipBackdropOptions(options);
 
 	if not options.backdropInfo.bgFile and not options.backdropInfo.edgeFile then
 		error("expected a non-nil value for either bgFile or edgeFile");

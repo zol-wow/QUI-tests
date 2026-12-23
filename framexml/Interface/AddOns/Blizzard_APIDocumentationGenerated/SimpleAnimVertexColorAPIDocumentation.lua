@@ -9,6 +9,7 @@ local SimpleAnimVertexColorAPI =
 		{
 			Name = "GetEndColor",
 			Type = "Function",
+			SecretReturnsForAspect = { Enum.SecretAspect.VertexColor, Enum.SecretAspect.Alpha },
 
 			Arguments =
 			{
@@ -22,6 +23,7 @@ local SimpleAnimVertexColorAPI =
 		{
 			Name = "GetStartColor",
 			Type = "Function",
+			SecretReturnsForAspect = { Enum.SecretAspect.VertexColor, Enum.SecretAspect.Alpha },
 
 			Arguments =
 			{
@@ -35,7 +37,9 @@ local SimpleAnimVertexColorAPI =
 		{
 			Name = "SetEndColor",
 			Type = "Function",
+			SecretArgumentsAddAspect = { Enum.SecretAspect.VertexColor, Enum.SecretAspect.Alpha },
 			SecretArguments = "AllowedWhenTainted",
+			SecretArgumentsRequiredCaps = { "Color" },
 
 			Arguments =
 			{
@@ -45,7 +49,9 @@ local SimpleAnimVertexColorAPI =
 		{
 			Name = "SetStartColor",
 			Type = "Function",
+			SecretArgumentsAddAspect = { Enum.SecretAspect.VertexColor, Enum.SecretAspect.Alpha },
 			SecretArguments = "AllowedWhenTainted",
+			SecretArgumentsRequiredCaps = { "Color" },
 
 			Arguments =
 			{

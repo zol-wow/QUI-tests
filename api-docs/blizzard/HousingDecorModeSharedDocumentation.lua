@@ -73,10 +73,10 @@ local HousingDecorModeShared =
 			},
 		},
 		{
-			Name = "GetCopyTargetDecorDyeItems",
+			Name = "GetCopiedDecorDyeItems",
 			Type = "Function",
 			MayReturnNothing = true,
-			Documentation = { "Returns the dye items and their total counts for all dyes applied to all the currently selected or hovered decor" },
+			Documentation = { "Returns the dye items and their total counts for all dyes applied to all the currently copied decor, if any" },
 
 			Returns =
 			{
@@ -120,6 +120,36 @@ local HousingDecorModeShared =
 			Returns =
 			{
 				{ Name = "hasCopy", Type = "bool", Nilable = false },
+			},
+		},
+		{
+			Name = "IsDecorCopyPasteAvailable",
+			Type = "Function",
+			Documentation = { "Returns true if copying and pasting decor is currently supported" },
+
+			Returns =
+			{
+				{ Name = "canCopyPaste", Type = "bool", Nilable = false },
+			},
+		},
+		{
+			Name = "IsDecorGroupingAvailable",
+			Type = "Function",
+			Documentation = { "Returns true if grouping decor together is currently supported" },
+
+			Returns =
+			{
+				{ Name = "canGroup", Type = "bool", Nilable = false },
+			},
+		},
+		{
+			Name = "IsDecorMultiselectAvailable",
+			Type = "Function",
+			Documentation = { "Returns true if selecting multiple decor at once is currently supported" },
+
+			Returns =
+			{
+				{ Name = "canMultiselect", Type = "bool", Nilable = false },
 			},
 		},
 		{
@@ -207,6 +237,7 @@ local HousingDecorModeShared =
 		{
 			Name = "PasteCopiedDecor",
 			Type = "Function",
+			Documentation = { "Attempt to paste a duplicate of the decor that was previously copied to the clipboard" },
 		},
 		{
 			Name = "RemovePlacedDecorEntry",
@@ -272,6 +303,17 @@ local HousingDecorModeShared =
 			},
 		},
 		{
+			Name = "SubmitDyedDecorCopyResponse",
+			Type = "Function",
+			SecretArguments = "AllowedWhenUntainted",
+			Documentation = { "Conveys the player's response to the popup dialog shown in reaction to ShowDyedDecorCopyConfirmation" },
+
+			Arguments =
+			{
+				{ Name = "proceedWithCopy", Type = "bool", Nilable = false },
+			},
+		},
+		{
 			Name = "ToggleGroupSelectedDecor",
 			Type = "Function",
 			Documentation = { "Groups together the currently selected decor, or ungroups them if they're already grouped" },
@@ -306,6 +348,17 @@ local HousingDecorModeShared =
 			Type = "Event",
 			LiteralName = "HOUSE_EXTERIOR_POSITION_SUCCESS",
 			SynchronousEvent = true,
+		},
+		{
+			Name = "HousingDecorCopyPasteAvailabilityChanged",
+			Type = "Event",
+			LiteralName = "HOUSING_DECOR_COPY_PASTE_AVAILABILITY_CHANGED",
+			SynchronousEvent = true,
+			Documentation = { "Fires if the functionality for Grouping decor has been broadly enabled or disabled, typically due to some exceptional circumstances" },
+			Payload =
+			{
+				{ Name = "copyPasteEnabled", Type = "bool", Nilable = false },
+			},
 		},
 		{
 			Name = "HousingDecorCopyResponse",
@@ -348,6 +401,7 @@ local HousingDecorModeShared =
 			Type = "Event",
 			LiteralName = "HOUSING_DECOR_GROUP_IDS_UPDATED",
 			UniqueEvent = true,
+			Documentation = { "Fires when one or more decor's persisted group ids have been updated on the server this frame" },
 		},
 		{
 			Name = "HousingDecorGroupToggled",
@@ -361,16 +415,66 @@ local HousingDecorModeShared =
 			},
 		},
 		{
-			Name = "HousingDecorPasteResponse",
+			Name = "HousingDecorGroupingAvailabilityChanged",
 			Type = "Event",
-			LiteralName = "HOUSING_DECOR_PASTE_RESPONSE",
+			LiteralName = "HOUSING_DECOR_GROUPING_AVAILABILITY_CHANGED",
+			SynchronousEvent = true,
+			Documentation = { "Fires if the functionality for Grouping decor has been broadly enabled or disabled, typically due to some exceptional circumstances" },
+			Payload =
+			{
+				{ Name = "groupingEnabled", Type = "bool", Nilable = false },
+			},
+		},
+		{
+			Name = "HousingDecorMultiselectAdded",
+			Type = "Event",
+			LiteralName = "HOUSING_DECOR_MULTISELECT_ADDED",
+			UniqueEvent = true,
+			Documentation = { "Fires when a decor has been added to an active multiselection" },
+		},
+		{
+			Name = "HousingDecorMultiselectAvailabilityChanged",
+			Type = "Event",
+			LiteralName = "HOUSING_DECOR_MULTISELECT_AVAILABILITY_CHANGED",
+			SynchronousEvent = true,
+			Documentation = { "Fires if the functionality for Multiselecting decor has been broadly enabled or disabled, typically due to some exceptional circumstances" },
+			Payload =
+			{
+				{ Name = "multiselectEnabled", Type = "bool", Nilable = false },
+			},
+		},
+		{
+			Name = "HousingDecorMultiselectReleased",
+			Type = "Event",
+			LiteralName = "HOUSING_DECOR_MULTISELECT_RELEASED",
+			UniqueEvent = true,
+			Documentation = { "Fires when the player has been dragging to multiselect, and then releases the drag" },
+		},
+		{
+			Name = "HousingDecorMultiselectRemoved",
+			Type = "Event",
+			LiteralName = "HOUSING_DECOR_MULTISELECT_REMOVED",
+			UniqueEvent = true,
+			Documentation = { "Fires when a decor has been removed from an active multiselection" },
+		},
+		{
+			Name = "HousingDecorPasteFailure",
+			Type = "Event",
+			LiteralName = "HOUSING_DECOR_PASTE_FAILURE",
 			SynchronousEvent = true,
 			Payload =
 			{
 				{ Name = "result", Type = "HousingResult", Nilable = false },
-				{ Name = "wasMultipleTargets", Type = "bool", Nilable = false },
-				{ Name = "consumedDyeItemCounts", Type = "table", InnerType = "number", KeyType = "number", Nilable = false },
-				{ Name = "numSkippedDyes", Type = "number", Nilable = false },
+			},
+		},
+		{
+			Name = "HousingDecorPasteSuccess",
+			Type = "Event",
+			LiteralName = "HOUSING_DECOR_PASTE_SUCCESS",
+			SynchronousEvent = true,
+			Payload =
+			{
+				{ Name = "resultInfo", Type = "HousingDecorPasteResultInfo", Nilable = false },
 			},
 		},
 		{
@@ -388,12 +492,10 @@ local HousingDecorModeShared =
 			Type = "Event",
 			LiteralName = "HOUSING_DECOR_PLACE_SUCCESS",
 			SynchronousEvent = true,
+			Documentation = { "Fires on succesfully attempting to place or move a decor; Note that this fires prior to the server processing the attempt" },
 			Payload =
 			{
-				{ Name = "decorGUID", Type = "WOWGUID", Nilable = false },
-				{ Name = "size", Type = "HousingCatalogEntrySize", Nilable = false },
-				{ Name = "isNew", Type = "bool", Nilable = false, Documentation = { "Will be true if the decor is newly placed from storage, false if it was already placed and just moved" } },
-				{ Name = "isPreview", Type = "bool", Nilable = false },
+				{ Name = "placementInfo", Type = "HousingDecorPlacementInfo", Nilable = false },
 			},
 		},
 		{
@@ -442,10 +544,24 @@ local HousingDecorModeShared =
 			Type = "Event",
 			LiteralName = "HOUSING_NEW_DECOR_PLACE_COMPLETE",
 			SynchronousEvent = true,
+			Documentation = { "Fires after placement of a new decor has finished processing on the server" },
 			Payload =
 			{
 				{ Name = "decorGUID", Type = "WOWGUID", Nilable = false },
 			},
+		},
+		{
+			Name = "HousingNewMultiselectedDecorPlaceComplete",
+			Type = "Event",
+			LiteralName = "HOUSING_NEW_MULTISELECTED_DECOR_PLACE_COMPLETE",
+			UniqueEvent = true,
+			Documentation = { "Fires after creation of multiple decor has finished processing on the server, ie due to pasting multiple decor at once" },
+		},
+		{
+			Name = "ShowDyedDecorCopyConfirmation",
+			Type = "Event",
+			LiteralName = "SHOW_DYED_DECOR_COPY_CONFIRMATION",
+			SynchronousEvent = true,
 		},
 	},
 
@@ -462,6 +578,29 @@ local HousingDecorModeShared =
 				{ Name = "Always", Type = "LightRadiusIndicatorType", EnumValue = 0 },
 				{ Name = "Overlap", Type = "LightRadiusIndicatorType", EnumValue = 1 },
 				{ Name = "Never", Type = "LightRadiusIndicatorType", EnumValue = 2 },
+			},
+		},
+		{
+			Name = "HousingDecorPasteResultInfo",
+			Type = "Structure",
+			Fields =
+			{
+				{ Name = "numPlacedDecor", Type = "number", Nilable = false },
+				{ Name = "numMissingDecor", Type = "number", Nilable = false },
+				{ Name = "consumedDyeItemCounts", Type = "table", InnerType = "number", KeyType = "number", Nilable = false },
+				{ Name = "numMissingDyes", Type = "number", Nilable = false },
+			},
+		},
+		{
+			Name = "HousingDecorPlacementInfo",
+			Type = "Structure",
+			Fields =
+			{
+				{ Name = "decorGUID", Type = "WOWGUID", Nilable = false },
+				{ Name = "size", Type = "HousingCatalogEntrySize", Nilable = false },
+				{ Name = "isNew", Type = "bool", Nilable = false, Documentation = { "Will be true if the decor is newly placed from storage, false if it was already placed and just moved" } },
+				{ Name = "isPreview", Type = "bool", Nilable = false },
+				{ Name = "isMultiple", Type = "bool", Nilable = false, Documentation = { "True if multiple decor have just been placed, ie as part of a multiselection or group, false if only one" } },
 			},
 		},
 	},

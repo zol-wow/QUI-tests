@@ -30,14 +30,19 @@ end
 local settings = { enabled = true, columns = 4, rows = 8 }
 local reflows, refreshes = 0, 0
 local inCombat = false
-local env = setmetatable({
+local env
+env = setmetatable({
     QUI = {},
+    GameTooltip = { accessible = true },
     MerchantFrame = newFrame(),
     MerchantNextPageButton = newFrame(),
     MerchantBuyBackItem = newFrame(),
     MerchantRepairItemButton = newFrame(),
     InCombatLockdown = function() return inCombat end,
-    MerchantFrame_Update = function() refreshes = refreshes + 1 end,
+    MerchantFrame_Update = function()
+        assert(env.GameTooltip.accessible, "merchant refresh would access the forbidden buyback tooltip")
+        refreshes = refreshes + 1
+    end,
     MerchantFrame_UpdateCurrencyAmounts = noop,
     UpdateUIPanelPositions = function() reflows = reflows + 1 end,
 }, { __index = _G })
@@ -68,7 +73,10 @@ local native = readFile("tests/framexml/Interface/AddOns/Blizzard_UIPanels_Game/
 local nativeEvents = assert(native:match("(function MerchantFrame_OnEvent%(.+)\nfunction MerchantFrame_OnShow"))
 execute(nativeEvents, "native merchant events")
 execute(readFile(arg[1] or "modules/qol/merchant_grid.lua"), "merchant grid", "QUI", {
-    Helpers = { CreateDBGetter = function() return function() return settings end end },
+    Helpers = {
+        CreateDBGetter = function() return function() return settings end end,
+        CanAccessFrame = function(frame) return frame and frame.accessible ~= false end,
+    },
     WhenLoggedIn = function(callback) callback() end,
 })
 
@@ -133,4 +141,10 @@ end
 assert(reflows == 7, "completed combat reconciliation must not replay")
 assertStablePurchase("purchase after combat reconciliation")
 
+env.GameTooltip.accessible = false
+env.QUI.MerchantGrid.Refresh()
+env.GameTooltip.accessible = true
+local before = refreshes
+env.QUI.MerchantGrid.Refresh()
+assert(refreshes == before + 1, "merchant refresh must resume once tooltips are accessible")
 print("merchant grid panel reflow: PASS")

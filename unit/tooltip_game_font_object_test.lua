@@ -115,6 +115,7 @@ end
 
 local ns = {
     Helpers = {
+        CanAccessFrame = function(frame) return frame ~= nil end,
         GetCore = function()
             return {
                 db = {

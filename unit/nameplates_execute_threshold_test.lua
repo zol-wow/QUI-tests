@@ -28,7 +28,11 @@ UnitExists = function(_) return false end
 UnitIsUnit = function(_, _) return false end
 UnitThreatSituation = function(_, _) return nil end
 GetRaidTargetIndex = function(_) return nil end
-UnitHealthPercent = function(_, _, _) return nil end
+local fraction, colorAlpha = {}, {}
+UnitHealthPercent = function(_, _, curve)
+    if curve then return 0.5 end
+    return fraction
+end
 IsPlayerSpell = function(_) return false end
 
 local ns = {
@@ -118,5 +122,39 @@ end
 if not text:find("ResolveExecuteThreshold(", 1, true) then
     fail("UpdateExecute must go through ResolveExecuteThreshold")
 end
+
+local points
+Enum = { SecretCapability = { Color = 32 }, LuaCurveType = { Step = 1 } }
+CreateColor = function(_, _, _, a) return { a = a } end
+local function newCurve()
+    points = {}
+    return {
+        SetType = noop,
+        AddPoint = function(_, x, y) points[x] = y end,
+        Evaluate = function(_, x)
+            assert(x == fraction)
+            return { a = colorAlpha }
+        end,
+    }
+end
+C_CurveUtil = { CreateColorCurve = newCurve, CreateCurve = newCurve }
+local scope = setmetatable({ LibStub = noop }, { __index = _G })
+setfenv(assert(loadfile("core/utils.lua")), scope)("QUI", ns)
+local colors = { executeEnabled = true, executeAuto = false, executeThreshold = 35 }
+ns.QUI_Nameplates.GetTypeSettings = function() return { colors = colors } end
+local overlay = { SetAlpha = function(self, v) self.alpha = v end }
+local plate = { unit = "nameplate1", npExecuteOverlay = overlay }
+Extras.UpdateExecute(plate)
+assert(overlay.alpha == colorAlpha and points[0].a == 1 and points[0.35].a == 0)
+overlay.SetAlpha = function(self, v)
+    if v == colorAlpha then error("rejected") end
+    self.alpha = v
+end
+Extras.UpdateExecute(plate)
+assert(overlay.alpha == 0)
+Enum.SecretCapability = nil
+colors.executeThreshold = 25
+Extras.UpdateExecute(plate)
+assert(overlay.alpha == 0.5 and points[0] == 1 and points[0.25] == 0)
 
 print("OK: nameplates_execute_threshold_test")

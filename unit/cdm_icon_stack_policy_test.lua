@@ -34,7 +34,7 @@ C_StringUtil = {
     end,
 }
 
-local ns = {}
+local ns = { SafeCall = function(_, fn, ...) return pcall(fn, ...) end }
 local loadChunk = dofile("tests/helpers/load_cdm_consolidated_chunk.lua")
 loadChunk("QUI_CDM/cdm/cdm_icon_policies.lua", "cdm_icon_stack_text.lua")("QUI", ns)
 loadChunk("QUI_CDM/cdm/cdm_icon_policies.lua", "cdm_icon_stack_policy.lua")("QUI", ns)
@@ -209,5 +209,10 @@ castText, castSource = policy:ResolveIconStackText(castCountIcon)
 assert(rawequal(castText, secretStackText),
     "owned cooldown icons should truncate secret zero values through the compatible C sink")
 assert(castSource == "spell-cast-count", "secret cast counts should keep their source")
+
+C_StringUtil.TruncateWhenZero = function() error("Format required") end
+castText, castSource = policy:ResolveIconStackText(castCountIcon)
+assert(rawequal(castText, secretSpellCount) and castSource == "spell-cast-count",
+    "incompatible secret counts must still reach the native text sink")
 
 print("OK: cdm_icon_stack_policy_test")

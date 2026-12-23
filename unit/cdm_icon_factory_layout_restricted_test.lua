@@ -84,6 +84,7 @@ end
 
 local ns = {
     Helpers = {
+        CanAccessFrame = function(frame) return frame and frame.accessible ~= false end,
         GetGeneralFont = function() return "Fonts\\FRIZQT__.TTF" end,
         GetGeneralFontOutline = function() return "" end,
         IsSecretValue = function() return false end,
@@ -182,6 +183,7 @@ local clickSource = rendererSource:sub(clickStart, clickStop - 1)
 clickSource = clickSource:gsub("^local function EnsureClickButton", "return function", 1)
 local clickEnv = setmetatable({
     ns = ns,
+    Factory = factory,
     CDMIcons = { EnsureTextOverlayLevel = noop },
     SyncClickButtonFrameLevel = noop,
 }, { __index = _G })
@@ -190,6 +192,14 @@ setfenv(clickChunk, clickEnv)
 local ensureClickButton = clickChunk()
 local plainClick = ensureClickButton({})
 local restrictedClick = ensureClickButton({ _quiLayoutRestricted = true })
+local hides = 0
+GameTooltip.Hide = function() hides = hides + 1 end
+GameTooltip.accessible = false
+plainClick:OnLeave()
+assert(hides == 0, "click overlays must skip restricted tooltips")
+GameTooltip.accessible = true
+restrictedClick:OnLeave()
+assert(hides == 1, "click overlays must resume hiding accessible tooltips")
 assert(plainClick.template == "SecureActionButtonTemplate, SecureHandlerStateTemplate",
     "ordinary click overlays must remain unrestricted")
 assert(restrictedClick.template

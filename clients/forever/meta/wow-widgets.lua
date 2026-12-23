@@ -4181,6 +4181,9 @@ function __WowWidget:SetZoom(zoomLevel, ...) end
 function __WowWidget:ShouldButtonPassThrough(button, ...) end
 ---@param ... any
 function __WowWidget:Show(...) end
+---@param argument? string
+---@param ... any
+function __WowWidget:Signal(argument, ...) end
 --- Schedules the specified key to signal after a delay from the current time, replacing any existing schedule for that key.
 ---@param key? number
 ---@param secondsFromNow? any
@@ -4328,10 +4331,6 @@ function __WowWidget:UpdateFontString(...) end
 ---@return number questID
 ---@return number numObjectives
 function __WowWidget:UpdateMouseOverTooltip(x, y, ...) end
----@param pointX? number
----@param pointY? number
----@param ... any
-function __WowWidget:UpdateMouseoverAtPoint(pointX, pointY, ...) end
 ---@param ... any
 function __WowWidget:UpdateScrollChildRect(...) end
 ---@param useCenter? boolean

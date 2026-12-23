@@ -204,6 +204,7 @@ local ns = {
 }
 
 dofile("tests/helpers/load_cdm_icon_runtime.lua")(ns)
+dofile("tests/helpers/load_secret_caps.lua")(ns.Helpers)
 assert(loadfile("QUI_CDM/cdm/cdm_icon_renderer.lua"))("QUI", ns)
 
 local function makeIcon()
@@ -360,6 +361,7 @@ do
     _G.hassecrettag = function(value, tag)
         return tag == Enum.SecretTag.Quantity and rawequal(value, quantityCurve)
     end
+    dofile("tests/helpers/load_secret_caps.lua")(ns.Helpers)
     ns.CDMSources.QuerySpellCooldownDuration = function()
         return { EvaluateRemainingPercent = function() return curveOutput end }
     end
@@ -391,6 +393,20 @@ do
     curveOutput = quantityCurve
     assert(ns.CDMIcons.ApplyResolvedCooldown(icon), "the Quantity-tagged cooldown remains active")
     assert(rawequal(getAmount(), quantityCurve), "a compatible Quantity secret still reaches the curve sink")
+
+    _G.Enum = { SecretCapability = { Scalar = 2 } }
+    _G.hasallsecretcaps = function() error("secret value probe unavailable") end
+    setDesaturation(icon.Icon, 0.6)
+    dofile("tests/helpers/load_secret_caps.lua")(ns.Helpers)
+    icon.Icon.SetDesaturation = function(self, value)
+        if rawequal(value, restrictedCurve) then error("secret value requires Scalar") end
+        setDesaturation(self, value)
+    end
+    ns.CDMIcons.ApplyResolvedCooldown(icon)
+    assert(rawequal(getAmount(), quantityCurve), "compatible saturation must survive unavailable probes")
+    curveOutput = restrictedCurve
+    ns.CDMIcons.ApplyResolvedCooldown(icon)
+    assert(getBool() == true, "rejected saturation must revert to grayscale")
 
     curveOutput = 0.8
     assert(ns.CDMIcons.ApplyResolvedCooldown(icon), "the readable cooldown remains active")

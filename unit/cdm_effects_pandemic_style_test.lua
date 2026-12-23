@@ -2,12 +2,13 @@ local function noop() end
 local function forbidden() error("secret value must reach a native sink unchanged") end
 local secretMeta = { __lt = forbidden, __le = forbidden, __add = forbidden, __sub = forbidden,
     __mul = forbidden, __div = forbidden, __tostring = forbidden, __index = forbidden }
+local remainingPercent = setmetatable({}, secretMeta)
 local remainingAlpha = setmetatable({}, secretMeta)
 local zeroResult = setmetatable({}, secretMeta)
 local zeroAlpha = setmetatable({}, secretMeta)
 
 function issecretvalue(value)
-    return rawequal(value, remainingAlpha) or rawequal(value, zeroResult) or rawequal(value, zeroAlpha)
+    return rawequal(value, remainingPercent) or rawequal(value, remainingAlpha) or rawequal(value, zeroResult) or rawequal(value, zeroAlpha)
 end
 function InCombatLockdown() return false end
 function wipe(values) for key in pairs(values) do values[key] = nil end end
@@ -39,11 +40,16 @@ function CreateFrame(_, _, parent)
 end
 
 C_Timer = { NewTicker = function() return { Cancel = noop } end }
-Enum = { LuaCurveType = { Step = 1 } }
+Enum = { LuaCurveType = { Step = 1 }, SecretCapability = { Scalar = 2, Color = 32 } }
+function CreateColor(_, _, _, alpha) return { a = alpha } end
 local curve
 C_CurveUtil = {
-    CreateCurve = function()
+    CreateColorCurve = function()
         curve = { points = {}, SetType = noop,
+            Evaluate = function(_, value)
+                assert(rawequal(value, remainingPercent))
+                return { a = remainingAlpha }
+            end,
             AddPoint = function(self, x, y) self.points[#self.points + 1] = { x, y } end }
         return curve
     end,
@@ -82,6 +88,7 @@ local ns = {
         end,
     },
 }
+dofile("tests/helpers/load_secret_caps.lua")(ns.Helpers)
 assert(loadfile(arg[1] or "QUI_CDM/cdm/cdm_effects.lua"))("QUI", ns)
 local glows = assert(ns._OwnedGlows)
 local icon = CreateFrame("Frame")
@@ -89,10 +96,7 @@ icon._spellEntry = { spellID = 100, viewerType = "essential" }
 icon._auraActive = true
 icon._auraIsHarmful = true
 icon._lastAuraDurObj = {
-    EvaluateRemainingPercent = function(_, suppliedCurve)
-        assert(suppliedCurve == curve, "owned pandemic must use the duration curve")
-        return remainingAlpha
-    end,
+    GetRemainingPercent = function() return remainingPercent end,
     IsZero = function() return zeroResult end,
 }
 local proc = {}
@@ -111,6 +115,7 @@ assert(rawequal(icon.PandemicGlow.alpha, remainingAlpha), "secret curve alpha mu
 assert(rawequal(icon.PandemicGlow._quiCDMNativeEffectHost.alpha, zeroAlpha), "secret zero-duration gate must reach child unchanged")
 assert(#curve.points == 3 and curve.points[3][1] == 0.3, "pandemic threshold stays 30 percent")
 
+assert(curve.points[1][2].a == 0 and curve.points[2][2].a == 1 and curve.points[3][2].a == 0)
 local styleCalls = #calls
 for _ = 1, 100 do glows.UpdatePandemicGlow(icon) end
 assert(#calls == styleCalls, "unchanged aura updates must reuse pandemic styling before allocating profiles")

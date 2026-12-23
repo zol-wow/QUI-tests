@@ -52,6 +52,8 @@ function CreateFrame()
 end
 
 local ns = {}
+function LibStub() end
+assert(loadfile("core/utils.lua"))("QUI", ns)
 assert(loadfile("core/aura_events.lua"))("QUI", ns)
 local AuraEvents = ns.AuraEvents
 assert(AuraEvents, "core/aura_events.lua must publish ns.AuraEvents")
