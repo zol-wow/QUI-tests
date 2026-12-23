@@ -184,12 +184,13 @@ NamePlateDriverFrame.UpdateNamePlateOptions = function() end
 -- QUI namespace
 ---------------------------------------------------------------------------
 local settingsStore = nil
+local secretMarker = {}
 local ns = {
    Helpers = {
         ApplyBarStyle = function(bar, path) bar:SetStatusBarTexture(path) end,
         ApplyTextureStyle = function(_, texture, path) texture:SetTexture(path) end,
         ApplyIconStyle = function() end,
-        IsSecretValue = function() return false end,
+        IsSecretValue = function(v) return v == secretMarker end,
         TruncateUTF8 = function(s, n) return type(s) == "string" and s:sub(1, n) or s end,
         GetUnitDisplayName = UnitName,
         GetModuleSettings = function(_, defaults)
@@ -405,6 +406,14 @@ test("raid markers update on RAID_TARGET_UPDATE", function()
     fireExtras(extrasFrame, "RAID_TARGET_UPDATE")
     if not p5.npRaidMarker._shown then fail("marker must show") end
     if p5.npRaidMarker._markIndex ~= 8 then fail("marker index must be 8 (skull)") end
+    raidMarks.nameplate5 = secretMarker
+    fireExtras(extrasFrame, "RAID_TARGET_UPDATE")
+    assert(p5.npRaidMarker._shown and p5.npRaidMarker._markIndex == secretMarker)
+    local setIcon = SetRaidTargetIconTexture
+    SetRaidTargetIconTexture = function() error("index rejected") end
+    fireExtras(extrasFrame, "RAID_TARGET_UPDATE")
+    assert(not p5.npRaidMarker._shown)
+    SetRaidTargetIconTexture = setIcon
     raidMarks.nameplate5 = nil
     fireExtras(extrasFrame, "RAID_TARGET_UPDATE")
     if p5.npRaidMarker._shown then fail("marker must hide when unmarked") end

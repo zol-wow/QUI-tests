@@ -24,7 +24,7 @@ local withAbsorbsModePos = body:find("UnitMaximumHealthMode.WithAbsorbs", 1, tru
     or body:find("maximumHealthMode.WithAbsorbs", 1, true)
 assert(withAbsorbsModePos,
     "UpdateAbsorbs should configure WithAbsorbs max-health mode for visibility")
-local visibilityEvalPos = assert(body:find("EvaluateCurrentHealthPercent", 1, true),
+local visibilityEvalPos = assert(body:find("GetPredictionAlpha", 1, true),
     "UpdateAbsorbs should evaluate the visibility curve")
 
 assert(damageClampModePos < damageAbsorbsPos,

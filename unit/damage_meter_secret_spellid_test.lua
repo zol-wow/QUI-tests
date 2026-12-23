@@ -79,6 +79,7 @@ local renderEnv = setmetatable({
         if key == "barColorAccent" then return true end
     end,
     FormatNumber = function(value) return tostring(value) end,
+    ApplyBarFill = function() end,
     ComputeBarFill = function() return 0, 100, 100 end,
     GetAccentColor = function() return 1, 1, 1, 1 end,
 }, { __index = _G })

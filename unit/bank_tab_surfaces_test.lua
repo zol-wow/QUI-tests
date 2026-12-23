@@ -11,6 +11,7 @@ _G.StaticPopupDialogs = {}
 _G.RegisterPlayerInteraction = function() end
 _G.TextureKitConstants = {IgnoreAtlasSize=false}
 assert(loadfile("tests/framexml/Interface/AddOns/Blizzard_UIPanels_Game/Mainline/BankFrameTemplates.lua"))()
+assert(loadfile("tests/framexml/Interface/AddOns/Blizzard_UIPanels_Game/Mainline/BankPanel.lua"))()
 local function frame(kind, parent)
     local f=env.NewFrame(kind or "Frame",nil,parent)
     f.RegisterForWidgetSet=false; f.DisabledTexture=false
@@ -73,7 +74,7 @@ _G.QUESTION_MARK_ICON="question"
 _G.SOUNDKIT={}; _G.PlaySound=function() end
 local settingsRequests,selectionRequests=0,0
 _G.BankPanelTabSettingsMenuMixin.Event={OpenTabSettingsRequested="settings"}
-_G.BankPanelMixin.Event={BankTabClicked="selected"}
+_G.BankPanelBaseMixin.Event={BankTabClicked="selected"}
 local settings=frame(nil,panel)
 panel.TabSettingsMenu=settings
 function settings:TriggerEvent(event,id) assert(event=="settings"); settingsRequests=settingsRequests+1; self.requested=id end

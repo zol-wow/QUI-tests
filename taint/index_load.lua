@@ -17,6 +17,8 @@ function M.populate(registry, indexTable, cfg, warn)
     -- event:* entries harvested from the api-index (event name → meta
     -- table); cross-checked against the config's event_payload_params below.
     local indexedEvents = {}
+    registry.capabilities = {}
+    registry.hasSecretCapabilities = indexTable.hasallsecretcaps ~= nil
 
     -- Which precondition flags mark a RESTRICTION hazard (hard error while
     -- encounter/M+/PvP addon restrictions are active). Most Requires* flags
@@ -46,15 +48,18 @@ function M.populate(registry, indexTable, cfg, warn)
     local nonSourceKeys = {
         preconditions = true, eventFlags = true, secretPayload = true,
         secretReturnsForAspect = true, secretArgumentsAddAspect = true,
-        conditionalSecretContents = true,
+        conditionalSecretContents = true, capabilities = true,
     }
 
     for funcName, meta in pairs(indexTable) do
+        if type(meta) == "table" and meta.capabilities then
+            registry.capabilities[funcName] = meta.capabilities
+        end
         -- Collect event:* entries for the config↔index cross-check below
         -- (round-4: config-only event coverage silently rots when 12.1
         -- adds/removes event flags).
         local eventName = funcName:match("^event:(.+)$")
-        if eventName and type(meta) == "table" then
+        if eventName and type(meta) == "table" and (meta.secretPayload or meta.eventFlags) then
             indexedEvents[eventName] = meta
         end
         -- Filter by coverage flags from config

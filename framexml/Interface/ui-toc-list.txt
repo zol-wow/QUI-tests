@@ -69,7 +69,6 @@ Interface/AddOns/Blizzard_CombatLog/Blizzard_CombatLog.toc
 Interface/AddOns/Blizzard_CombatLogBase/Blizzard_CombatLogBase.toc
 Interface/AddOns/Blizzard_CombatLogProcessor/Blizzard_CombatLogProcessor.toc
 Interface/AddOns/Blizzard_CombatText/Blizzard_CombatText.toc
-Interface/AddOns/Blizzard_CommandLineUtil/Blizzard_CommandLineUtil.toc
 Interface/AddOns/Blizzard_Commentator/Blizzard_Commentator.toc
 Interface/AddOns/Blizzard_Communities/Blizzard_Communities.toc
 Interface/AddOns/Blizzard_CommunitiesSecure/Blizzard_CommunitiesSecure.toc
@@ -133,6 +132,7 @@ Interface/AddOns/Blizzard_FrameXMLUtil/Blizzard_FrameXMLUtil.toc
 Interface/AddOns/Blizzard_FramerateFrame/Blizzard_FramerateFrame.toc
 Interface/AddOns/Blizzard_FriendsFrame/Blizzard_FriendsFrame.toc
 Interface/AddOns/Blizzard_FullscreenBrowser/Blizzard_FullscreenBrowser.toc
+Interface/AddOns/Blizzard_FuzzySearch/Blizzard_FuzzySearch.toc
 Interface/AddOns/Blizzard_GMChatUI/Blizzard_GMChatUI.toc
 Interface/AddOns/Blizzard_Game/Blizzard_Game.toc
 Interface/AddOns/Blizzard_GameMenu/Blizzard_GameMenu.toc
@@ -197,6 +197,7 @@ Interface/AddOns/Blizzard_Kiosk/Blizzard_Kiosk.toc
 Interface/AddOns/Blizzard_LFGUtil/Blizzard_LFGUtil.toc
 Interface/AddOns/Blizzard_LandingSoulbinds/Blizzard_LandingSoulbinds.toc
 Interface/AddOns/Blizzard_LoadLocale/Blizzard_LoadLocale.toc
+Interface/AddOns/Blizzard_Log/Blizzard_Log.toc
 Interface/AddOns/Blizzard_LoginWarningDialogs/Blizzard_LoginWarningDialogs.toc
 Interface/AddOns/Blizzard_MacroUI/Blizzard_MacroUI.toc
 Interface/AddOns/Blizzard_MailFrame/Blizzard_MailFrame.toc
@@ -215,6 +216,7 @@ Interface/AddOns/Blizzard_MirrorTimer/Blizzard_MirrorTimer.toc
 Interface/AddOns/Blizzard_MoneyFrame/Blizzard_MoneyFrame.toc
 Interface/AddOns/Blizzard_MoneyReceipt/Blizzard_MoneyReceipt.toc
 Interface/AddOns/Blizzard_MovePad/Blizzard_MovePad.toc
+Interface/AddOns/Blizzard_MultiSelect/Blizzard_MultiSelect.toc
 Interface/AddOns/Blizzard_NamePlates/Blizzard_NamePlates.toc
 Interface/AddOns/Blizzard_Narration/Blizzard_Narration.toc
 Interface/AddOns/Blizzard_NewPlayerExperience/Blizzard_NewPlayerExperience.toc

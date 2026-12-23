@@ -57,6 +57,7 @@ frameMeta.__index = function(frame, key)
         return function(self, alpha) self.alpha = alpha end
     elseif key == "SetAlphaFromBoolean" then
         return function(self, shown, shownAlpha, hiddenAlpha)
+            if self.rejectToggle then error("secret value requires Toggle") end
             self.alphaInput = shown
             if rawequal(shown, secretVisibility) then shown = nativeVisibility end
             self.alpha = shown and shownAlpha or hiddenAlpha
@@ -179,6 +180,7 @@ local ns = {
 
 -- Instrumented load (Task 7): truthiness/==/# on sentinels now THROW
 -- inside the module, matching in-game 12.1 secret semantics.
+assert(loadfile("core/safecall.lua"))("QUI", ns)
 assert(SecretSentinel.LoadInstrumented("modules/qol/reticle.lua"))("QUI", ns)
 assert(eventFrame and eventFrame.scripts.OnEvent, "reticle should register an event handler")
 
@@ -249,6 +251,12 @@ nativeVisibility = false
 onEvent(eventFrame, "SPELL_UPDATE_COOLDOWN")
 assert(rawequal(ring.alphaInput, secretVisibility) and ring.alpha == 0.3,
     "a secret hidden swipe must restore base ring alpha")
+
+ring.rejectToggle = true
+nativeVisibility = true
+ring.alpha = 0
+onEvent(eventFrame, "SPELL_UPDATE_COOLDOWN")
+assert(ring.alpha == 0.3, "a rejected secret toggle must restore the ring's base alpha")
 
 _G.issecretvalue = restoreIssecretvalue
 

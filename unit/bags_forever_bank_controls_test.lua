@@ -13,7 +13,18 @@ StaticPopupDialogs = {}
 CreateFromMixins = function(...) local result = {}; for i = 1, select("#", ...) do
     for key, value in pairs(select(i, ...)) do result[key] = value end
 end; return result end
-SidePanelTabButtonMixin = {}
+BankFrameBaseMixin = {}
+local gridDir = "tests/clients/forever/framexml/Interface/AddOns/Blizzard_PaginatedContainerGrid/"
+import = function(name)
+    if name == ".GridHeaderVisualState" then return dofile(gridDir .. "GridHeaderVisualState.lua") end
+    return {}
+end
+local header = dofile(gridDir .. "GridHeaderMixin.lua")
+import = function(name)
+    if name == "Blizzard_PaginatedContainerGrid.GridHeaderMixin" then return header end
+    assert(name == "Blizzard_PaginatedContainerGrid.GridEntryMixin")
+    return {}
+end
 RegisterPlayerInteraction = function() end
 assert(loadfile("tests/clients/forever/framexml/Interface/AddOns/Blizzard_UIPanels_Game/Camelot/BankFrame.lua"))()
 local nodes, clicked = {}, nil
@@ -25,6 +36,7 @@ local function node(parent)
     return f
 end
 function methods:SetScript(key, value) self.scripts[key] = value end
+function methods:HookScript(key, value) assert(not self.scripts[key]); self.scripts[key] = value end
 function methods:SetSize(w, h) self.width, self.height = w, h end
 function methods:SetWidth(w) self.width = w end
 function methods:SetHeight(h) self.height = h end
@@ -34,7 +46,10 @@ function methods:ClearAllPoints() self.point = nil end
 function methods:SetText(text) self.text = text end
 function methods:GetStringWidth() return #(self.text or "") * 6 end
 function methods:Show() self.shown = true end
-function methods:Hide() self.shown = false end
+function methods:Hide()
+    if self.shown and self.scripts.OnHide then self.scripts.OnHide(self) end
+    self.shown = false
+end
 function methods:IsShown() return self.shown end
 function methods:SetShown(value) self.shown = value end
 function methods:SetEnabled(value) self.enabled = value end
@@ -56,6 +71,7 @@ CreateFrame = function(kind, _, parent, template)
     local f = node(parent)
     if template == "BankItemButtonBagTemplate" then
         assert(kind == "ItemButton")
+        for key, value in pairs(header) do f[key] = value end
         for key, value in pairs(_G.BankItemButtonBagMixin) do f[key] = value end
         f.DisabledOverlay = node(f)
         f.Background = node(f)
@@ -84,7 +100,7 @@ local bagQuality = 3
 C_Container.GetContainerItemInfo = function(_, slot)
     if slot == 2 then return { quality = bagQuality } end
 end
-C_Bank.ShouldUsePlayerBagsInBank = function() return true end
+if not forever then C_Bank.ShouldUsePlayerBagsInBank = function() return true end end
 local unavailableBank
 C_Bank.CanViewBank = function(bankType) return bankType ~= unavailableBank end
 C_Bank.CanPurchaseBankTab = function() return true end
@@ -141,7 +157,7 @@ Bags.ItemButtons = {
     end,
     CreateCached = function(parent) return node(parent) end,
     Dress = function() dressed = dressed + 1 end, DressCached = function() end,
-    SetFocusFlash = function() end, SetBagHighlight = function() end,
+    SetFocusFlash = function() end, SetBagHighlight = function(button, value) button.highlighted = value end,
 }
 assert(loadfile("QUI_Bags/bags/views/grid_layout.lua"))("QUI", ns)
 QUI_StorageDB = nil
@@ -221,6 +237,13 @@ local function visibleGrid()
     return result
 end
 assert(#visibleGrid() == 88 and win._pageText.text == "1/2")
+if forever then
+    first:Grid_OnEnter()
+    assert(first.id == 7)
+    for _, button in ipairs(visibleGrid()) do assert(button.highlighted == (button.parent.bagID == 7)) end
+    first:Grid_OnLeave()
+    for _, button in ipairs(visibleGrid()) do assert(not button.highlighted) end
+end
 assert(not win._pagePrev.enabled and win._pageNext.enabled)
 win._pageNext.scripts.OnClick()
 assert(#visibleGrid() == 62 and win._pageText.text == "2/2")
@@ -228,9 +251,20 @@ assert(win._pagePrev.enabled and not win._pageNext.enabled)
 win._warbandBankBtn.scripts.OnClick()
 assert(slots[1].location.bag == -3 and slots[1].bankType == Enum.BankType.Account)
 slots[1]:OnClickInternal()
-assert(clicked[1] == -3 and clicked[2] == 2)
+assert(clicked[1] == -3 and clicked[2] == (forever and 1 or 2))
+if forever then
+    assert(win._bagSlots.width == 360 and first.point[2] == 0)
+    first:Grid_OnEnter()
+    assert(first.id == 15 and visibleGrid()[1].highlighted)
+    win._charBankBtn.scripts.OnClick()
+    assert(win._bagSlots.width == 320 and first.location.slot == 2 and first.id == 7)
+    win._warbandBankBtn.scripts.OnClick()
+    assert(not visibleGrid()[1].highlighted, "hidden and reused headers must not keep stale hover")
+end
 bank.ShowCached()
-for _, button in ipairs(slots) do assert(not button:IsShown(), "cached browsing must not offer live bag changes") end
+for _, button in ipairs(nodes) do
+    if button.nativeBagButton then assert(not button:IsShown(), "cached browsing must not offer live bag changes") end
+end
 unavailableBank = Enum.BankType.Account
 bank.Refresh()
 if forever then assert(win._warbandBankBtn.enabled and win._warbandBankBtn.alpha == 1,

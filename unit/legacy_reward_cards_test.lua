@@ -14,7 +14,7 @@ local root=env.NewFrame("Frame");root.CloseButton=false;root.Tabs={};root.Pages=
 _G.LegacySystemFrame=root
 local page=env.NewFrame("Frame",nil,root);page.RegisterForWidgetSet=false;root.RewardTrackPage=page
 for key,method in pairs(_G.LegacyRewardTrackPageMixin) do page[key]=method end
-page.actualLevel=2;page.displayLevel=2;page.renownLevelsInfo={1,2,3,4,5};page.LegacyRewardProgressBar=false
+page.actualLevel=2;page.displayLevel=2;page.rewardTrackLevelsInfo={1,2,3,4,5};page.LegacyRewardProgressBar=false
 local details=0;function page:SetupProgressDetails() details=details+1 end
 local track=env.NewFrame("Frame",nil,page);track.RegisterForWidgetSet=false;page.LegacyRewardProgressFrame=track
 local clip=env.NewFrame("Frame",nil,track);track.ClipFrame=clip;clip.Mask=clip:CreateTexture();clip.clipsChildren=true

@@ -195,6 +195,7 @@ local function runHideFadeSelfFocusRegression()
         end
 
         function frame:ClearAllPoints()
+            assert(self.accessible ~= false, "ClearAllPoints called on a restricted tooltip")
             self.point = nil
         end
 
@@ -251,8 +252,11 @@ local function runHideFadeSelfFocusRegression()
         end
     end
     _G.issecretvalue = function() return false end
+    local unitPost
     _G.TooltipDataProcessor = {
-        AddTooltipPostCall = function() end,
+        AddTooltipPostCall = function(kind, callback)
+            if kind == Enum.TooltipDataType.Unit then unitPost = callback end
+        end,
     }
     _G.Enum = {
         TooltipDataType = {
@@ -299,6 +303,7 @@ local function runHideFadeSelfFocusRegression()
             return pcall(fn, ...)
         end,
         SafeCallMethod = function(_policy, obj, name, ...)
+            assert(obj.accessible ~= false, "restricted frame received " .. name)
             return pcall(function(...) return obj[name](obj, ...) end, ...)
         end,
         SafeCallMethodIfPresent = function(_policy, obj, name, ...) if obj == nil then return nil end local okP, m = pcall(function() return obj[name] end) if not okP then return false end if m == nil then return nil end return pcall(m, obj, ...) end,
@@ -344,6 +349,16 @@ local function runHideFadeSelfFocusRegression()
     assert(GameTooltip:IsShown(), "tooltip should remain shown until the fade completes")
 
     settings.anchorToCursor = true
+    GameTooltip.accessible = false
+    defaultAnchorHook(GameTooltip, UIParent)
+    assert(not testNS.QUI_AnchorTooltipToCursor(GameTooltip, UIParent, settings))
+    testNS.TooltipProvider:PositionTooltipAtCursor(GameTooltip, settings)
+    GameTooltip.accessible = true
+    local owner = makeFrame("RestrictedOwner")
+    owner.accessible = false
+    defaultAnchorHook(GameTooltip, owner)
+    assert(not testNS.QUI_AnchorTooltipToCursor(GameTooltip, owner, settings))
+    assert(GameTooltip.point == nil and GameTooltip.owner == UIParent)
     defaultAnchorHook(GameTooltip, UIParent)
     local cursorWatcher = createdFrames[#createdFrames]
     local modifierWatcher
@@ -368,6 +383,18 @@ local function runHideFadeSelfFocusRegression()
     cursorWatcher.scripts.OnUpdate(cursorWatcher, 0.016)
     assert(GameTooltip.point[4] - priorPoint[4] == 100,
         "cursor movement must resume as soon as the same tooltip is accessible")
+
+    settings.hideHealthBar = true
+    _G.GameTooltipStatusBar = makeFrame("GameTooltipStatusBar")
+    GameTooltipStatusBar.accessible = false
+    GameTooltip.StatusBar = makeFrame("AttachedBar")
+    GameTooltip.StatusBar.accessible = false
+    local pooled = makeFrame("PooledBar")
+    GameTooltip.StatusBarPool = {
+        EnumerateActive = function() return pairs({ [GameTooltipStatusBar] = true, [pooled] = true }) end,
+    }
+    unitPost(GameTooltip)
+    assert(pooled.alpha == 0, "accessible health bars must still hide")
 end
 
 runHideFadeSelfFocusRegression()

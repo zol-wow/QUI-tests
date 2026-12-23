@@ -1697,9 +1697,6 @@ function C_Bank.IsItemAllowedInBankType(bankType, itemLocation, ...) end
 ---@param bankType? any
 ---@param ... any
 function C_Bank.PurchaseBankTab(bankType, ...) end
----@param ... any
----@return boolean shouldUsePlayerBagsInBank
-function C_Bank.ShouldUsePlayerBagsInBank(...) end
 ---@param bankType? any
 ---@param tabID? any
 ---@param tabName? string
@@ -2745,6 +2742,11 @@ function C_ChatInfo.IsPartyChannelType(channelType, ...) end
 ---@param ... any
 ---@return boolean available
 function C_ChatInfo.IsRegionalServiceAvailable(...) end
+--- Determines if a given chat type is a valid chat type to send addon messages.
+---@param chatType? any
+---@param ... any
+---@return boolean canSendOnChatType
+function C_ChatInfo.IsSendableAddonMessageType(chatType, ...) end
 ---@param playerGUID? string
 ---@param ... any
 ---@return boolean isTimerunning
@@ -2782,7 +2784,7 @@ function C_ChatInfo.ResetDefaultZoneChannels(...) end
 --- Sends a text payload to other clients specified by chatChannel and target which are registered to listen for prefix.
 ---@param prefix? string
 ---@param message? string
----@param chatType? string
+---@param chatType? any
 ---@param target? string
 ---@param ... any
 ---@return any result
@@ -2790,7 +2792,7 @@ function C_ChatInfo.SendAddonMessage(prefix, message, chatType, target, ...) end
 --- Sends a text payload to other clients specified by chatChannel and target which are registered to listen for prefix. Intended for plain text payloads; logged and throttled.
 ---@param prefix? string
 ---@param message? string
----@param chatType? string
+---@param chatType? any
 ---@param target? string
 ---@param ... any
 ---@return any result
@@ -4245,7 +4247,7 @@ function C_Commentator.ResetTrackedAuras(...) end
 --- Works the same as C_ChatInfo.SendAddonMessage but accepts secrets and is only allowed when outgoing addon comms are allowed (i.e. on tournament realms)
 ---@param prefix? string
 ---@param message? string
----@param chatType? string
+---@param chatType? any
 ---@param target? string
 ---@param ... any
 ---@return any result
@@ -4253,7 +4255,7 @@ function C_Commentator.SendAddonMessage(prefix, message, chatType, target, ...) 
 --- Works the same as C_ChatInfo.SendAddonMessageLogged but accepts secrets and is only allowed when outgoing addon comms are allowed (i.e. on tournament realms)
 ---@param prefix? string
 ---@param message? string
----@param chatType? string
+---@param chatType? any
 ---@param target? string
 ---@param ... any
 ---@return any result
@@ -5648,6 +5650,12 @@ function C_Discord.UpdateDiscordServers(...) end
 ---@param ... any
 function C_Discord.UpdateGuildLobby(...) end
 
+C_DuelInfo = {}
+---@param ... any
+---@return string duelerGuid
+---@return number realLevel
+function C_DuelInfo.GetDuelerInfo(...) end
+
 C_DurationUtil = {}
 --- Creates a zero duration container that can represent a time span.
 ---@param ... any
@@ -6617,6 +6625,9 @@ function C_GameRules.IsGameRuleActive(gameRule, ...) end
 ---@param ... any
 ---@return boolean active
 function C_GameRules.IsHardcoreActive(...) end
+---@param ... any
+---@return boolean enabled
+function C_GameRules.IsHonorSystemEnabled(...) end
 ---@param ... any
 ---@return boolean valid
 function C_GameRules.IsMultiActionBarVisibilityForced(...) end
@@ -9276,6 +9287,13 @@ function C_KeyBindings.GetTurnStrafeStyle(...) end
 ---@param ... any
 ---@return boolean isActive
 function C_KeyBindings.IsBindingContextActive(context, ...) end
+---@param owner? any
+---@param isPriority? boolean
+---@param key? string
+---@param frameName? string
+---@param argument? string
+---@param ... any
+function C_KeyBindings.SetOverrideBindingSignal(owner, isPriority, key, frameName, argument, ...) end
 --- Can only set to Modern or Legacy.
 ---@param style? any
 ---@param ... any
@@ -9598,6 +9616,21 @@ function C_LFGListRoles.GetSavedRoles(...) end
 ---@param ... any
 ---@return boolean success
 function C_LFGListRoles.SetRoles(roles, limitToClassRoles, ...) end
+
+C_LegacySystem = {}
+---@param ... any
+---@return number level
+function C_LegacySystem.GetCurrentLegacyPoints(...) end
+---@param ... any
+---@return any data
+function C_LegacySystem.GetLegacyRewardTrackData(...) end
+---@param ... any
+---@return table levels
+function C_LegacySystem.GetLegacyRewardTrackLevels(...) end
+---@param level? number
+---@param ... any
+---@return table rewards
+function C_LegacySystem.GetLegacyRewardTrackRewardsForLevel(level, ...) end
 
 C_LegendaryCrafting = {}
 ---@param ... any
@@ -10169,6 +10202,17 @@ function C_MapExplorationInfo.GetExploredAreaIDsAtPosition(uiMapID, normalizedPo
 ---@return table overlayInfo
 function C_MapExplorationInfo.GetExploredMapTextures(uiMapID, ...) end
 
+C_MawBuffs = {}
+--- Returns the player's MAW buff at the given index, or nil if there is none.
+---@param index? number
+---@param ... any
+---@return any aura
+function C_MawBuffs.GetMawBuff(index, ...) end
+--- Returns whether the player currently has any MAW buffs.
+---@param ... any
+---@return boolean hasAny
+function C_MawBuffs.HasAnyMawBuffs(...) end
+
 C_MerchantFrame = {}
 ---@param buybackSlotIndex? number
 ---@param ... any
@@ -10200,8 +10244,9 @@ C_Minimap = {}
 function C_Minimap.CanTrackBattlePets(...) end
 ---@param ... any
 function C_Minimap.ClearAllTracking(...) end
+---@param id? string
 ---@param ... any
-function C_Minimap.ClearMinimapInsetInfo(...) end
+function C_Minimap.ClearMinimapInsetInfo(id, ...) end
 ---@param filterType? any
 ---@param ... any
 ---@return boolean defaultValue
@@ -10262,11 +10307,13 @@ function C_Minimap.SetDrawGroundTextures(draw, ...) end
 ---@param ignore? boolean
 ---@param ... any
 function C_Minimap.SetIgnoreRotateMinimap(ignore, ...) end
+---@param id? string
 ---@param minAngle? number
 ---@param maxAngle? number
 ---@param scalar? number
+---@param isCircular? boolean
 ---@param ... any
-function C_Minimap.SetMinimapInsetInfo(minAngle, maxAngle, scalar, ...) end
+function C_Minimap.SetMinimapInsetInfo(id, minAngle, maxAngle, scalar, isCircular, ...) end
 ---@param index? number
 ---@param on? boolean
 ---@param ... any
@@ -10671,6 +10718,10 @@ function C_NamePlateManager.SetNamePlateHitTestInsets(type, left, right, top, bo
 function C_NamePlateManager.SetNamePlateSimplified(unitToken, isSimplified, ...) end
 
 C_NameUtil = {}
+---@param name? string
+---@param ... any
+---@return number maskedNumber
+function C_NameUtil.GetMaskedNameNumber(name, ...) end
 --- Replaces the character surname separator with a link separator in a full name string.
 ---@param fullName? string
 ---@param ... any
@@ -11641,6 +11692,10 @@ function C_PlayerInfo.IsTravelersLogAvailable(...) end
 ---@param ... any
 ---@return boolean isAvailable
 function C_PlayerInfo.IsTutorialsTabAvailable(...) end
+---@param unitToken? any
+---@param ... any
+---@return boolean isSelfFound
+function C_PlayerInfo.IsUnitSelfFound(unitToken, ...) end
 ---@param ... any
 ---@return boolean display
 function C_PlayerInfo.ShouldDisplaySurname(...) end
@@ -14966,6 +15021,10 @@ function C_Texture.GetAtlasID(atlas, ...) end
 ---@param ... any
 ---@return any info
 function C_Texture.GetAtlasInfo(atlas, ...) end
+---@param texture? any
+---@param ... any
+---@return any version
+function C_Texture.GetBestTitleIconVersion(texture, ...) end
 ---@param fileDataID? number
 ---@param ... any
 ---@return string filename
@@ -15204,6 +15263,11 @@ function C_TooltipInfo.GetLootItem(slot, ...) end
 ---@param ... any
 ---@return any data
 function C_TooltipInfo.GetLootRollItem(id, ...) end
+--- Returns tooltip data for the player's MAW buff at the given index.
+---@param index? number
+---@param ... any
+---@return any data
+function C_TooltipInfo.GetMawBuff(index, ...) end
 ---@param slot? number
 ---@param costIndex? number
 ---@param ... any
@@ -17562,6 +17626,9 @@ function C_VoiceChat.IsParentalDisabled(...) end
 ---@param ... any
 ---@return boolean isParentalMuted
 function C_VoiceChat.IsParentalMuted(...) end
+---@param ... any
+---@return boolean isPartyLeaderInVoiceChat
+function C_VoiceChat.IsPartyLeaderInVoiceChat(...) end
 ---@param playerLocation? any
 ---@param ... any
 ---@return boolean isUsingVoice
@@ -17682,6 +17749,9 @@ function C_VoiceChat.ToggleDeafened(...) end
 function C_VoiceChat.ToggleMemberMuted(playerLocation, ...) end
 ---@param ... any
 function C_VoiceChat.ToggleMuted(...) end
+---@param ... any
+---@return boolean canUse
+function C_VoiceChat.TryUseHeadsetIcon(...) end
 
 C_WarbandScene = {}
 ---@param ... any
@@ -18622,6 +18692,10 @@ function GetFramerate(...) end
 ---@return number call_time
 ---@return number call_count
 function GetFunctionCPUUsage(...) end
+--- Returns the game family as used by the AllowLoadGameType/ExcludeLoadGameType TOC directives, e.g. mainline or classic
+---@param ... any
+---@return string gameFamily
+function GetGameFamily(...) end
 ---@param gameErrorIndex? number
 ---@param ... any
 ---@return string errorName
@@ -18632,6 +18706,10 @@ function GetGameMessageInfo(gameErrorIndex, ...) end
 ---@return number hour
 ---@return number minute
 function GetGameTime(...) end
+--- Returns the game type as used by the AllowLoadGameType/ExcludeLoadGameType TOC directives
+---@param ... any
+---@return string gameType
+function GetGameType(...) end
 --- If no playerWeaponSkill value is provided, uses the skill value for the player's main hand weapon/shapeshift form.
 ---@param playerWeaponSkill? number
 ---@param targetDefenseSkill? number
@@ -18673,6 +18751,7 @@ function GetInstanceBootTimeRemaining(...) end
 ---@return number instanceGroupSize
 ---@return number lfgDungeonID
 ---@return boolean hasWorldTier
+---@return number instanceServerID
 function GetInstanceInfo(...) end
 ---@param ... any
 ---@return number timeLeft

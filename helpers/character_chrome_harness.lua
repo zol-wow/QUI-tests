@@ -237,6 +237,7 @@ function Harness.Build(opts)
     _G.STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
     _G.C_Item = { GetItemQualityColor = function() return 1, 1, 1 end }
     _G.ScrollUtil = { AddAcquiredFrameCallback = function() end }
+    _G.InputUtil = { IsGamepadUIEnabled = function() return false end }
     _G.UIParent = NewFrame("Frame", "UIParent")
 
     env.profile = {

@@ -175,7 +175,9 @@ function AuctionHouseUtil.ConvertCategoryToSearchContext(selectedCategoryIndex)
 	end
 
 	local categoryName = AuctionCategories[selectedCategoryIndex].name;
-	if categoryName == AUCTION_CATEGORY_WEAPONS then
+	if categoryName == FAVORITES then
+		return AuctionHouseSearchContext.AllFavorites;
+	elseif categoryName == AUCTION_CATEGORY_WEAPONS then
 		return AuctionHouseSearchContext.BrowseWeapons;
 	elseif categoryName == AUCTION_CATEGORY_ARMOR then
 		return AuctionHouseSearchContext.BrowseArmor;
@@ -658,6 +660,7 @@ local AuctionHouseErrorToErrorText = {
 	[Enum.AuctionHouseError.DoubleBid] = ERR_AUCTION_DOUBLE_BID,
 	[Enum.AuctionHouseError.ItemBoundToAccountUntilEquip] = ERR_NOT_SAME_ACCOUNT,
 	[Enum.AuctionHouseError.SelfFound] = ERR_PLAYER_IS_SELF_FOUND_CANNOT_USE_AUCTION_HOUSE,
+	[Enum.AuctionHouseError.NotAuctionable] = ERR_AUCTION_NOT_AUCTIONABLE,
 };
 
 function AuctionHouseUtil.GetErrorText(auctionHouseError)

@@ -215,6 +215,7 @@ local ns = {
         return pcall(m, obj, ...)
     end,
     Helpers = {
+        CanAccessFrame = function(frame) return frame and frame.accessible ~= false end,
         GetCore = function() return {} end,
         CreateDBGetter = function() return function() return actionBarsDB end end,
         CreateStateTable = function()
@@ -297,6 +298,25 @@ local function check(name, ok, detail)
 end
 
 local pagingContainer = NewFrame()
+do
+    local button = NewFrame()
+    button.quiSecureHooksInstalled = false
+    env.SetupStandardOwnedButtonRuntime(nil, button)
+    local hides = 0
+    GameTooltip = { accessible = false, Hide = function() hides = hides + 1 end }
+    GameTooltip_Hide = GameTooltip.Hide
+    actionBarsDB.global.showTooltips = false
+    button.scripts.OnEnter(button)
+    button.scripts.OnLeave(button)
+    env.HideOwnedButtonTooltip()
+    assert(hides == 0, "owned buttons must skip restricted tooltips")
+    GameTooltip.accessible = true
+    button.scripts.OnEnter(button)
+    button.scripts.OnLeave(button)
+    env.HideOwnedButtonTooltip()
+    assert(hides == 3, "owned buttons must resume hiding accessible tooltips")
+    actionBarsDB.global.showTooltips = nil
+end
 local pagedButtons = env.BuildStandardOwnedButtons(pagingContainer, "bar1")
 assert(#pagedButtons == 12 and pagedButtons[1]:GetAttribute("action") == 1
     and stateDrivers[pagingContainer][1] == "page",

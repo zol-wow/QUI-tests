@@ -161,6 +161,18 @@ assert(finish.nativeVisibility[1] == secretShown and finish.nativeVisibility[2] 
 icon:SetAlpha(0.6)
 assert(finish.nativeVisibility[1] == secretShown and finish.nativeVisibility[2] == 0.6,
     "alpha changes must preserve secret visibility gating")
+local toggle, alpha = finish.SetAlphaFromBoolean, finish.SetAlpha
+finish.SetAlphaFromBoolean = function() error("secret value lacks Toggle") end
+icon:SetShown(secretShown)
+assert(not finish.shown, "a rejected visibility update must hide the finish")
+finish.SetAlphaFromBoolean = toggle
+finish.SetAlpha = function() error("secret value lacks Color") end
+icon.alpha = secretAlpha
+icon:Show()
+assert(not finish.shown, "a rejected alpha must hide the finish")
+finish.SetAlpha = alpha
+icon:SetAlpha(0.6)
+assert(finish.shown, "the finish must recover on the next valid alpha")
 local nextShown = env.MakeSecret()
 icon:SetShown(nextShown)
 assert(finish.nativeVisibility[1] == nextShown and finish.nativeVisibility[2] == 0.6,

@@ -1,18 +1,16 @@
 -- luacheck: globals PlayerChoice_WidgetsLayout DefaultWidgetLayout
 -- Replays the native PlayerChoice widget layout with recycled horizontal rows.
-for _, case in ipairs({
-    { root = "tests/framexml", nativeHeight = 15 },
-    { root = "tests/clients/forever/framexml", nativeHeight = 800 },
-}) do
+for _, root in ipairs({ "tests/framexml", "tests/clients/forever/framexml" }) do
 local function read(path)
     local f = assert(io.open(path, "rb")); local s = f:read("*a"); f:close(); return s
 end
-local native = read(case.root .. "/Interface/AddOns/Blizzard_PlayerChoice/Blizzard_PlayerChoiceOptionBase.lua")
+local native = read(root .. "/Interface/AddOns/Blizzard_PlayerChoice/Blizzard_PlayerChoiceOptionBase.lua")
 local chunk = assert(native:match("(local function IsTopWidget.-)\nfunction PlayerChoiceBaseOptionTemplateMixin:WidgetsLayout"))
 Enum = { UIWidgetVisualizationType = { SpellDisplay = 1 } }
 local layouts, releases = 0, 0
+local simulateSkippedClear = false
 function DefaultWidgetLayout(c, widgets, _, skipClear)
-    if not skipClear then c.horizontalRowContainerPool:ReleaseAll() end
+    if not skipClear and not simulateSkippedClear then c.horizontalRowContainerPool:ReleaseAll() end
     for _, w in ipairs(widgets) do w.parent = c end -- vertical widget
 end
 assert(loadstring(chunk))()
@@ -53,7 +51,11 @@ local function fixture()
 end
 local c, w = fixture()
 PlayerChoice_WidgetsLayout(c, { w }, false)
-assert(c.height == case.nativeHeight, case.root .. ": unexpected native stale-row behavior")
+assert(c.height == 15, root .. ": unexpected native stale-row behavior")
+simulateSkippedClear = true
+c, w = fixture()
+PlayerChoice_WidgetsLayout(c, { w }, false)
+assert(c.height == 800, "skipping the pool clear must reproduce stale rows")
 local file = io.open("modules/qol/playerchoice_layout.lua", "rb")
 if file then file:close(); assert(loadfile("modules/qol/playerchoice_layout.lua"))() end
 assert(hookCount == 1, "player-choice layout repair must install when already loaded")
@@ -63,6 +65,7 @@ for i = 1, 20 do
     assert(c.height == 15, "bottom-only reopen must discard stale row extents")
     assert(w.parent == c, "native widget parent must remain intact")
 end
+simulateSkippedClear = false
 -- Retain an actual current row and do not reparent its live widget when
 -- releasing another row that still lists the same pooled widget.
 local liveRow

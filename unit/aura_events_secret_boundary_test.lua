@@ -132,6 +132,8 @@ end
 
 -- Load the live dispatcher with a fresh namespace ------------------------------
 local ns = {}
+function LibStub() end
+assert(loadfile("core/utils.lua"))("QUI", ns)
 -- Instrumented load (Task 7): truthiness/==/# on sentinels now THROW
 -- inside the module, matching in-game 12.1 secret semantics.
 assert(SecretSentinel.LoadInstrumented("core/aura_events.lua"))("QUI", ns)

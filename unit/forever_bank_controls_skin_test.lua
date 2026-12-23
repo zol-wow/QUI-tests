@@ -1,5 +1,6 @@
 local Harness = dofile("tests/helpers/character_chrome_harness.lua")
-for _, case in ipairs({ { forever = true, enabled = true }, { forever = false, enabled = true },
+for _, case in ipairs({ { forever = true, enabled = true, grid = true },
+    { forever = true, enabled = true }, { forever = false, enabled = true },
     { forever = true, enabled = false } }) do
     local h = Harness.Build()
     local skin, ns = h.SkinBase, h.ns
@@ -34,7 +35,31 @@ for _, case in ipairs({ { forever = true, enabled = true }, { forever = false, e
             return function() index = index + 1; return items[index] end
         end }
     end
-    bank.itemButtonBagPool, bank.bankPageTabPool = pool(slots), pool(pages)
+    local entries, update = {}
+    if case.grid then
+        local panel = bank.BankPanel
+        panel.BagCost, panel.PageText = panel:CreateFontString(), panel:CreateFontString()
+        bank.BagText, bank.BagCost = nil, nil
+        divider:SetAtlas("unused")
+        divider = panel:CreateTexture()
+        panel.BankDivider = divider
+        _G.PagedContentFrameBaseMixin = { Event = { OnUpdate = "paged-update" } }
+        local grid = setfenv(assert(loadfile("tests/clients/forever/framexml/Interface/AddOns/Blizzard_PaginatedContainerGrid/Grid.lua")),
+            { import = function() return {} end })()
+        panel.PaginatedContainerGrid = grid
+        grid.elementTemplateData = { HEADER = { template = "bag" }, ENTRY = { template = "item" } }
+        grid.framePoolCollection = { EnumerateActiveByTemplate = function(_, template)
+            return pool(template == "bag" and slots or entries):EnumerateActive()
+        end }
+        function grid:RegisterCallback(event, callback, owner)
+            assert(event == "paged-update" and not update)
+            update = function() callback(owner) end
+        end
+    else
+        bank.itemButtonBagPool, bank.bankPageTabPool = pool(slots), pool(pages)
+        function bank:RefreshBagButtons() end
+        function bank:RefreshPageTabs() end
+    end
     local function newSlot()
         local slot = frame("ItemButton", bank)
         slot:SetSize(36, 36)
@@ -61,22 +86,29 @@ for _, case in ipairs({ { forever = true, enabled = true }, { forever = false, e
     tab:SetScript("OnMouseUp", nativeAction)
     local tabAnchor = tab.points[1]
     pages[1] = tab
-    function bank:RefreshBagButtons() end
-    function bank:RefreshPageTabs() end
     skin.OnAddOnLoaded = function(_, fn) fn() end
     assert(loadfile(os.getenv("QUI_INTERACTION_SOURCE") or "modules/skinning/frames/interaction.lua"))("QUI", ns)
     local styled = case.forever and case.enabled
     assert((skin.GetBackdrop(purchase) ~= nil) == styled, "Forever Purchase button needs skin with client/setting gates")
     assert((skin.GetBackdrop(slot) ~= nil) == styled, "Forever bag equipment slots need skin")
-    assert((skin.GetBackdrop(tab) ~= nil) == styled, "Forever page tabs need skin")
+    assert((skin.GetBackdrop(tab) ~= nil) == (styled and not case.grid), "legacy Forever page tabs need skin")
     if styled then
         assert(slot.normalTexture:GetAlpha() == 0 and slot.Background:GetAlpha() == 0 and divider:GetAlpha() == 0,
             "native slot border/background and bank divider must be suppressed")
         local later = newSlot()
-        bank:RefreshBagButtons()
+        if case.grid then
+            entries[1] = frame("ItemButton", bank.BankPanel)
+            entries[1].Icon = entries[1]:CreateTexture()
+            update()
+            assert(skin.GetBackdrop(entries[1]), "new grid entries must receive styling on page change")
+            assert(bank.BankPanel.BagCost:GetFont() == ns.Helpers.GetGeneralFont())
+            assert(bank.BankPanel.PageText:GetFont() == ns.Helpers.GetGeneralFont())
+        else
+            bank:RefreshBagButtons()
+        end
         assert(skin.GetBackdrop(later), "new pooled bag slots must receive styling after native refresh")
         tab:SetChecked(false)
-        bank:RefreshPageTabs()
+        if case.grid then update() else bank:RefreshPageTabs() end
         assert(not tab.SelectedTexture:IsShown(), "native deselection must survive refresh")
     end
     assert(slot.Icon.texture == "native-bag-art" and slot.Icon:GetAlpha() == 1

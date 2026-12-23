@@ -26,6 +26,7 @@ local env = setmetatable({
     ShortenName = function(value) return value end,
     IsPerSecondType = function() return false end,
     BuildValueText = function() return "100" end,
+    ApplyBarFill = function() end,
     ComputeBarFill = function() return 0, 100, 50 end,
     SetRowBarColor = noop,
     CLASS_ICON_TCOORDS = { MAGE = { 0, 0.25, 0, 0.25 } },

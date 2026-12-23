@@ -74,6 +74,7 @@ local skinnedCloseButtons = {}
 
 local ns = {
     Helpers = {
+        CanAccessFrame = function(frame) return frame ~= nil end,
         GetCore = function()
             return {
                 db = { profile = { tooltip = {

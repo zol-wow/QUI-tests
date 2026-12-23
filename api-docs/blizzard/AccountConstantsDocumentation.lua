@@ -100,9 +100,9 @@ local AccountConstants =
 		{
 			Name = "AccountTransType",
 			Type = "Enumeration",
-			NumValues = 67,
+			NumValues = 69,
 			MinValue = 0,
-			MaxValue = 66,
+			MaxValue = 68,
 			Fields =
 			{
 				{ Name = "ProxyForwarder", Type = "AccountTransType", EnumValue = 0 },
@@ -172,14 +172,16 @@ local AccountConstants =
 				{ Name = "HousingItem", Type = "AccountTransType", EnumValue = 64 },
 				{ Name = "TransmogOutfitCollection", Type = "AccountTransType", EnumValue = 65 },
 				{ Name = "HouseInitiativeFavor", Type = "AccountTransType", EnumValue = 66 },
+				{ Name = "RewardsVc", Type = "AccountTransType", EnumValue = 67 },
+				{ Name = "RewardsVcTask", Type = "AccountTransType", EnumValue = 68 },
 			},
 		},
 		{
 			Name = "BnetAccountFlag",
 			Type = "Enumeration",
-			NumValues = 23,
+			NumValues = 24,
 			MinValue = 0,
-			MaxValue = 2097152,
+			MaxValue = 4194304,
 			Fields =
 			{
 				{ Name = "None", Type = "BnetAccountFlag", EnumValue = 0 },
@@ -205,6 +207,7 @@ local AccountConstants =
 				{ Name = "CataLegendaryMountObtained", Type = "BnetAccountFlag", EnumValue = 524288 },
 				{ Name = "MopQuestLogFlagsFixUp", Type = "BnetAccountFlag", EnumValue = 1048576 },
 				{ Name = "Unused", Type = "BnetAccountFlag", EnumValue = 2097152 },
+				{ Name = "DisableBlueprintExport", Type = "BnetAccountFlag", EnumValue = 4194304 },
 			},
 		},
 		{

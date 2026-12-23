@@ -119,6 +119,7 @@ local function nativeDecoration()
     return { Hide = function() hidden = hidden + 1 end }
 end
 local PaperDollFrame = { HookScript = function(_, _, callback) onShow = callback end }
+local CharacterModelScene = { ControlFrame = nativeDecoration() }
 local CharacterFramePortrait = nativeDecoration()
 local CharacterFrameBg = nativeDecoration()
 local CharacterFrame = {
@@ -148,6 +149,6 @@ return function()
 end
 ]], "@character.lua#PaperDollFrameOnShow"))()
 
-assert(hideNativeDecorations() == 4, "Native character decorations must be hidden on the character tab during combat")
+assert(hideNativeDecorations() == 5, "Native model controls and character decorations must be hidden on the character tab during combat")
 
 print("OK: character_pane_combat_resize_immediate_test")

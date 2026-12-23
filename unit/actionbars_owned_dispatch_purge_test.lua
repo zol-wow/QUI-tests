@@ -29,7 +29,9 @@ local function NewFrame()
     }
     frameMT = frameMT or {
         __index = function(t, key)
-            if key == "SetAttribute" then
+            if key == "BaseActionButtonMixin_OnShow" then
+                return frameMT.BaseActionButtonMixin_OnShow
+            elseif key == "SetAttribute" then
                 return function(self, name, value)
                     self.attributes[name] = value
                 end
@@ -243,6 +245,27 @@ assert(createdBtn.scripts.OnShow == nil,
     "the create branch must clear the template's OnShow handler")
 assert(createdBtn.scripts.OnHide == nil,
     "the create branch must clear the template's OnHide handler")
+
+local addons = "tests/framexml/Interface/AddOns/"
+dofile(addons .. "Blizzard_SharedXMLBase/ButtonStateBehavior.lua")
+local mixins = setmetatable({ BaseActionButtonMixin = {}, CreateFromMixins = function(base)
+    return setmetatable({}, { __index = base })
+end }, { __index = _G })
+setfenv(assert(loadfile(addons .. "Blizzard_Flyout/Flyout.lua")), mixins)()
+local source = assert(io.open(addons .. "Blizzard_ActionBar/Shared/ActionButton.lua"))
+local onShow = assert(source:read("*a"):match("(function BaseActionButtonMixin:BaseActionButtonMixin_OnShow%(%)%s.-\nend)"))
+source:close()
+setfenv(assert(loadstring(onShow)), mixins)()
+frameMT.BaseActionButtonMixin_OnShow = mixins.BaseActionButtonMixin.BaseActionButtonMixin_OnShow
+local pressed = env.EnsureOwnedActionButton(container, "bar3", "QUI_Bar3Button3", 3)
+pressed.down, pressed.over, pressed.displacedRegions = true, true, false
+local refreshed = false
+function pressed:OnButtonStateChanged() refreshed = true end
+assert(pressed.scripts.OnShow == mixins.BaseActionButtonMixin.BaseActionButtonMixin_OnShow,
+    "owned buttons must keep the native flyout reset without the dispatcher")
+pressed.scripts.OnShow(pressed)
+assert(not rawget(pressed, "down") and not rawget(pressed, "over") and refreshed,
+    "reshowing must clear a press lost while hidden")
 
 dispatcher:RegisterFrame(createdBtn)
 assert(dispatcher.frames[createdBtn] == nil,

@@ -89,6 +89,9 @@ _G.C_Container={SortBank=function() transactions=transactions+1 end}
 _G.StaticPopupSpecial_Hide=function() error("audit must not accept or cancel sort") end
 _G.BANK_CONFIRM_CLEANUP_PROMPT="Generic native cleanup"
 function panel:GetSelectedTabData() return {tabCleanupConfirmation="Native selected tab cleanup"} end
+InputUtil.RegisterForInterfaceTransitions = function() end
+InputUtil.RegisterGamepadSetup = function() end
+_G.GenerateClosure = function(fn, receiver) return function(...) return fn(receiver, ...) end end
 confirm:OnLoad()
 confirm:SetScript("OnShow",confirm.OnShow)
 local acceptHandler,cancelHandler=confirm.AcceptButton:GetScript("OnClick"),confirm.CancelButton:GetScript("OnClick")

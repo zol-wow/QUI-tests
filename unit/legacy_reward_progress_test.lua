@@ -37,8 +37,8 @@ local fade=page:CreateTexture()
 page.LegacyRewardProgressFrame={ClipFrame={Mask=fade}}
 _G.LegacySystem={RegisterCurrencyInfoCallback=function() end}
 page:OnLoad()
-page.renownLevelsInfo={{level=1},{level=2},{level=3},{level=4}}
-page.majorFactionData={renownLevel=2,renownLevelThreshold=100,renownReputationEarned=25}
+page.rewardTrackLevelsInfo={{level=1},{level=2},{level=3},{level=4}}
+page.legacySystemData={renownLevel=2}
 page:SetupProgressDetails(); local nativeValue=bar.value
 page:UpdateProgressBarMask(true)
 local callbacks,registry={},{}
@@ -70,12 +70,12 @@ assert(round and count==1, "rounded fill mask must coexist with native track fad
 page:UpdateProgressBarMask(false)
 assert(not fill.masks[fade] and fill.masks[round], "native fade removal must retain QUI rounded mask")
 for _,texture in ipairs(chromeTextures) do assert(not texture.masks[fade], "native static mask removal must include owned chrome") end
-page.renownLevelsInfo={{level=1},{level=2},{level=3},{level=4},{level=5},{level=6}}
-page.centerIndex=3; page.majorFactionData.renownLevel=2
+page.rewardTrackLevelsInfo={{level=1},{level=2},{level=3},{level=4},{level=5},{level=6}}
+page.centerIndex=3; page.legacySystemData.renownLevel=2
 page:SetupProgressDetails()
 assert(bar.range[1]==0 and bar.range[2]==100 and bar.value==27,
     "native scrolling-track card-position mapping must remain")
-page.majorFactionData.renownLevel=20; page:SetupProgressDetails()
+page.legacySystemData.renownLevel=20; page:SetupProgressDetails()
 assert(bar.value==100, "native completed visible range must remain full")
 page:UpdateProgressBarMask(true); registry.skinLegacySystem.refresh()
 assert(fill.masks[round] and fill.masks[fade] and page.progressBarMaskTextures[2]==fill,

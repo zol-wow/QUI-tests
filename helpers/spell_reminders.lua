@@ -168,6 +168,7 @@ return function(options)
         local anchor = H.profile.frameAnchoring[key]
         frame:SetPoint("CENTER", UIParent, "CENTER", anchor.offsetX, anchor.offsetY)
     end
+    dofile("tests/helpers/load_secret_caps.lua")(ns.Helpers)
     ns.Helpers.GetModuleDB = function() return H.db end
     local cell = Node("Button", UIParent)
     cell.unit = "party1"

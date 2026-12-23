@@ -47,6 +47,7 @@ local ns = {
     Helpers = {
         CreateDBGetter = function() return function() return settings end end,
         GetCore = function() return nil end,
+        CanAccessFrame = function(f) return f.accessible end,
         GetGeneralFont = function() return "font" end,
         GetSkinColors = function() return 1, 1, 1 end,
         GetWindowColors = function() return 1, 1, 1, 1, 0.05, 0.05, 0.05, 0.95 end,
@@ -139,7 +140,7 @@ end }
 local liveButtons, cachedButtons = {}, {}
 local function dress(button, entry) button.entry = entry end
 ns.Bags.ItemButtons = {
-    AddSlotBackground = noop, CreateHolder = frame,
+    DismissNewItemGlow = noop, AddSlotBackground = noop, CreateHolder = frame,
     CreateLive = function(_, bagID)
         if deferLiveButtons then return nil end
         local button = frame(); button.bagID = bagID; button.live = true
@@ -202,6 +203,24 @@ ns.Bags.BagWindow.Refresh()
 assert(not cachedButtons[1].shown and not cachedButtons[2].shown,
     "out-of-combat refresh must replace visual fallbacks with native item buttons")
 order(liveButtons, 11, 22, "initial quality order")
+_G.GameTooltip = { accessible = false }
+for _, button in ipairs({ win._sortBtn, win._bankBtn, win._stripToggle, win._bagSlotButtons[1],
+    liveButtons[1]._quiSelectCatcher, liveButtons[1]._quiDepositCatcher }) do
+    button:GetScript("OnLeave")(button)
+    button:GetScript("OnEnter")(button)
+end
+_G.GameTooltip = frame()
+GameTooltip.accessible = true
+GameTooltip.SetOwner, GameTooltip.AddLine = noop, noop
+GameTooltip:Hide()
+win._sortBtn:GetScript("OnEnter")(win._sortBtn)
+assert(GameTooltip.shown, "sort hover must resume when tooltip access returns")
+GameTooltip.accessible = false
+win._sortBtn:GetScript("OnLeave")(win._sortBtn)
+assert(GameTooltip.shown, "sort leave must recheck tooltip access")
+GameTooltip.accessible = true
+win._sortBtn:GetScript("OnLeave")(win._sortBtn)
+assert(not GameTooltip.shown, "sort leave must hide an accessible tooltip")
 win._sortBtn:GetScript("OnClick")(win._sortBtn, "RightButton")
 menu[ns.L["Item Level"]]()
 assert(settings.behavior.sortKey == "ilvl", "menu must select item level")

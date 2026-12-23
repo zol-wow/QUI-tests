@@ -23,7 +23,12 @@ function wipe(tbl)
 end
 
 GameTooltip = {
-    IsShown = function() return env.tooltipShown end,
+    CanBeAccessedInContext = function() return not env.denied end,
+    IsForbidden = function() return false end,
+    IsShown = function()
+        assert(not env.denied, "IsShown on denied GameTooltip")
+        return env.tooltipShown
+    end,
     GetUnit = function() return env.tooltipUnit and "SomeName" or nil, env.tooltipUnit end,
 }
 
@@ -50,6 +55,8 @@ end
 
 -- Load the live dispatcher with a fresh namespace --------------------------------
 local ns = {}
+function LibStub() end
+assert(loadfile("core/utils.lua"))("QUI", ns)
 assert(loadfile("core/aura_events.lua"))("QUI", ns)
 local AuraEvents = ns.AuraEvents
 assert(AuraEvents, "core/aura_events.lua must publish ns.AuraEvents")
@@ -106,6 +113,18 @@ test("No tooltip shown: every non-roster token is dropped", function()
     drain()
     assert(not seen["nameplate7"], "no tooltip → nothing interesting")
     assert(not seen["mouseover"], "no tooltip → nothing interesting")
+end)
+
+test("Denied tooltip skips non-roster reads and keeps target dispatch", function()
+    env.denied, env.tooltipShown, env.tooltipUnit = true, true, "targettarget"
+    fire("targettarget")
+    fire("target")
+    drain()
+    assert(seen.target and not seen.targettarget)
+    env.denied = false
+    fire("targettarget")
+    drain()
+    assert(seen.targettarget)
 end)
 
 print("ALL PASS")

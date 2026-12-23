@@ -53,16 +53,6 @@ local BattleNet =
 			},
 		},
 		{
-			Name = "BNCheckBattleTagInviteToRecentAlly",
-			Type = "Function",
-			SecretArguments = "AllowedWhenUntainted",
-
-			Arguments =
-			{
-				{ Name = "recentAllyGUID", Type = "WOWGUID", Nilable = false },
-			},
-		},
-		{
 			Name = "BNCheckTitleFriendInviteToUnit",
 			Type = "Function",
 			SecretArguments = "AllowedWhenUntainted",
@@ -80,6 +70,10 @@ local BattleNet =
 			{
 				{ Name = "canToggle", Type = "bool", Nilable = false },
 			},
+		},
+		{
+			Name = "CancelTitleFriendUpgradeInvite",
+			Type = "Function",
 		},
 		{
 			Name = "GetAccountInfoByGUID",
@@ -315,6 +309,21 @@ local BattleNet =
 			},
 		},
 		{
+			Name = "IsSelf",
+			Type = "Function",
+			SecretArguments = "AllowedWhenUntainted",
+
+			Arguments =
+			{
+				{ Name = "bnetAccountID", Type = "number", Nilable = false },
+			},
+
+			Returns =
+			{
+				{ Name = "isSelf", Type = "bool", Nilable = false },
+			},
+		},
+		{
 			Name = "SearchFriends",
 			Type = "Function",
 			HasRestrictions = true,
@@ -328,6 +337,17 @@ local BattleNet =
 			Returns =
 			{
 				{ Name = "friendsData", Type = "table", InnerType = "luaIndex", Nilable = false },
+			},
+		},
+		{
+			Name = "SendBattleTagFriendInviteToRecentAlly",
+			Type = "Function",
+			HasRestrictions = true,
+			SecretArguments = "AllowedWhenUntainted",
+
+			Arguments =
+			{
+				{ Name = "recentAllyGUID", Type = "PlayerGUID", Nilable = false },
 			},
 		},
 		{
@@ -357,6 +377,11 @@ local BattleNet =
 			{
 				{ Name = "name", Type = "cstring", Nilable = false },
 			},
+		},
+		{
+			Name = "SendTitleFriendUpgradeInvite",
+			Type = "Function",
+			HasRestrictions = true,
 		},
 		{
 			Name = "SendVerifiedBattleNetFriendInvite",
@@ -522,6 +547,7 @@ local BattleNet =
 				{ Name = "realmDisplayName", Type = "string", Nilable = true },
 				{ Name = "realmID", Type = "number", Nilable = true },
 				{ Name = "hasRealmInfo", Type = "bool", Nilable = false },
+				{ Name = "superDistrictID", Type = "number", Nilable = true },
 				{ Name = "factionName", Type = "string", Nilable = true },
 				{ Name = "raceName", Type = "string", Nilable = true },
 				{ Name = "classID", Type = "number", Nilable = true },
@@ -537,6 +563,8 @@ local BattleNet =
 				{ Name = "isInCurrentRegion", Type = "bool", Nilable = false },
 				{ Name = "timerunningSeasonID", Type = "number", Nilable = true },
 				{ Name = "subIcon", Type = "string", Nilable = true },
+				{ Name = "ruleSetDisplayName", Type = "string", Nilable = true },
+				{ Name = "hasCompatibleRuleSetForParty", Type = "bool", Nilable = false, Default = true },
 			},
 		},
 	},

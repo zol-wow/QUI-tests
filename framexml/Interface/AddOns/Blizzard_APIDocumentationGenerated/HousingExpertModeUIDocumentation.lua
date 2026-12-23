@@ -142,6 +142,7 @@ local HousingExpertModeUI =
 		{
 			Name = "SetPrecisionIncrementingActive",
 			Type = "Function",
+			HasRestrictions = true,
 			SecretArguments = "AllowedWhenUntainted",
 			Documentation = { "Sets a specific type of incremental change active or inactive; Whilever that type is active and target stays selected, incremental changes of that type will continue to be made every frame" },
 
@@ -227,6 +228,7 @@ local HousingExpertModeUI =
 			{
 				{ Name = "hasSelectedTarget", Type = "bool", Nilable = false },
 				{ Name = "targetType", Type = "HousingExpertModeTargetType", Nilable = false },
+				{ Name = "isMultiselect", Type = "bool", Nilable = false },
 			},
 		},
 	},

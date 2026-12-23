@@ -47,15 +47,15 @@ function track.elementPool:Acquire()
     end
     active[#active+1]=b;return b
 end
-local locked=false
 local levels={{level=1,locked=false},{level=2,locked=false}}
 local providerCalls=0
-_G.C_MajorFactions={
-    GetRenownLevels=function() providerCalls=providerCalls+1;levels[2].locked=locked;return levels end,
-    GetRenownRewardsForLevel=function(_,level) return {{icon=100+level,name="Regular "..level}} end,
+_G.C_LegacySystem={
+    GetLegacyRewardTrackLevels=function() providerCalls=providerCalls+1;return levels end,
+    GetLegacyRewardTrackRewardsForLevel=function(level) return {{icon=100+level,name="Regular "..level}} end,
 }
 local reward={icon=999,name="Paragon reward",description="Native reward description",isWarbandItem=true}
-page.majorFactionData={factionID=1,maxLevel=2,paragonInfo={level=7,rewardInfo=reward}}
+page.legacySystemData={maxLevel=2}
+local paragonInfo={level=7,rewardInfo=reward}
 _G.RENOWN_REWARD_ACCOUNT_UNLOCK_LABEL="Warband";_G.ACCOUNT_WIDE_FONT_COLOR={}
 _G.GameTooltip={SetOwner=function(self,owner,anchor) self.owner=owner;self.anchor=anchor;self.lines={} end,
     GetOwner=function(self) return self.owner end,Show=function(self) self.shown=true end}
@@ -70,6 +70,8 @@ ns.Registry={Register=function(_,key,entry) registry[key]=entry end}
 assert(loadfile(arg[1] or "modules/skinning/frames/misc_frames.lua"))("QUI",ns)
 callbacks.Blizzard_LegacySystem()
 page:SetupRewardTrack()
+assert(not paragon:IsShown() and providerCalls==1, "native Legacy page must initialize without paragon data")
+track:Init(levels,paragonInfo)
 local chrome=skin.GetBackdrop(paragon)
 local iconBorder=skin.GetFrameData(paragon.Icon,"iconBorder")
 local levelBorder=skin.GetFrameData(paragon.LevelFrame,"iconBorder")
@@ -91,14 +93,14 @@ assert(GameTooltip.shown and GameTooltip.owner==paragon and GameTooltip.anchor==
     and GameTooltip.lines[3]=="Native reward description","native reward/warband tooltip must remain")
 GameTooltip.owner=root;paragon:Fire("OnLeave");assert(GameTooltip.shown,"native leave must retain a foreign-owned tooltip")
 GameTooltip.owner=paragon;paragon:Fire("OnLeave");assert(not GameTooltip.shown,"native owned tooltip must hide")
-locked=true;page:SetupRewardTrack()
+levels[2].locked=true;track:Init(levels,paragonInfo)
 assert(not paragon:IsShown() and #paragon.points==0 and made==2,
     "native locked final level must hide/unanchor paragon while reusing card pool")
-locked=nil;page:SetupRewardTrack();assert(not paragon:IsShown(),"native nil lock must not satisfy explicit false eligibility")
-locked=false;page.majorFactionData.paragonInfo=nil;page:SetupRewardTrack()
+levels[2].locked=nil;track:Init(levels,paragonInfo);assert(not paragon:IsShown(),"native nil lock must not satisfy explicit false eligibility")
+levels[2].locked=false;page:SetupRewardTrack()
 assert(not paragon:IsShown(),"missing paragon provider must hide variant")
-page.majorFactionData.paragonInfo={level=3,rewardInfo={icon=777,name="Reused reward",description="Reused",isWarbandItem=false}}
-track:Init(levels,page.majorFactionData.paragonInfo)
+paragonInfo={level=3,rewardInfo={icon=777,name="Reused reward",description="Reused",isWarbandItem=false}}
+track:Init(levels,paragonInfo)
 assert(paragon:IsShown() and paragon.Level:GetText()==5 and paragon.Icon.texture==777
     and paragon.HighlightTexture.color[4]==.08 and next(paragon.HighlightTexture.masks)
     and skin.GetBackdrop(paragon)==chrome and made==2,
@@ -110,8 +112,8 @@ registry.skinLegacySystem.refresh()
 assert(providerCalls==before and skin.GetBackdrop(paragon)==chrome
     and skin.GetFrameData(paragon.Icon,"iconBorder")==iconBorder,"theme must cache chrome without provider calls")
 env.profile.general.skinLegacySystem=false;paragon.Label:SetFont("Native",12,"")
-track:Init(levels,page.majorFactionData.paragonInfo)
+track:Init(levels,paragonInfo)
 assert(paragon.Label.font=="Native" and paragon:IsShown(),"disabled variant must retain native updates without font override")
 env.profile.general.skinLegacySystem=true;paragon.IsForbidden=function() return true end
-track:Init(levels,page.majorFactionData.paragonInfo);assert(paragon.Label.font=="Native","forbidden paragon must be excluded")
+track:Init(levels,paragonInfo);assert(paragon.Label.font=="Native","forbidden paragon must be excluded")
 print("Legacy native paragon eligibility, pooled rebuild and tooltip passed")

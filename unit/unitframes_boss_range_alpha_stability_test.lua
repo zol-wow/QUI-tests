@@ -77,6 +77,7 @@ do
     -- Secret-safe sink: resolve the (possibly secret) boolean to an alpha.
     C_CurveUtil = {
         EvaluateColorValueFromBoolean = function(value, ifTrue, ifFalse)
+            if type(value) == "table" then error("secret value missing Toggle") end
             if value then return ifTrue end
             return ifFalse
         end,
@@ -136,6 +137,11 @@ do
     l1.onEvent(l1, "UNIT_IN_RANGE_UPDATE", SECRET_UNIT, false)
     assert(boss1Alpha == 0.4,
         "out-of-range boss should dim to outOfRangeAlpha via the secret-safe sink")
+
+    l1.onEvent(l1, "UNIT_IN_RANGE_UPDATE", SECRET_UNIT, {})
+    assert(boss1Alpha == 1, "unusable secret range must leave the boss visible")
+    l1.onEvent(l1, "UNIT_IN_RANGE_UPDATE", SECRET_UNIT, false)
+    assert(boss1Alpha == 0.4)
 
     -- Back in range: restore full alpha.
     l1.onEvent(l1, "UNIT_IN_RANGE_UPDATE", SECRET_UNIT, true)

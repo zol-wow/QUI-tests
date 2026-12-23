@@ -148,4 +148,20 @@ assert(ScanBank.Drain(), "removing a bag from a loaded usable bank must clear it
 assert(Store.GetCurrentCharacter().bankTabs[7].size == 0)
 assert(next(Store.GetCurrentCharacter().bankTabs[7].slots) == nil)
 
+ScanBank.RefreshTabMetadata()
+sizes[6], sizes[12], sizes[-3] = 0, 0, 9
+ns.Client = { isForever = true }
+ScanBank.MarkDirty(12)
+assert(not ScanBank.Drain(), "legacy base storage must retain cached contents")
+C_Bank.ShouldUsePlayerBagsInBank = nil
+ScanBank.MarkDirty(6)
+assert(not ScanBank.Drain(), "character base storage is never a removable bag")
+contents[-3] = { [1] = { itemID = 987 } }
+ScanBank.MarkDirty(12)
+assert(not ScanBank.Drain(), "unreadable equipped account bag must retain cached contents")
+contents[-3][1] = nil
+ScanBank.MarkDirty(12)
+assert(ScanBank.Drain() and wb.tabs[12].size == 0 and next(wb.tabs[12].slots) == nil,
+    "removing Forever's first account bag must clear its cached contents")
+
 print("OK: bags_scan_bank_test")
