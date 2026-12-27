@@ -65,10 +65,35 @@ local function loadLoader(ns)
     return ns.AddonLoader
 end
 
--- 1) Manifest shape: 14 entries, classes valid, folders unique;
---    legacyFlag present on exactly QUI_Bags, QUI_Chat, QUI_GroupFrames,
---    QUI_Nameplates, absent on other folder entries; 5 coreModule entries
---    (minimap/infobar/alts/datatexts/skinning).
+local function loadsOf(calls)
+    local loads = {}
+    for _, c in ipairs(calls) do
+        local folder = c:match("^load:(.+)$")
+        if folder then loads[#loads + 1] = folder end
+    end
+    return loads
+end
+
+local function assertLoads(calls, expected, message)
+    local got = table.concat(loadsOf(calls), ",")
+    assert(got == expected, ("%s: expected loads [%s], got [%s]"):format(message, expected, got))
+end
+
+-- A profile with every profile-gated LOD module switched on. The angler helper
+-- is context-gated instead: it waits for Blizzard_ArtifactUI.
+local function allOnProfile()
+    return {
+        damageMeter = { native = { enabled = true } },
+        bags = { enabled = true },
+        reminders = { enabled = true },
+    }
+end
+local ALL_LOD = "QUI_DamageMeter,QUI_Bags,QUI_Reminders,QUI_UnderlightAnglerHelper"
+
+-- 1) Manifest shape: classes valid, folders unique; legacyFlag present on
+--    exactly QUI_Bags, QUI_Chat, QUI_DamageMeter, QUI_GroupFrames,
+--    QUI_Nameplates, QUI_UnitFrames; every LOD folder carries a loadPolicy;
+--    5 coreModule entries (minimap/infobar/alts/datatexts/skinning).
 do
     local ns = newEnv()
     loadLoader(ns)
@@ -76,6 +101,7 @@ do
     local legacyFlagFolders = {}
     local lateLoadFolders = {}
     local loadPolicyFolders = {}
+    local profileFlagFolders = {}
     local coreModules = {}
     for _, e in ipairs(ns.AddonManifest) do
         if e.folder then
@@ -100,13 +126,27 @@ do
                 lateLoadFolders[#lateLoadFolders + 1] = e.folder
             end
             if e.loadPolicy ~= nil then
-                assert(e.loadPolicy == "profile",
-                    "loadPolicy must be the string \"profile\" on " .. e.folder)
+                assert(e.loadPolicy == "profile" or e.loadPolicy == "context",
+                    "loadPolicy must be \"profile\" or \"context\" on " .. e.folder)
                 assert(e.class == "lod",
                     "loadPolicy only valid on lod entries: " .. e.folder)
-                assert(e.legacyFlag ~= nil,
-                    "loadPolicy requires a legacyFlag to consult: " .. e.folder)
-                loadPolicyFolders[#loadPolicyFolders + 1] = e.folder
+                if e.loadPolicy == "profile" then
+                    assert((e.legacyFlag ~= nil) ~= (e.profileFlags ~= nil),
+                        "a profile loadPolicy consults either legacyFlag or profileFlags: " .. e.folder)
+                else
+                    assert(e.legacyFlag == nil and e.profileFlags == nil,
+                        "a context loadPolicy must not carry profile flags: " .. e.folder)
+                end
+                loadPolicyFolders[#loadPolicyFolders + 1] = e.folder .. "=" .. e.loadPolicy
+            end
+            if e.profileFlags ~= nil then
+                assert(e.loadPolicy == "profile", "profileFlags need loadPolicy=\"profile\": " .. e.folder)
+                assert(type(e.profileFlags) == "table" and #e.profileFlags > 0,
+                    "profileFlags must be a non-empty list on " .. e.folder)
+                for _, path in ipairs(e.profileFlags) do
+                    assert(type(path) == "table" and #path > 0, "profileFlags entries are paths on " .. e.folder)
+                end
+                profileFlagFolders[#profileFlagFolders + 1] = e.folder
             end
             if e.class == "lod" then lod = lod + 1 else login = login + 1 end
         else
@@ -125,66 +165,70 @@ do
     assert(login == 7, "7 login-class entries, got " .. login)
     assert(lod == 4, "4 lod folder entries (QUI_DamageMeter/QUI_Bags/QUI_Reminders/QUI_UnderlightAnglerHelper), got " .. lod)
     assert(coreModule == 5, "5 coreModule entries (minimap/infobar/alts/datatexts/skinning), got " .. coreModule)
-    assert(#legacyFlagFolders == 5,
-        "exactly 5 legacyFlag entries, got " .. #legacyFlagFolders)
     -- Sort for deterministic comparison (manifest order may vary)
     table.sort(legacyFlagFolders)
-    assert(legacyFlagFolders[1] == "QUI_Bags",
-        "1st legacyFlag entry must be QUI_Bags, got " .. tostring(legacyFlagFolders[1]))
-    assert(legacyFlagFolders[2] == "QUI_Chat",
-        "2nd legacyFlag entry must be QUI_Chat, got " .. tostring(legacyFlagFolders[2]))
-    assert(legacyFlagFolders[3] == "QUI_GroupFrames",
-        "3rd legacyFlag entry must be QUI_GroupFrames, got " .. tostring(legacyFlagFolders[3]))
-    assert(legacyFlagFolders[4] == "QUI_Nameplates",
-        "4th legacyFlag entry must be QUI_Nameplates, got " .. tostring(legacyFlagFolders[4]))
-    assert(legacyFlagFolders[5] == "QUI_UnitFrames",
-        "5th legacyFlag entry must be QUI_UnitFrames, got " .. tostring(legacyFlagFolders[5]))
+    assert(table.concat(legacyFlagFolders, ",")
+        == "QUI_Bags,QUI_Chat,QUI_DamageMeter,QUI_GroupFrames,QUI_Nameplates,QUI_UnitFrames",
+        "unexpected legacyFlag entries: " .. table.concat(legacyFlagFolders, ","))
     table.sort(coreModules)
     assert(table.concat(coreModules, ",") == "alts,datatexts,infobar,minimap,skinning",
         "coreModule entries must be alts/datatexts/infobar/minimap/skinning, got " .. table.concat(coreModules, ","))
     -- lateLoad: none today. The mechanism is retained for future use.
     assert(#lateLoadFolders == 0,
         "no lateLoad entries expected, got " .. #lateLoadFolders)
-    -- loadPolicy: exactly QUI_Bags opts into the eager-pass profile gate.
-    assert(#loadPolicyFolders == 1 and loadPolicyFolders[1] == "QUI_Bags",
-        "loadPolicy=\"profile\" expected on exactly QUI_Bags, got \""
-            .. table.concat(loadPolicyFolders, ",") .. "\"")
+    -- loadPolicy: every LOD folder is gated, the angler helper by context.
+    table.sort(loadPolicyFolders)
+    assert(table.concat(loadPolicyFolders, ",") == "QUI_Bags=profile,QUI_DamageMeter=profile,"
+        .. "QUI_Reminders=profile,QUI_UnderlightAnglerHelper=context",
+        "unexpected loadPolicy entries: " .. table.concat(loadPolicyFolders, ","))
+    -- Reminders hosts two independent features, so either flag may load it.
+    assert(#profileFlagFolders == 1 and profileFlagFolders[1] == "QUI_Reminders",
+        "profileFlags expected on exactly QUI_Reminders, got " .. table.concat(profileFlagFolders, ","))
 end
 
--- 2) LOD stagger: the automatic passes load the 4 LOD folders (QUI_DamageMeter/
---    QUI_Bags/QUI_Reminders/QUI_UnderlightAnglerHelper) when addon-enabled, regardless of profile content.
---    Profile flags are not load gates; only addon enable state matters.
+-- 2) LOD stagger: the staggered pass loads the addon-enabled LOD folders whose
+--    loadPolicy allows it, in manifest order. A module that is off in the
+--    profile stays unloaded; the angler helper waits for Blizzard_ArtifactUI.
 do
-    -- 2a) Empty profile: the 3 LOD folders load in manifest order.
+    -- 2a) Everything on: the 4 LOD folders load in manifest order.
     do
-        local ns, calls = newEnv()
+        local ns, calls, state = newEnv()
+        state.loaded.Blizzard_ArtifactUI = true
         local loader = loadLoader(ns)
-        loader.GetProfile = function() return {} end
+        loader.GetProfile = allOnProfile
         loader:LoadEnabledLODModules()
-        local loads = {}
-        for _, c in ipairs(calls) do if c:match("^load:") then loads[#loads+1] = c end end
-        assert(#loads == 4, "2a: expected 4 loads, got " .. #loads)
-        assert(loads[1] == "load:QUI_DamageMeter", "2a 1st: damagemeter")
-        assert(loads[2] == "load:QUI_Bags",        "2a 2nd: bags")
-        assert(loads[3] == "load:QUI_Reminders",   "2a 3rd: reminders")
-        assert(loads[4] == "load:QUI_UnderlightAnglerHelper", "2a 4th: underlight angler helper")
+        assertLoads(calls, ALL_LOD, "2a")
         assert(#ns.QUI_Modules.notified == 4, "2a: one notify per load")
     end
 
-    -- 2b) Profile with damageMeter.native.enabled=false: DamageMeter still loads
-    --    (profile flags are not load gates).
+    -- 2b) Profile with damageMeter.native.enabled=false: DamageMeter stays
+    --     unloaded and is not notified; the other folders are unaffected.
+    do
+        local ns, calls, state = newEnv()
+        state.loaded.Blizzard_ArtifactUI = true
+        local loader = loadLoader(ns)
+        local profile = allOnProfile()
+        profile.damageMeter.native.enabled = false
+        loader.GetProfile = function() return profile end
+        loader:LoadEnabledLODModules()
+        assertLoads(calls, "QUI_Bags,QUI_Reminders,QUI_UnderlightAnglerHelper", "2b")
+        for _, folder in ipairs(ns.QUI_Modules.notified) do
+            assert(folder ~= "QUI_DamageMeter", "2b: a held-back folder must not be notified")
+        end
+        -- Profile switch: the next pass picks up exactly the module that turned on.
+        profile.damageMeter.native.enabled = true
+        loader:LoadEnabledLODModules()
+        assertLoads(calls, "QUI_Bags,QUI_Reminders,QUI_UnderlightAnglerHelper,QUI_DamageMeter",
+            "2b: a profile switch loads the newly enabled module")
+    end
+
+    -- 2c) Context gate: without Blizzard_ArtifactUI the angler helper waits.
     do
         local ns, calls = newEnv()
         local loader = loadLoader(ns)
-        loader.GetProfile = function()
-            return { damageMeter = { native = { enabled = false } } }
-        end
+        loader.GetProfile = allOnProfile
         loader:LoadEnabledLODModules()
-        local loads = {}
-        for _, c in ipairs(calls) do if c:match("^load:") then loads[#loads+1] = c end end
-        assert(#loads == 4, "2b: expected 4 loads (flag-false profile), got " .. #loads)
-        assert(loads[1] == "load:QUI_DamageMeter",
-            "2b: DamageMeter must load even when profile flag is false")
+        assertLoads(calls, "QUI_DamageMeter,QUI_Bags,QUI_Reminders", "2c")
     end
 end
 
@@ -272,20 +316,19 @@ do
 end
 
 -- 4) Combat parking: no loads during lockdown; all drain after PLAYER_REGEN_ENABLED.
---    The 2 LOD folders are addon-enabled (default stub) so both load post-regen.
+--    The 4 LOD folders are addon-enabled (default stub) and allowed by policy.
 do
     local ns, calls, state, getLastFrame = newEnv()
+    state.loaded.Blizzard_ArtifactUI = true
     local loader = loadLoader(ns)
-    loader.GetProfile = function() return {} end  -- DB ready; profile content not used for gating
+    loader.GetProfile = allOnProfile
 
     -- Enter simulated combat before the stagger starts.
     _G.InCombatLockdown = function() return true end
 
     loader:LoadEnabledLODModules()
     -- The first step() should have parked immediately — no load calls.
-    local loadsBefore = {}
-    for _, c in ipairs(calls) do if c:match("^load:") then loadsBefore[#loadsBefore+1] = c end end
-    assert(#loadsBefore == 0, "no loads during combat, got " .. #loadsBefore)
+    assertLoads(calls, "", "no loads during combat")
 
     -- The frame must have registered for PLAYER_REGEN_ENABLED.
     local frame = getLastFrame()
@@ -298,16 +341,27 @@ do
     frame:FireEvent("PLAYER_REGEN_ENABLED")
 
     -- The 4 LOD folders must now be loaded in manifest order.
-    local loadsAfter = {}
-    for _, c in ipairs(calls) do if c:match("^load:") then loadsAfter[#loadsAfter+1] = c end end
-    assert(#loadsAfter == 4, "all lod folders loaded after regen, got " .. #loadsAfter)
-    assert(loadsAfter[1] == "load:QUI_DamageMeter", "post-regen 1st: damagemeter")
-    assert(loadsAfter[2] == "load:QUI_Bags",        "post-regen 2nd: bags")
-    assert(loadsAfter[3] == "load:QUI_Reminders",   "post-regen 3rd: reminders")
-    assert(loadsAfter[4] == "load:QUI_UnderlightAnglerHelper", "post-regen 4th: underlight angler helper")
+    assertLoads(calls, ALL_LOD, "all lod folders load after regen, in manifest order")
 
     -- Frame must have unregistered after draining.
     assert(not frame._events["PLAYER_REGEN_ENABLED"], "unregistered after drain")
+end
+
+-- 4b) Queued folders are revalidated when combat ends: one disabled in the
+--     meantime (profile flag or addon state) must not load.
+do
+    local ns, calls, state, getLastFrame = newEnv()
+    state.loaded.Blizzard_ArtifactUI = true
+    local loader = loadLoader(ns)
+    local profile = allOnProfile()
+    loader.GetProfile = function() return profile end
+    _G.InCombatLockdown = function() return true end
+    loader:LoadEnabledLODModules()
+    profile.bags.enabled = false
+    state.enabled.QUI_UnderlightAnglerHelper = false
+    _G.InCombatLockdown = function() return false end
+    getLastFrame():FireEvent("PLAYER_REGEN_ENABLED")
+    assertLoads(calls, "QUI_DamageMeter,QUI_Reminders", "4b: queued folders are revalidated before loading")
 end
 
 -- 5) Combat guard on SetModuleAddonEnabled: enabling a LOD addon mid-combat
@@ -316,8 +370,9 @@ end
 do
     -- In-combat path: no "load:" call, returns "reload"
     do
-        local ns, calls, state = newEnv()
+        local ns, calls, state, getLastFrame = newEnv()
         local loader = loadLoader(ns)
+        loader.GetProfile = allOnProfile
         state.enabled.QUI_DamageMeter = false
         _G.InCombatLockdown = function() return true end
         local result = loader.SetModuleAddonEnabled("QUI_DamageMeter", true)
@@ -328,7 +383,10 @@ do
         -- EnableAddOn and SaveAddOns still recorded
         assert(calls[1] == "enable:QUI_DamageMeter", "EnableAddOn still called in combat")
         assert(calls[2] == "save",                   "SaveAddOns still called in combat")
+        -- The load is queued rather than dropped: it lands when combat ends.
         _G.InCombatLockdown = function() return false end
+        getLastFrame():FireEvent("PLAYER_REGEN_ENABLED")
+        assertLoads(calls, "QUI_DamageMeter", "in-combat LOD enable loads after combat")
     end
 
     -- Out-of-combat path: LoadNow fires, returns "loaded"
@@ -406,66 +464,87 @@ do
         assert(anchorCalls[1] == "register", "register after combat drain")
         assert(anchorCalls[2] == "apply",    "apply after combat drain")
     end
+
+    -- 6d) With a registration revision available, the catch-up runs only when a
+    --     loaded module actually registered an anchor target.
+    do
+        for _, registers in ipairs({ false, true }) do
+            local ns, _, state = newEnv()
+            local loader = loadLoader(ns)
+            loader.GetProfile = allOnProfile
+            local revision, anchorCalls = 1, {}
+            ns.QUI_Anchoring = {
+                GetAnchorRegistrationRevision = function() return revision end,
+                RegisterAllFrameTargets = function() anchorCalls[#anchorCalls+1] = "register" end,
+                ApplyAllFrameAnchors    = function() anchorCalls[#anchorCalls+1] = "apply" end,
+            }
+            local load = _G.C_AddOns.LoadAddOn
+            _G.C_AddOns.LoadAddOn = function(n)
+                if registers and n == "QUI_Bags" then revision = revision + 1 end
+                return load(n)
+            end
+            loader:LoadEnabledLODModules()
+            assert(state.loaded.QUI_Bags and state.loaded.QUI_Reminders, "6d: modules loaded")
+            assert(table.concat(anchorCalls, ",") == (registers and "register,apply" or ""),
+                "6d: catch-up must follow new anchor registrations, got " .. table.concat(anchorCalls, ","))
+        end
+    end
 end
 
 -- 7) Eager load (loading-screen path): LoadEnabledLODModulesEager loads every
---    eligible LOD folder synchronously in manifest order, in ONE pass with NO
---    combat parking (it runs inside the ADDON_LOADED safe window), and runs the
---    anchoring catch-up exactly once when ≥1 folder loaded.
+--    eligible LOD folder synchronously in manifest order, in ONE pass, and runs
+--    the anchoring catch-up exactly once when ≥1 folder loaded. In combat the
+--    same folders are queued until combat ends.
 do
-    -- 7a) The 2 LOD folders load in manifest order; one notify each; anchoring
+    -- 7a) The 4 LOD folders load in manifest order; one notify each; anchoring
     --     catch-up once.
     do
-        local ns, calls = newEnv()
+        local ns, calls, state = newEnv()
+        state.loaded.Blizzard_ArtifactUI = true
         local loader = loadLoader(ns)
-        loader.GetProfile = function() return {} end
+        loader.GetProfile = allOnProfile
         local anchorCalls = {}
         ns.QUI_Anchoring = {
             RegisterAllFrameTargets = function() anchorCalls[#anchorCalls+1] = "register" end,
             ApplyAllFrameAnchors    = function() anchorCalls[#anchorCalls+1] = "apply" end,
         }
         loader:LoadEnabledLODModulesEager()
-        local loads = {}
-        for _, c in ipairs(calls) do if c:match("^load:") then loads[#loads+1] = c end end
-        assert(#loads == 4, "7a: expected 4 eager loads, got " .. #loads)
-        assert(loads[1] == "load:QUI_DamageMeter", "7a 1st: damagemeter")
-        assert(loads[2] == "load:QUI_Bags",        "7a 2nd: bags")
-        assert(loads[3] == "load:QUI_Reminders",   "7a 3rd: reminders")
-        assert(loads[4] == "load:QUI_UnderlightAnglerHelper", "7a 4th: underlight angler helper")
+        assertLoads(calls, ALL_LOD, "7a")
         assert(#ns.QUI_Modules.notified == 4, "7a: one notify per eager load")
         assert(#anchorCalls == 2, "7a: anchoring catch-up runs once (register+apply)")
         assert(anchorCalls[1] == "register" and anchorCalls[2] == "apply", "7a: register then apply")
     end
 
-    -- 7b) Combat is IRRELEVANT to the eager path: still loads the 2 in lockdown
-    --     (the safe window sanctions loading even during a combat /reload).
+    -- 7b) A combat /reload defers the eager pass: nothing loads in lockdown,
+    --     every eligible folder loads once combat ends.
     do
-        local ns, calls = newEnv()
+        local ns, calls, state, getLastFrame = newEnv()
+        state.loaded.Blizzard_ArtifactUI = true
         local loader = loadLoader(ns)
-        loader.GetProfile = function() return {} end
+        loader.GetProfile = allOnProfile
         _G.InCombatLockdown = function() return true end
         loader:LoadEnabledLODModulesEager()
+        assertLoads(calls, "", "7b: the eager pass must not load in combat")
         _G.InCombatLockdown = function() return false end
-        local loads = {}
-        for _, c in ipairs(calls) do if c:match("^load:") then loads[#loads+1] = c end end
-        assert(#loads == 4, "7b: eager load ignores combat lockdown, got " .. #loads)
+        getLastFrame():FireEvent("PLAYER_REGEN_ENABLED")
+        assertLoads(calls, ALL_LOD, "7b: the deferred eager pass loads after combat")
     end
 
-    -- 7c) Both LOD folders load when addon-enabled.
+    -- 7c) An addon disabled in the AddOns list is skipped; the rest still load.
     do
         local ns, calls, state = newEnv()
+        state.loaded.Blizzard_ArtifactUI = true
+        state.enabled.QUI_Bags = false
         local loader = loadLoader(ns)
-        loader.GetProfile = function() return {} end
+        loader.GetProfile = allOnProfile
         local anchorCalls = {}
         ns.QUI_Anchoring = {
             RegisterAllFrameTargets = function() anchorCalls[#anchorCalls+1] = "register" end,
             ApplyAllFrameAnchors    = function() anchorCalls[#anchorCalls+1] = "apply" end,
         }
         loader:LoadEnabledLODModulesEager()
-        local loads = {}
-        for _, c in ipairs(calls) do if c:match("^load:") then loads[#loads+1] = c end end
-        assert(#loads == 4, "7c: expected 4 eager loads, got " .. #loads)
-        assert(#anchorCalls == 2, "7c: anchoring still runs (4 loaded)")
+        assertLoads(calls, "QUI_DamageMeter,QUI_Reminders,QUI_UnderlightAnglerHelper", "7c")
+        assert(#anchorCalls == 2, "7c: anchoring still runs (3 loaded)")
     end
 
     -- 7d) DB not ready (GetProfile nil) → inert, no loads.
@@ -479,31 +558,24 @@ do
         assert(loads == 0, "7d: no eager loads when DB not ready, got " .. loads)
     end
 
-    -- 7e) Two-stage split: the eager pass loads the 2 LOD folders; the staggered
+    -- 7e) Two-stage split: the eager pass loads the 4 LOD folders; the staggered
     --     post-login pass is then a no-op catch-up — everything it would load is
     --     already loaded.
     do
-        local ns, calls = newEnv()
+        local ns, calls, state = newEnv()
+        state.loaded.Blizzard_ArtifactUI = true
         local loader = loadLoader(ns)
-        loader.GetProfile = function() return {} end
+        loader.GetProfile = allOnProfile
         ns.QUI_Anchoring = {
             RegisterAllFrameTargets = function() end,
             ApplyAllFrameAnchors    = function() end,
         }
         -- Stage 1: eager.
         loader:LoadEnabledLODModulesEager()
-        local afterEager = 0
-        for _, c in ipairs(calls) do
-            if c:match("^load:") then afterEager = afterEager + 1 end
-        end
-        assert(afterEager == 4, "7e: eager loads the 4 LOD folders, got " .. afterEager)
-        -- Stage 2: staggered post-login — both already loaded, loads nothing new.
+        assertLoads(calls, ALL_LOD, "7e: the eager pass loads the 4 LOD folders")
+        -- Stage 2: staggered post-login — all already loaded, loads nothing new.
         loader:LoadEnabledLODModules()
-        local total = 0
-        for _, c in ipairs(calls) do
-            if c:match("^load:") then total = total + 1 end
-        end
-        assert(total == 4, "7e: staggered catch-up loads nothing new, got " .. total)
+        assertLoads(calls, ALL_LOD, "7e: the staggered catch-up loads nothing new")
     end
 end
 
@@ -525,16 +597,16 @@ do
         return 2
     end
     local loader = loadLoader(ns)
-    loader.GetProfile = function() return {} end
+    -- Bags is on in the profile, so only the addon state can hold it back.
+    loader.GetProfile = allOnProfile
     state.someOnly.QUI_Bags = true
     assert(loader.IsModuleAddonEnabled("QUI_Bags") == false,
         "8: Some (enabled on another character only) must gate as disabled here")
     assert(loader.IsModuleAddonEnabled("QUI_DamageMeter") == true,
         "8: All must still gate as enabled")
     loader:LoadEnabledLODModulesEager()
-    for _, c in ipairs(calls) do
-        assert(c ~= "load:QUI_Bags", "8: a per-character-disabled addon must not eager-load")
-    end
+    assertLoads(calls, "QUI_DamageMeter,QUI_Reminders",
+        "8: a per-character-disabled addon must not eager-load")
     -- no GUID → aggregate fallback (any non-zero = enabled, legacy behavior)
     _G.UnitGUID = nil
     assert(loader.IsModuleAddonEnabled("QUI_Bags") == true,
@@ -542,48 +614,43 @@ do
     _G.Enum = nil
 end
 
--- 9) Eager load policy (loadPolicy = "profile" on QUI_Bags): the EAGER pass
---    skips a policy entry whose legacyFlag profile path is explicitly false;
---    absent flag = on (same semantics as the Module Addons ReadLegacyFlag).
---    The staggered pass and the toggle backend never consult the policy —
---    it gates login eagerness only.
+-- 9) Load policy: the eager AND the staggered pass skip a policy entry whose
+--    profile flag is off. An absent flag falls back to the module's shipped
+--    default (DamageMeter on; Bags and Reminders off). Only the explicit
+--    Module Addons toggle bypasses the policy.
 do
-    -- 9a) bags.enabled == false → eager loads only QUI_DamageMeter.
-    do
-        local ns, calls = newEnv()
-        local loader = loadLoader(ns)
-        loader.GetProfile = function() return { bags = { enabled = false } } end
-        loader:LoadEnabledLODModulesEager()
-        local loads = {}
-        for _, c in ipairs(calls) do if c:match("^load:") then loads[#loads+1] = c end end
-        assert(#loads == 3, "9a: expected 3 eager loads, got " .. #loads)
-        assert(loads[1] == "load:QUI_DamageMeter", "9a: damagemeter eager-loads")
-        assert(loads[2] == "load:QUI_Reminders", "9a: reminders eager-loads; bags is held back")
-    end
+    for _, pass in ipairs({ "LoadEnabledLODModulesEager", "LoadEnabledLODModules" }) do
+        -- 9a) bags.enabled == false → bags is held back, the others load.
+        do
+            local ns, calls = newEnv()
+            local loader = loadLoader(ns)
+            local profile = allOnProfile()
+            profile.bags.enabled = false
+            loader.GetProfile = function() return profile end
+            loader[pass](loader)
+            assertLoads(calls, "QUI_DamageMeter,QUI_Reminders", "9a " .. pass)
+        end
 
-    -- 9b) Same profile, staggered pass: policy NOT consulted — both load, so
-    --     the post-login catch-up / profile-switch path still brings bags up.
-    do
-        local ns, calls = newEnv()
-        local loader = loadLoader(ns)
-        loader.GetProfile = function() return { bags = { enabled = false } } end
-        loader:LoadEnabledLODModules()
-        local loads = {}
-        for _, c in ipairs(calls) do if c:match("^load:") then loads[#loads+1] = c end end
-        assert(#loads == 4, "9b: staggered pass ignores loadPolicy, got " .. #loads)
-        assert(loads[2] == "load:QUI_Bags", "9b: bags loads via the staggered pass")
-    end
+        -- 9b) Either Reminders feature on its own loads QUI_Reminders.
+        for _, key in ipairs({ "reminders", "spellReminders" }) do
+            local ns, calls = newEnv()
+            local loader = loadLoader(ns)
+            local profile = { damageMeter = { native = { enabled = false } },
+                reminders = { enabled = false }, spellReminders = { enabled = false } }
+            profile[key].enabled = true
+            loader.GetProfile = function() return profile end
+            loader[pass](loader)
+            assertLoads(calls, "QUI_Reminders", "9b " .. pass .. " " .. key)
+        end
 
-    -- 9c) Absent flag (empty profile) = on → eager loads both (new profiles
-    --     seed the flag true; absent must not gate).
-    do
-        local ns, calls = newEnv()
-        local loader = loadLoader(ns)
-        loader.GetProfile = function() return {} end
-        loader:LoadEnabledLODModulesEager()
-        local loads = {}
-        for _, c in ipairs(calls) do if c:match("^load:") then loads[#loads+1] = c end end
-        assert(#loads == 4, "9c: absent flag must not gate the eager pass, got " .. #loads)
+        -- 9c) Absent flags (empty profile) → shipped defaults decide.
+        do
+            local ns, calls = newEnv()
+            local loader = loadLoader(ns)
+            loader.GetProfile = function() return {} end
+            loader[pass](loader)
+            assertLoads(calls, "QUI_DamageMeter", "9c " .. pass)
+        end
     end
 
     -- 9d) Pure predicate, exported for tests.
@@ -597,6 +664,19 @@ do
             "9d: true allows eager")
         assert(loader.IsEagerLoadAllowedByPolicy(entry, {}) == true,
             "9d: absent flag allows eager")
+        entry.defaultEnabled = false
+        assert(loader.IsEagerLoadAllowedByPolicy(entry, {}) == false
+            and loader.IsEagerLoadAllowedByPolicy(entry, { bags = {} }) == false,
+            "9d: absent flag on a default-off module blocks loading")
+        assert(loader.IsEagerLoadAllowedByPolicy(entry, { bags = { enabled = true } }) == true,
+            "9d: an explicit true overrides a default-off module")
+        entry.defaultEnabled = nil
+        local either = { loadPolicy = "profile", profileFlags = { { "a", "enabled" }, { "b", "enabled" } } }
+        assert(loader.IsEagerLoadAllowedByPolicy(either, { b = { enabled = true } }) == true,
+            "9d: any profileFlags path allows loading")
+        assert(loader.IsEagerLoadAllowedByPolicy(either, { a = { enabled = false } }) == false
+            and loader.IsEagerLoadAllowedByPolicy(either, {}) == false,
+            "9d: profileFlags block when none is on")
         assert(loader.IsEagerLoadAllowedByPolicy(entry, nil) == true,
             "9d: nil profile allows eager")
         assert(loader.IsEagerLoadAllowedByPolicy({ legacyFlag = { "bags", "enabled" } },

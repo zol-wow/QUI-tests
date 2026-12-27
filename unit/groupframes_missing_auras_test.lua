@@ -57,7 +57,7 @@ local function run(root)
     local secret = {}
     local info = { present = true, connected = true, visible = true, assist = true,
         dead = false, role = "HEALER", spec = 105, known = true, range = true }
-    local events, created = {}, 0
+    local events, created, due = {}, 0, nil
     local function safe(v, fallback) if v == secret then return fallback end return v end
     local function region()
         local r = { ClearAllPoints = noop, SetTexCoord = noop, SetDrawLayer = noop, EnableMouse = noop,
@@ -81,7 +81,13 @@ local function run(root)
         function f:Show() self.shown = true end
         function f:SetClipsChildren(v) self.clips = v end
         function f:SetAlphaFromBoolean(v, a, b) self.range = v; self.alpha = v and a or b end
-        function f:RegisterEvent(event) events[event] = self end
+        -- Several modules listen to the same event on frames of their own.
+        function f:RegisterEvent(event)
+            local listeners = events[event] or {}
+            events[event] = listeners
+            for _, listener in ipairs(listeners) do if listener == self then return end end
+            listeners[#listeners + 1] = self
+        end
         function f:SetScript(name, fn) assert(not parent, "unexpected indicator script"); self[name] = fn end
         if kind ~= "AuraContainer" then assert(kind == "Frame"); return f end
         created = created + 1
@@ -112,7 +118,8 @@ local function run(root)
         C_UnitAuras = setmetatable({}, { __index = function() return function() error("aura read") end end }),
         C_SpellBook = { IsSpellKnown = function(id) return id == 10 and info.known end },
         C_Spell = { DoesSpellExist = function(id) return id < 100 end, GetSpellTexture = function(id) return id + 100 end },
-        C_Timer = { After = function(_, fn) fn() end },
+        -- A timer started by an event handler runs after the whole dispatch.
+        C_Timer = { After = function(_, fn) if due then due[#due + 1] = fn else fn() end end },
         UnitIsUnit = no, UnitExists = function() return info.present end, UnitIsVisible = function() return info.visible end,
         UnitCanAssist = function() return info.assist end, UnitIsConnected = function() return info.connected end,
         UnitIsDeadOrGhost = function() return info.dead end, UnitPhaseReason = function() return info.phase end,
@@ -147,7 +154,14 @@ local function run(root)
         if unit then ns.QUI_GroupFrames.unitFrameMap[unit] = { f } end
         return f
     end
-    local function fire(event) events[event]:OnEvent(event) end
+    local function fire(event)
+        local listeners = assert(events[event])
+        due = {}
+        for i = 1, #listeners do listeners[i]:OnEvent(event) end
+        local queue = due
+        due = nil
+        for _, fn in ipairs(queue) do fn() end
+    end
     local function missing(cell, ...)
         local c, clip = cell.container, cell.parent
         assert(c.enabled and cell.root.shown and clip.clips and cell.active.parent == clip)

@@ -221,6 +221,37 @@ NewBase("nameplate1")
 local plate = NP.Driver.BuildEnemyPlate("nameplate1", bases.nameplate1)
 local unitState = world.units.nameplate1
 
+world.units.nameplate2 = {
+    canAttack = true, reaction = 2, health = 500, maxHealth = 1000, name = "Wolf",
+    classification = "normal", level = 80, isPlayer = false,
+    isMinion = false, isOtherPet = false, treatAsPlayer = false,
+}
+NewBase("nameplate2")
+local bystander = NP.Driver.BuildEnemyPlate("nameplate2", bases.nameplate2)
+
+-- Counts, per plate, the style passes and the repaints that end every restyle.
+local function CountRestyles(fn)
+    local styled, painted, global = {}, {}, 0
+    local realApply, realPaint, realGlobal =
+        NP.Health.ApplyAppearance, NP.Health.UpdateHealth, NP.RestyleActivePlates
+    NP.Health.ApplyAppearance = function(p, ...)
+        styled[p] = (styled[p] or 0) + 1
+        return realApply(p, ...)
+    end
+    NP.Health.UpdateHealth = function(p, ...)
+        painted[p] = (painted[p] or 0) + 1
+        return realPaint(p, ...)
+    end
+    NP.RestyleActivePlates = function(...)
+        global = global + 1
+        return realGlobal(...)
+    end
+    fn()
+    NP.Health.ApplyAppearance, NP.Health.UpdateHealth, NP.RestyleActivePlates =
+        realApply, realPaint, realGlobal
+    return styled, painted, global
+end
+
 test("ComputeUnitState stamps npType on the plate", function()
     unitState.classification = "worldboss"
     NP.Driver.ComputeUnitState(plate)
@@ -257,32 +288,66 @@ test("UNIT_CLASSIFICATION_CHANGED drives the type refresh through the plate's ow
     local onEvent = plate:GetScript("OnEvent")
     if type(onEvent) ~= "function" then fail("the plate has no OnEvent handler") end
 
-    local restyles = 0
-    local realRestyle = NP.RestyleActivePlates
-    NP.RestyleActivePlates = function(...)
-        restyles = restyles + 1
-        return realRestyle(...)
-    end
-
     unitState.classification = "rareelite"
-    onEvent(plate, "UNIT_CLASSIFICATION_CHANGED", "nameplate1")
+    local styled, painted, global = CountRestyles(function()
+        onEvent(plate, "UNIT_CLASSIFICATION_CHANGED", "nameplate1")
+    end)
     if plate.npType ~= "bossElite" then
         fail("the event must refresh npType, got " .. tostring(plate.npType))
     end
-    if restyles ~= 1 then
-        fail("a type change must restyle active plates once, saw " .. restyles)
+    if styled[plate] ~= 1 or painted[plate] ~= 1 then
+        fail("a type change must restyle its own plate once, saw "
+            .. tostring(styled[plate]) .. " style passes and " .. tostring(painted[plate]) .. " repaints")
+    end
+    if global ~= 0 or styled[bystander] or painted[bystander] then
+        fail("a type change on one plate must not restyle the others")
     end
 
     unitState.classification = "elite"
-    onEvent(plate, "UNIT_CLASSIFICATION_CHANGED", "nameplate1")
+    styled, painted, global = CountRestyles(function()
+        onEvent(plate, "UNIT_CLASSIFICATION_CHANGED", "nameplate1")
+    end)
     if plate.npType ~= "bossElite" then
         fail("elite and rareelite are both bossElite, got " .. tostring(plate.npType))
     end
-    if restyles ~= 1 then
-        fail("a classification change that leaves the type alone must not restyle, saw " .. restyles)
+    if next(styled) or next(painted) or global ~= 0 then
+        fail("a classification change that leaves the type alone must not restyle")
+    end
+end)
+
+test("UNIT_FLAGS repaints the plate when its reaction flips within one type", function()
+    local onEvent = plate:GetScript("OnEvent")
+    local before = plate.npType
+    local styled, painted, global = CountRestyles(function()
+        onEvent(plate, "UNIT_FLAGS", "nameplate1")
+    end)
+    if next(styled) or next(painted) or global ~= 0 then
+        fail("flags that change neither type nor reaction must not restyle")
     end
 
-    NP.RestyleActivePlates = realRestyle
+    unitState.reaction = 4
+    styled, painted, global = CountRestyles(function()
+        onEvent(plate, "UNIT_FLAGS", "nameplate1")
+    end)
+    if plate.npReaction ~= "neutral" or plate.npType ~= before then
+        fail("expected a neutral " .. tostring(before) .. ", got "
+            .. tostring(plate.npReaction) .. " " .. tostring(plate.npType))
+    end
+    if painted[plate] ~= 1 then
+        fail("a reaction flip must repaint its own plate once, saw " .. tostring(painted[plate]))
+    end
+    if global ~= 0 or painted[bystander] then
+        fail("a reaction flip on one plate must not restyle the others")
+    end
+    unitState.reaction = 2
+    onEvent(plate, "UNIT_FLAGS", "nameplate1")
+end)
+
+test("a global restyle still reaches every active plate", function()
+    local _, painted = CountRestyles(NP.RestyleActivePlates)
+    if painted[plate] ~= 1 or painted[bystander] ~= 1 then
+        fail("RestyleActivePlates must repaint both plates once")
+    end
 end)
 
 test("releasing a plate clears npType", function()

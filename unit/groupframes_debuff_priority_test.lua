@@ -51,7 +51,19 @@ local function run(prefix)
         function f:IsShown() return self.shown end
         function f:SetUnit(unit) self.unit = unit end
         function f:SetEnabled(v) self.enabled = v end
-        function f:RegisterEvent(event) callbacks[event] = self end
+        -- Several modules listen to the same event on frames of their own.
+        function f:RegisterEvent(event)
+            local listeners = callbacks[event] or {}
+            callbacks[event] = listeners
+            for _, listener in ipairs(listeners) do if listener == self then return end end
+            listeners[#listeners + 1] = self
+        end
+        function f:UnregisterEvent(event)
+            local listeners = callbacks[event] or {}
+            for i = #listeners, 1, -1 do
+                if listeners[i] == self then table.remove(listeners, i) end
+            end
+        end
         function f:RegisterUnitEvent(event, unit)
             assert(event == "UNIT_AURA")
             roster[unit] = self
@@ -271,9 +283,18 @@ local function run(prefix)
         assert(ids(plan[3].matches) == three, "last got " .. ids(plan[3].matches))
     end
     local function fire(event, unit)
-        local f = assert(callbacks[event])
-        f.OnEvent(f, event, unit)
-        if #after > 0 then table.remove(after, 1)() end
+        local listeners = { unpack(assert(callbacks[event])) }
+        assert(#listeners > 0, event .. " has no listener")
+        for _, f in ipairs(listeners) do f.OnEvent(f, event, unit) end
+        local due = after
+        after = {}
+        for _, fn in ipairs(due) do fn() end
+    end
+    -- Spell secrecy and importance are static client metadata. The client
+    -- announces a new spell set with SPELLS_CHANGED.
+    local function setSecrecy(level)
+        secrecy = level
+        fire("SPELLS_CHANGED")
     end
     local plan = P.Compile(bucket)
     assert(P.Assign(plan, list, host.unit))
@@ -314,7 +335,7 @@ local function run(prefix)
     plan = P.Compile({ multi, last })
     assert(P.Assign(plan, list, host.unit) and ids(plan[1].matches) == "4")
     assert(assistCalls == 0, "never-secret spells should not need a reaction probe")
-    secrecy = 1
+    setSecrecy(1)
     assert(P.Assign(plan, list, host.unit) and ids(plan[1].matches) == "")
     assert(not native.AuraContainerUtil.DoesAuraPassCandidateFilters(host.unit, d, plan[1].candidates))
     assist = false
@@ -322,9 +343,15 @@ local function run(prefix)
     assert(native.AuraContainerUtil.DoesAuraPassCandidateFilters(host.unit, d, plan[1].candidates))
     assist = secret
     assert(not P.Assign(plan, list, host.unit))
-    secrecy, assist = secret, true
+    assist = true
+    setSecrecy(secret)
     assert(not P.Assign(plan, list, host.unit))
+    secrecy = nil
+    assert(not P.Assign(plan, list, host.unit))
+    -- No SPELLS_CHANGED here: an opaque or failed probe must not be cached.
     secrecy = 1
+    assert(P.Assign(plan, list, host.unit) and ids(plan[1].matches) == "",
+        "an unreadable secrecy probe stuck after it became readable")
     local encounter = strip(1, 0)
     E.ApplyWhatToShow(encounter, "encounter")
     encounter.blacklist[100] = true
@@ -333,7 +360,8 @@ local function run(prefix)
     e.spellId = 57723
     assert(P.Assign(encounterPlan, list, host.unit))
     assert(ids(encounterPlan[1].matches) == "1,2,3,4" and ids(encounterPlan[2].matches) == "5")
-    e.spellId, secrecy = oldSpell, 0
+    e.spellId = oldSpell
+    setSecrecy(0)
     assert(not P.Assign(plan, { secret }, host.unit))
     assert(not P.Assign(plan, { { denied = true } }, host.unit))
     for _, key in ipairs({ "spellId", "auraInstanceID", "dispelName", "duration", "isBossAura", "icon",
@@ -351,8 +379,13 @@ local function run(prefix)
     local importantPlan = P.Compile({ important, last }, host.unit)
     env.C_Spell = { IsSpellImportant = function() return secret end }
     assert(not P.Assign(importantPlan, list, host.unit), "opaque importance reached the comparator")
+    -- Readable again without SPELLS_CHANGED: the opaque result was not cached.
     env.C_Spell.IsSpellImportant = function(id) return id == 400 end
     assert(P.Assign(importantPlan, list, host.unit) and ids(importantPlan[1].matches) == "4")
+    env.C_Spell.IsSpellImportant = function(id) return id == 300 end
+    fire("SPELLS_CHANGED")
+    assert(P.Assign(importantPlan, list, host.unit) and ids(importantPlan[1].matches) == "3",
+        "SPELLS_CHANGED kept stale spell importance")
 
     gfa.UpdateStripContainers(host)
     local pool = host._quiAuraContainers
@@ -409,7 +442,8 @@ local function run(prefix)
     gfa.UpdateStripContainers(host)
     assert(icons(middle)[1]._auraInstanceID == 2 and icons(rest)[1].icon.tex == d.icon)
     assert(icons(middle)[1]._stripCaster.text == "Healer" and icons(middle)[1].border[1] == 0.25)
-    high.blacklist[100], secrecy = true, 1
+    high.blacklist[100] = true
+    setSecrecy(1)
     gfa.UpdateStripContainers(host)
     check(host._quiDebuffPriority, "1", "2,3", "4,5")
     local sameReaction = probes
@@ -424,7 +458,8 @@ local function run(prefix)
     assist = true
     fire("UNIT_FACTION", "player")
     check(host._quiDebuffPriority, "1", "2,3", "4,5")
-    high.blacklist[100], secrecy = nil, 0
+    high.blacklist[100] = nil
+    setSecrecy(0)
     gfa.UpdateStripContainers(host)
     -- This addition wins the first capped slot by ID if the delta trusts
     -- isHarmful over the client's filter. It must not enter the base cache.

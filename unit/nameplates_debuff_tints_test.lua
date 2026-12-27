@@ -27,9 +27,15 @@ C_Secrets = {
     ShouldAurasBeSecret = function() return locked end,
     ShouldSpellAuraBeSecret = function(id) return hidden[id] == true end,
 }
-C_Spell = { DoesSpellExist = function(id) return not invalid[id] end }
+C_Spell = { DoesSpellExist = function(id)
+    if IsSecretValue(invalid[id]) then return invalid[id] end
+    return not invalid[id]
+end }
 C_UnitAuras = {
-    AuraIsPrivate = function(id) return private[id] == true end,
+    AuraIsPrivate = function(id)
+        if IsSecretValue(private[id]) then return private[id] end
+        return private[id] == true
+    end,
     IsAuraFilteredOutByInstanceID = function(_, instance, filter)
         assert(not locked, "queried a restricted aura")
         if filter == "HELPFUL|INCLUDE_NAME_PLATE_ONLY" then return not helpful[instance] end
@@ -560,11 +566,31 @@ bound = New()
 Delta()
 assert(not Visible(cover), "defer on a base/token mismatch during recycling")
 plate.npBase = nil
+-- Privacy and existence are static client data, cached until the client
+-- announces a new spell set. Secrecy follows the restriction and is read live.
+local catalog = assert(NP.DebuffTints._cacheEventFrame, "spell metadata needs an invalidation listener")
+local function SpellsChanged()
+    assert(catalog.events.SPELLS_CHANGED, "spell metadata must follow SPELLS_CHANGED")
+    catalog.scripts.OnEvent(catalog, "SPELLS_CHANGED")
+end
 for _, unavailable in ipairs({ private, hidden, invalid }) do
     unavailable[11] = true
+    if unavailable ~= hidden then SpellsChanged() end
     Delta()
     assert(not Visible(cover), "one private, hidden or unknown alias makes absence indeterminate")
     unavailable[11] = nil
+    if unavailable ~= hidden then SpellsChanged() end
+    Delta()
+    assert(Visible(cover), "absence is readable again once the alias is")
+end
+for _, opaque in ipairs({ private, invalid }) do
+    opaque[11] = secret
+    SpellsChanged()
+    Delta()
+    assert(not Visible(cover), "opaque spell metadata makes absence indeterminate")
+    opaque[11] = nil
+    Delta()
+    assert(Visible(cover), "an opaque answer must not be cached")
 end
 local get = C_UnitAuras.GetUnitAuras
 C_UnitAuras.GetUnitAuras = nil
@@ -597,6 +623,13 @@ locked = false
 Send("ADDON_RESTRICTION_STATE_CHANGED", 0, 0)
 events.scripts.OnUpdate(events)
 assert(Visible(cover) and not events.shown, "recovery requires a new snapshot")
+for _, value in ipairs({ true, false }) do
+    private[11] = value
+    Send("ADDON_RESTRICTION_STATE_CHANGED", 0, 0)
+    events.scripts.OnUpdate(events)
+    assert(Visible(cover) == not value, "a restriction change must re-read aura privacy")
+end
+private[11] = nil
 
 local high = Tint({ 30 }, "any", { [30] = true }, 5)
 high.color = { 0.7, 0.5, 0.3, 1 }

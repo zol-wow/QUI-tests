@@ -51,7 +51,7 @@ return {
     "QUI_GroupFrames/groupframes/settings/group_frames_preview_driver.lua::1",
     "QUI_Logger/recorder.lua::4",
     "QUI_Nameplates/nameplates/cvars.lua::3",
-    "QUI_Nameplates/nameplates/driver.lua::22",
+    "QUI_Nameplates/nameplates/driver.lua::21",
     "QUI_Nameplates/nameplates/plate_auras.lua::1",
     "QUI_Nameplates/nameplates/plate_castbar.lua::16",
     "QUI_Nameplates/nameplates/plate_extras.lua::26",

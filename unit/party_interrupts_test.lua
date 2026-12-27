@@ -121,7 +121,11 @@ _G.C_Traits = {
 ns.Helpers.ApplyFontWithFallback, ns.Helpers.ApplyBarStyle = noop, noop
 ns.Helpers.GetClassColor = function() return 1, 1, 1 end
 ns.UIKit = { ResolveFontPath = function() return "font" end }
-ns.CastEngine = { ApplyTimerDriven = function(widget, value) widget.native = value end }
+-- Like core/cast_engine.lua, report whether the bar took the duration object.
+ns.CastEngine = { ApplyTimerDriven = function(widget, value)
+    widget.native = value
+    return true
+end }
 ns.WhenLoggedIn = function(cb) login = cb end
 local function Load(forever)
     ns.Client = { isForever = forever }
@@ -131,12 +135,48 @@ local function Load(forever)
         assert(loadfile(file .. ".lua"))("QUI", ns)
     end
     login()
-    return ns.PartyInterrupts, frames[1], _G.QUI_PartyInterrupts
+    return ns.PartyInterrupts, _G.QUI_PartyInterrupts
 end
-local tracker, events, host = Load(false)
+local tracker, host = Load(false)
+-- Unit events live on one frame per party slot, everything else on a shared
+-- frame. Deliver like the client: a unit event only reaches the frames that
+-- registered its unit. The client also filters a unit it hides from addons.
 local function Fire(event, ...)
-    assert(events.events[event], event)
-    events:OnEvent(event, ...)
+    local unit = ...
+    local listeners = {}
+    for _, frame in ipairs(frames) do
+        local registered = frame.events[event]
+        if registered == true then
+            listeners[#listeners + 1] = frame
+        elseif registered then
+            for _, token in ipairs(registered) do
+                if token == unit or (unit == secret and #listeners == 0) then
+                    listeners[#listeners + 1] = frame
+                    break
+                end
+            end
+        end
+    end
+    assert(#listeners == 1, ("%s reached %d listeners"):format(event, #listeners))
+    listeners[1]:OnEvent(event, ...)
+end
+local function Registered(event)
+    local count = 0
+    for _, frame in ipairs(frames) do if frame.events[event] then count = count + 1 end end
+    return count
+end
+local function Listening()
+    for _, frame in ipairs(frames) do if next(frame.events) then return true end end
+    return false
+end
+-- "player+pet,party1+partypet1,..." for every slot that receives the event.
+local function Slots(event)
+    local out = {}
+    for _, frame in ipairs(frames) do
+        local registered = frame.events[event]
+        if type(registered) == "table" then out[#out + 1] = table.concat(registered, "+") end
+    end
+    return table.concat(out, ",")
 end
 local function Cast(unit, id, cast)
     Fire("UNIT_SPELLCAST_SUCCEEDED", unit, cast or tostring(now), id)
@@ -151,19 +191,24 @@ local function Badge(plate)
         if frame.parent == plate and frame.shown and frame.credit then return frame end
     end
 end
-assert(not host.shown and not ticker and not next(events.events))
+assert(not host.shown and not ticker and not Listening())
 tracker.Preview(true, "settings")
 assert(host.shown and bars[5].shown and not ticker)
 tracker.Preview(false, "settings")
-assert(not host.shown and not next(events.events))
+assert(not host.shown and not Listening())
 db.enabled = true
 ns.Registry:RefreshByCategories({ "trackersTimers" })
 assert(host.shown and host.width == 274 and not ticker)
-assert(#events.events.UNIT_SPELLCAST_SUCCEEDED == 10)
+assert(Slots("UNIT_SPELLCAST_SUCCEEDED")
+    == "player+pet,party1+partypet1,party2+partypet2,party3+partypet3,party4+partypet4")
+for _, event in ipairs({ "UNIT_PET", "UNIT_CONNECTION", "UNIT_NAME_UPDATE", "UNIT_FLAGS",
+    "PLAYER_SPECIALIZATION_CHANGED" }) do
+    assert(Slots(event) == "player,party1,party2,party3,party4", event .. " must follow party members only")
+end
 Check(1, "Self", "Ready")
 Check(2, "Frost", "?")
 Check(3, "Winds", "?")
-assert(not events.events.UNIT_SPELLCAST_SENT and not events.events.UNIT_SPELLCAST_FAILED)
+assert(Registered("UNIT_SPELLCAST_SENT") == 0 and Registered("UNIT_SPELLCAST_FAILED") == 0)
 Cast(secret, secret, secret)
 Cast("party1", 1766)
 Cast("party1", secret, secret)
@@ -378,7 +423,7 @@ tracker.Reset()
 assert(not ticker)
 db.dungeonsOnly, instance = true, false
 tracker.Refresh()
-assert(not host.shown and not events.events.UNIT_SPELLCAST_SUCCEEDED)
+assert(not host.shown and Registered("UNIT_SPELLCAST_SUCCEEDED") == 0 and Registered("UNIT_FLAGS") == 0)
 db.dungeonsOnly = false
 tracker.Refresh()
 raid = true
@@ -392,7 +437,7 @@ Fire("GROUP_ROSTER_UPDATE")
 Cast("party2", 2139)
 db.enabled = false
 tracker.Refresh()
-assert(not host.shown and not ticker and not next(events.events) and not Badge(plates.nameplate1))
+assert(not host.shown and not ticker and not Listening() and not Badge(plates.nameplate1))
 
 -- Nameplates can run alone. Recycled tokens and hidden casts must not
 -- continue to advertise a previously estimated ready time.
@@ -565,8 +610,11 @@ assert(not ticker)
 db.enabled, db.friendlyPlates, db.enemyPlates = true, false, false
 db.showPlayer, db.showUnknown, db.showReady = false, false, false
 people.party2 = { "Sneak", "ROGUE" }
-tracker, events, host = Load(true)
+tracker, host = Load(true)
 assert(not host.shown)
+assert(Slots("UNIT_SPELLCAST_SUCCEEDED")
+    == "party1+partypet1,party2+partypet2,party3+partypet3,party4+partypet4",
+    "a hidden player row must not watch the player")
 Cast("party2", 1769)
 Check(1, "Sneak", "~10")
 Cast("party1", 10414)
