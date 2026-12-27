@@ -9,7 +9,7 @@ frame.GetLeft = function() return left end
 frame.GetBottom = function() return bottom end
 frame.GetWidth = function() return width end
 frame.GetHeight = function() return height end
-local surface = env.ns.UIKit.CreateRoundedSurface(frame, { radius = 6 })
+local surface = env.ns.UIKit.CreateRoundedSurface(frame, { radius = 6, trackPosition = true })
 local secret = Secrets.MakeSecretSentinel()
 local function CheckOffsets(x, y)
     local point = surface.fill.tl.points[#surface.fill.tl.points]
@@ -56,7 +56,7 @@ left, bottom, width, height = secret, secret, secret, secret
 local initialFrame = env.NewFrame('Frame')
 initialFrame.GetLeft, initialFrame.GetBottom = frame.GetLeft, frame.GetBottom
 initialFrame.GetWidth, initialFrame.GetHeight = frame.GetWidth, frame.GetHeight
-local initial = env.ns.UIKit.CreateRoundedSurface(initialFrame, { radius = 6 })
+local initial = env.ns.UIKit.CreateRoundedSurface(initialFrame, { radius = 6, trackPosition = true })
 assert(initial.cornerSize == 6 and initial.fill.tl.shown and initial.border.tl.shown,
     'initial secret geometry must still create visible configured corners and borders')
 initialFrame:Fire('OnUpdate', 0.016)

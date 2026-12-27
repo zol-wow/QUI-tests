@@ -214,24 +214,47 @@ mover.functions.RegisterFrame({
     secureFrame = true,
 })
 
-local function watcherFor(root)
-    -- The secure-frame watcher is the only CreateFrame'd frame with an
-    -- OnUpdate SetScript; match it to its root by creation order.
-    local found = {}
+local function findCoordFrame()
     for _, f in ipairs(watcherFrames) do
-        if f.scripts.OnUpdate then found[#found + 1] = f end
+        if f.scripts.OnUpdate then return f end
     end
-    assert(#found == 2, "expected one watcher per secure-frame panel, got " .. #found)
-    if root == MailFrame then return found[1] end
-    return found[2]
+    return nil
+end
+
+local function watcherFor(root)
+    -- Secure-frame panels attach a child sentinel (OnShow/OnHide) to root,
+    -- driving the single shared coordinator frame only while active.
+    for _, f in ipairs(watcherFrames) do
+        if f.parent == root and f.scripts.OnShow and f.scripts.OnHide then
+            return { root = root, sentinel = f, lastShown = root.shown == true }
+        end
+    end
+    error("expected one child sentinel per secure-frame panel for " .. tostring(root.name))
 end
 
 local mailWatcher = watcherFor(MailFrame)
 local mapWatcher = watcherFor(WorldMapFrame)
 
 local function tick(watcher, n)
+    local curShown = watcher.root.shown == true
+    if curShown ~= watcher.lastShown then
+        watcher.lastShown = curShown
+        if curShown then
+            watcher.sentinel.scripts.OnShow(watcher.sentinel)
+        else
+            watcher.sentinel.scripts.OnHide(watcher.sentinel)
+            if nextFrame then
+                local fn = nextFrame
+                nextFrame = nil
+                fn()
+            end
+        end
+    end
+    local coord = findCoordFrame()
     for _ = 1, (n or 1) do
-        watcher.scripts.OnUpdate(watcher)
+        if coord and coord.scripts.OnUpdate then
+            coord.scripts.OnUpdate(coord, 0.06)
+        end
     end
 end
 

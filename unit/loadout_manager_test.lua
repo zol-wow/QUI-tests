@@ -289,10 +289,11 @@ end
 do
     local s = New()
     s.spec, s.cfg.autoGear, s.cfg.autoTalents = 5, true, true
+    s.cfg.rules["101/none"] = Rule(8)
     s.event("PLAYER_ENTERING_WORLD", true, false)
     s.event("ZONE_CHANGED_NEW_AREA")
     assert(not s.m.Context() and #s.messages == 0, "initial spec is not a selectable specialization")
-    s.spec, s.cfg.rules["101/none"] = 1, Rule(8)
+    s.spec = 1
     s.event("PLAYER_SPECIALIZATION_CHANGED", "player")
     assert(s.equip[1] == 8)
 end

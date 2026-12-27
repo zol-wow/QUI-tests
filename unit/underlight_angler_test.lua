@@ -217,7 +217,7 @@ do
     has(readAll("tools/lint.sh"), "QUI_UnderlightAnglerHelper/", "lint scope")
 
     -- Every string the module shows is reachable by the i18n extractor.
-    local enUS = readAll("core/locale/enUS.lua")
+    local enUS = readAll("core/locale/enUS.lua") .. "\n" .. readAll("core/locale/options/enUS.lua")
     for _, key in ipairs({ "Underlight Angler Helper", "Acquisition checklist", "Artifact Tree",
         "Purchase %s for %s Artifact Power?", "Tips for alts" }) do
         has(enUS, ("%q"):format(key), "enUS base carries the module's strings")
