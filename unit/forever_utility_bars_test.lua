@@ -148,6 +148,7 @@ local function run(showKeyring)
             CreateStateTable = function() local states = {}; return states, function(f) states[f] = states[f] or {}; return states[f] end end },
         SafeCallMethod = function(_, object, key, ...) return pcall(object[key], object, ...) end,
     }
+    local queue = dofile("tools/_combat_queue.lua")(ns, { env = world, createFrame = false })
     for _, name in ipairs({ "env", "", "helpers", "builder", "layout", "native" }) do
         load("QUI_ActionBars/actionbars/actionbars" .. (name == "" and "" or "_" .. name) .. ".lua", ns)
     end
@@ -212,12 +213,8 @@ local function run(showKeyring)
     world.MicroMenu:Layout()
     assert(world.SpellbookMicroButton:GetParent() == world.MicroMenu, "micro reparent waits for combat")
     combat = false
-    local regen = ns.Addon.events.PLAYER_REGEN_ENABLED
-    assert(type(regen) == "function", "micro recovery must register regen callback")
-    regen()
-    if owned._microLayoutFrame and owned._microLayoutFrame.scripts.OnEvent then
-        owned._microLayoutFrame.scripts.OnEvent(owned._microLayoutFrame, "PLAYER_REGEN_ENABLED")
-    end
+    assert(queue.events.PLAYER_REGEN_ENABLED, "micro recovery must wait for combat end")
+    queue.CombatEnd()
     assert(world.SpellbookMicroButton:GetParent() == micro, "regen callback reclaims native micro parent")
     world.CharacterBag0Slot.parent = world.BagsBar
     world.BagsBar:Layout()

@@ -70,9 +70,15 @@ local function newSession()
         state.visible = nil
     end
     state.fire = function(event, ...)
+        if event == "PLAYER_REGEN_ENABLED" then
+            state.queue.CombatEnd()
+            state.queue.FlushDeferred()
+            return
+        end
         if state.events[event] then state.handler(frame, event, ...) end
     end
     local ns = {}
+    state.queue = dofile("tools/_combat_queue.lua")(ns, { createFrame = false })
     loadChunk("QUI_CDM/cdm/cdm_editmode_policy.lua", "cdm_editmode_policy.lua")("QUI", ns)
     return state
 end
@@ -161,17 +167,17 @@ do
     s.fire("PLAYER_ENTERING_WORLD")
     s.loaded, s.combat = true, true
     s.fire("VARIABLES_LOADED")
-    assert(#s.shown == 0 and s.events.PLAYER_REGEN_ENABLED, "readiness in combat must defer the warning")
+    assert(#s.shown == 0 and s.queue.events.PLAYER_REGEN_ENABLED, "readiness in combat must defer the warning")
     s.combat = false
     s.fire("PLAYER_REGEN_ENABLED")
-    assert(#s.shown == 1 and not s.events.PLAYER_REGEN_ENABLED, "combat end must finish the deferred initial check")
+    assert(#s.shown == 1 and not s.queue.events.PLAYER_REGEN_ENABLED, "combat end must finish the deferred initial check")
 end
 
 do
     local s = newSession()
     s.enabled, s.combat = false, true
     s.fire("PLAYER_ENTERING_WORLD")
-    assert(#s.shown == 0 and s.events.PLAYER_REGEN_ENABLED, "combat login must still defer the initial warning")
+    assert(#s.shown == 0 and s.queue.events.PLAYER_REGEN_ENABLED, "combat login must still defer the initial warning")
     s.enabled, s.combat = true, false
     s.fire("PLAYER_REGEN_ENABLED")
     assert(#s.shown == 0, "deferred login must read the setting at combat end")
@@ -183,7 +189,7 @@ do
     s.fire("PLAYER_ENTERING_WORLD")
     s.enabled, s.combat = true, true
     s.fire("CVAR_UPDATE", "cooldownViewerEnabled", "1")
-    assert(#s.hidden == 0 and s.events.PLAYER_REGEN_ENABLED, "CVar cleanup in combat must defer popup changes")
+    assert(#s.hidden == 0 and s.queue.events.PLAYER_REGEN_ENABLED, "CVar cleanup in combat must defer popup changes")
     s.combat = false
     s.fire("PLAYER_REGEN_ENABLED")
     assert(#s.hidden == 1 and s.visible == nil, "combat end must clear the outdated disabled warning")

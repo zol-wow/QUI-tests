@@ -99,6 +99,7 @@ local function newClient(code, chunkName)
         CreateFrame = function()
             return {
                 RegisterEvent = function(_, event) client.combatEvent = event end,
+                UnregisterEvent = function() client.combatEvent = nil end,
                 SetScript = function(_, _, fn) client.onCombatEnd = fn end,
             }
         end,
@@ -112,6 +113,7 @@ local function newClient(code, chunkName)
 
     client.install = assert(loadChunk(code, chunkName))
     setfenv(client.install, env)
+    dofile("tools/_combat_queue.lua")(ns, { env = env })
     return client
 end
 

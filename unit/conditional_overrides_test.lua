@@ -38,11 +38,17 @@ local function Install(forever)
             SetScript = function(_, script, fn) assert(script == "OnEvent"); listener = fn end,
         }
     end
+    local queue = dofile("tools/_combat_queue.lua")(ns, { createFrame = false })
     function core:RegisterPostInitialize(callback) callback(self) end
     assert(loadfile("core/settings/conditional_overrides.lua"))("QUI", ns)
     return ns.Settings.Overrides, function(event)
-        assert(events[event], event)
-        listener(nil, event)
+        if event == "PLAYER_REGEN_ENABLED" then
+            queue.CombatEnd()
+            queue.FlushDeferred()
+        else
+            assert(events[event], event)
+            listener(nil, event)
+        end
         Drain()
     end
 end

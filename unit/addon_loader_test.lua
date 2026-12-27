@@ -58,11 +58,12 @@ local function newEnv()
 end
 
 local function loadLoader(ns)
+    local queue = dofile("tools/_combat_queue.lua")(ns)
     local manifest = assert(loadfile("core/addon_manifest.lua"))("QUI", ns)
     assert(type(manifest) == "table" and #manifest > 0, "manifest returns entries")
     assert(loadfile("core/addon_loader.lua"))("QUI", ns)
     assert(ns.AddonLoader, "ns.AddonLoader set")
-    return ns.AddonLoader
+    return ns.AddonLoader, queue
 end
 
 local function loadsOf(calls)
@@ -320,7 +321,7 @@ end
 do
     local ns, calls, state, getLastFrame = newEnv()
     state.loaded.Blizzard_ArtifactUI = true
-    local loader = loadLoader(ns)
+    local loader, queue = loadLoader(ns)
     loader.GetProfile = allOnProfile
 
     -- Enter simulated combat before the stagger starts.
@@ -339,6 +340,8 @@ do
     -- the remaining chain drains immediately.
     _G.InCombatLockdown = function() return false end
     frame:FireEvent("PLAYER_REGEN_ENABLED")
+    assertLoads(calls, "", "the frame that ends combat must not load addons")
+    queue.FlushDeferred()
 
     -- The 4 LOD folders must now be loaded in manifest order.
     assertLoads(calls, ALL_LOD, "all lod folders load after regen, in manifest order")
@@ -352,7 +355,7 @@ end
 do
     local ns, calls, state, getLastFrame = newEnv()
     state.loaded.Blizzard_ArtifactUI = true
-    local loader = loadLoader(ns)
+    local loader, queue = loadLoader(ns)
     local profile = allOnProfile()
     loader.GetProfile = function() return profile end
     _G.InCombatLockdown = function() return true end
@@ -361,6 +364,7 @@ do
     state.enabled.QUI_UnderlightAnglerHelper = false
     _G.InCombatLockdown = function() return false end
     getLastFrame():FireEvent("PLAYER_REGEN_ENABLED")
+    queue.FlushDeferred()
     assertLoads(calls, "QUI_DamageMeter,QUI_Reminders", "4b: queued folders are revalidated before loading")
 end
 
@@ -371,7 +375,7 @@ do
     -- In-combat path: no "load:" call, returns "reload"
     do
         local ns, calls, state, getLastFrame = newEnv()
-        local loader = loadLoader(ns)
+        local loader, queue = loadLoader(ns)
         loader.GetProfile = allOnProfile
         state.enabled.QUI_DamageMeter = false
         _G.InCombatLockdown = function() return true end
@@ -386,6 +390,7 @@ do
         -- The load is queued rather than dropped: it lands when combat ends.
         _G.InCombatLockdown = function() return false end
         getLastFrame():FireEvent("PLAYER_REGEN_ENABLED")
+        queue.FlushDeferred()
         assertLoads(calls, "QUI_DamageMeter", "in-combat LOD enable loads after combat")
     end
 
@@ -444,7 +449,7 @@ do
     -- 6c) Combat-deferred stagger: anchoring fires after regen drain (loads happened post-combat).
     do
         local ns, calls, state, getLastFrame = newEnv()
-        local loader = loadLoader(ns)
+        local loader, queue = loadLoader(ns)
         loader.GetProfile = function() return {} end
         local anchorCalls = {}
         ns.QUI_Anchoring = {
@@ -459,6 +464,7 @@ do
         _G.InCombatLockdown = function() return false end
         local frame = getLastFrame()
         frame:FireEvent("PLAYER_REGEN_ENABLED")
+        queue.FlushDeferred()
         -- Now anchoring must have fired.
         assert(#anchorCalls == 2, "anchoring called after combat drain, got " .. #anchorCalls)
         assert(anchorCalls[1] == "register", "register after combat drain")
@@ -520,13 +526,14 @@ do
     do
         local ns, calls, state, getLastFrame = newEnv()
         state.loaded.Blizzard_ArtifactUI = true
-        local loader = loadLoader(ns)
+        local loader, queue = loadLoader(ns)
         loader.GetProfile = allOnProfile
         _G.InCombatLockdown = function() return true end
         loader:LoadEnabledLODModulesEager()
         assertLoads(calls, "", "7b: the eager pass must not load in combat")
         _G.InCombatLockdown = function() return false end
         getLastFrame():FireEvent("PLAYER_REGEN_ENABLED")
+        queue.FlushDeferred()
         assertLoads(calls, ALL_LOD, "7b: the deferred eager pass loads after combat")
     end
 

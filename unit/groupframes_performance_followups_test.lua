@@ -42,7 +42,7 @@ assert(roster:find("RefreshRuntimeState()", 1, true), "targeted roster handling 
 
 local clickcast = read("QUI_GroupFrames/groupframes/groupframes_clickcast.lua")
 local clickcastRosterStart = assert(clickcast:find('elseif event == "GROUP_ROSTER_UPDATE" then', 1, true))
-local clickcastRosterEnd = assert(clickcast:find('elseif event == "PLAYER_REGEN_ENABLED" then', clickcastRosterStart, true))
+local clickcastRosterEnd = assert(clickcast:find("\nend)", clickcastRosterStart, true))
 local clickcastRoster = clickcast:sub(clickcastRosterStart, clickcastRosterEnd)
 assert(clickcastRoster:find("RegisterAllFrames()", 1, true),
     "click-cast roster handling should register new group frames")

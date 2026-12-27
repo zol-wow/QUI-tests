@@ -5,7 +5,9 @@ local first = assert(source:find("local pendingPlayerSpellsStyles", 1, true)
     or source:find("local function GetSpellBookFrame(", 1, true))
 local last = assert(source:find("local function SkinSpellRows(", first, true))
 local chunk = assert(loadstring(source:sub(first, last - 1) .. "\nreturn StyleSpellBookControls"))
-setfenv(chunk, setmetatable({ SkinBase = env.SkinBase, IsSettingEnabled = function() return true end }, { __index = _G }))
+local ns = {}
+local queue = dofile("tools/_combat_queue.lua")(ns, { createFrame = false })
+setfenv(chunk, setmetatable({ ns = ns, SkinBase = env.SkinBase, IsSettingEnabled = function() return true end }, { __index = _G }))
 local apply = chunk()
 local root = env.NewFrame("Frame")
 local book = env.NewFrame("Frame", nil, root)
@@ -133,18 +135,13 @@ assert(rotation:GetWidth()>=naturalWidth+49, "unprotected frame geometry must re
 protected=true
 naturalWidth=260
 rotation:UpdateDisplay()
-local combatEvent
-for _, widget in ipairs(env.frames) do
-    if widget:GetScript("OnEvent") then
-        assert(not combatEvent, "combat styling must coalesce into one event listener")
-        combatEvent = widget
-    end
-end
-assert(combatEvent, "combat changes must queue a catch-up repaint")
-combatEvent:GetScript("OnEvent")(combatEvent, "PLAYER_REGEN_ENABLED")
+assert(queue.events.PLAYER_REGEN_ENABLED, "combat changes must queue a catch-up repaint")
+queue.CombatEnd()
 assert(rotation.Label:GetText()=="Single-Button Assistant", "combat event must retain already refreshed visual skin")
 combat=false
-combatEvent:GetScript("OnEvent")(combatEvent, "PLAYER_REGEN_ENABLED")
+queue.CombatEnd()
+assert(rotation:GetWidth()<naturalWidth+49, "header geometry waits for a frame after combat")
+queue.FlushDeferred()
 assert(rotation.Label:GetText()=="Single-Button Assistant" and rotation:GetWidth()>=naturalWidth+49,
     "native combat updates must regain the skinned caption and width after combat")
 assert(rotation.Button:GetScript("OnClick")==nativeClick, "combat deferral must preserve secure spell action")

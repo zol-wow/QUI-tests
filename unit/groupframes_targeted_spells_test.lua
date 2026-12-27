@@ -80,6 +80,7 @@ local env = setmetatable({
     UnitChannelInfo = noop,
 }, { __index = _G })
 env._G = env
+dofile("tools/_combat_queue.lua")(ns, { env = env, createFrame = false })
 for _, path in ipairs({
     "core/safecall.lua",
     "core/incoming_casts.lua",

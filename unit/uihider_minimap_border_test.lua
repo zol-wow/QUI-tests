@@ -50,6 +50,7 @@ zone.OnButtonStateChanged = env.MinimapZoneTextButtonMixin.OnButtonStateChanged
 zone:OnButtonStateChanged()
 env.MinimapCluster = { ZoneTextButton = zone }
 local click = zone.click
+dofile("tools/_combat_queue.lua")(ns, { env = env })
 setfenv(assert(loadfile(arg[1] or "modules/ui/uihider.lua")), env)("QUI", ns)
 for _, callback in ipairs(callbacks) do callback() end
 assert(enter and exit)

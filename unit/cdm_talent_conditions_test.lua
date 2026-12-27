@@ -90,6 +90,7 @@ ns = {
 }
 dofile("tests/helpers/load_cdm_spelldata_runtime.lua")(ns)
 assert(loadfile("core/safecall.lua"))("QUI", ns)
+local queue = dofile("tools/_combat_queue.lua")(ns)
 local function Load(name)
     assert(loadfile("QUI_CDM/cdm/" .. name .. ".lua"))("QUI", ns)
 end
@@ -155,7 +156,7 @@ end
 State(false)
 assert(sounds[1] == "Bell" and voices[1] == "Used")
 combat = false
-Fire("PLAYER_REGEN_ENABLED")
+queue.CombatEnd()
 assert(#timers == 0)
 State(true)
 for _ = 1, 100 do State(true) end
@@ -224,7 +225,7 @@ assert(not data:SetTalentConditions("essential", 2, entry, {}))
 assert(not rules.Matches(entry.talentConditions))
 assert(#timers == 0 and scans == 2 and #list == 2)
 combat = false
-Fire("PLAYER_REGEN_ENABLED")
+queue.CombatEnd()
 Drain()
 assert(scans == 3 and #list == 3 and #_G.QUI_GetCDMPreviewEntries("custom", custom) == 0)
 assert(runtime:RefreshContainer("essential") == 3 and runtime:GetEntryForFrame(native[200]))
@@ -317,7 +318,7 @@ Fire("PLAYER_TALENT_UPDATE")
 assert(rules.AllowsAlert(reloaded[2]) and #data:BuildSpellListFromOwned("essential") == 3)
 assert(#timers == 0 and scans == before + 1)
 combat = false
-Fire("PLAYER_REGEN_ENABLED")
+queue.CombatEnd()
 Drain()
 assert(#list == 2 and scans == before + 2 and not rules.AllowsAlert(reloaded[2]))
 
@@ -331,7 +332,7 @@ ns._inInitSafeWindow = true
 assert(#data:BuildSpellListFromOwned("essential") == 2)
 ns._inInitSafeWindow = nil
 combat, config, nodes[1].activeEntry.entryID = false, 2, 11
-Fire("PLAYER_REGEN_ENABLED")
+queue.CombatEnd()
 Drain()
 assert(#list == 3)
 

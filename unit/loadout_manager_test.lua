@@ -113,10 +113,16 @@ local function New(forever)
     end
     s.load("core/utils.lua")
     s.load("core/safecall.lua")
+    s.queue = dofile("tools/_combat_queue.lua")(ns, { env = env, createFrame = false })
     s.load("modules/qol/loadouts.lua", true)
     s.load("modules/qol/loadout_switching.lua", true)
     s.env, s.ns, s.m = env, ns, ns.Loadouts
     function s.fire(event, ...)
+        if event == "PLAYER_REGEN_ENABLED" then
+            s.queue.CombatEnd()
+            s.queue.FlushDeferred()
+            return
+        end
         assert(events[event], "missing event " .. event)
         s.frame:event(event, ...)
     end
@@ -138,6 +144,7 @@ local function New(forever)
     function s.status(text, pending)
         local message, busy = s.m.Status()
         assert(message and message:find(text, 1, true) and busy == pending, tostring(message))
+        assert(not pending or s.queue.events.PLAYER_REGEN_ENABLED, "outstanding work must retry when combat ends")
     end
     return s
 end

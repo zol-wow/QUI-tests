@@ -92,6 +92,7 @@ local ns = {
 }
 dofile("tests/helpers/load_cdm_spelldata_runtime.lua")(ns)
 assert(loadfile("core/safecall.lua"))("QUI", ns)
+local queue = dofile("tools/_combat_queue.lua")(ns, { createFrame = false })
 for _, file in ipairs({ "cdm_talent_conditions", "cdm_spelldata", "settings/composer" }) do
     assert(loadfile("QUI_CDM/cdm/" .. file .. ".lua"))("QUI", ns)
 end
@@ -120,9 +121,10 @@ assert(not other.talentConditions)
 combat, selected = true, 1
 events:OnEvent("TRAIT_SUB_TREE_CHANGED", 31)
 Drain()
-assert(scans == 2)
+assert(scans == 2 and queue.events.PLAYER_REGEN_ENABLED)
 combat = false
-events:OnEvent("PLAYER_REGEN_ENABLED")
+queue.CombatEnd()
+assert(not queue.Ticking(), "the combat-end frame must invalidate the talents")
 Drain()
 assert(scans == 3 and row.label.green == 1 and panel.status.text == "Talent conditions met.")
 -- A click can beat the coalesced refresh. A removed option is no longer

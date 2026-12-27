@@ -241,6 +241,7 @@ local function run(prefix)
         end,
     }
     ns.Addon = { AuraSkin = ns.AuraSkin }
+    dofile("tools/_combat_queue.lua")(ns, { env = env })
     local function load(file) setfenv(assert(loadfile(file)), env)("QUI", ns) end
     for _, name in ipairs({ "aura_events", "aura_elements", "aura_glue", "aura_slots", "aura_surface" }) do
         load("core/" .. name .. ".lua")

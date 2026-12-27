@@ -110,6 +110,7 @@ ns.QUI.Chat.Scrollbar = { SetShown = function() end }
 local suppressActive = true
 ns.QUI.Chat.BlizzardSuppress = { IsActive = function() return suppressActive end }
 
+local queue = dofile("tools/_combat_queue.lua")(ns)
 assert(loadfile("QUI_Chat/chat/combat_log_tab.lua"))("QUI", ns)
 local CL = ns.QUI.Chat.CombatLogTab
 
@@ -202,11 +203,11 @@ assert(driver._executed == 1,
     "secure cycle must NOT run in combat (restricted handles reject unprotected frames)")
 
 -- The deferred cycle is armed for regen...
-local waiter = FindFrame(function(f) return f._events.PLAYER_REGEN_ENABLED end)
+local waiter = queue.events.PLAYER_REGEN_ENABLED
 assert(waiter, "a regen waiter is registered for the deferred filter cycle")
 -- ...and fires it once combat drops.
 inCombat = false
-waiter.scripts.OnEvent(waiter)
+queue.CombatEnd()
 assert(driver._executed == 2, "filter cycle re-fired at PLAYER_REGEN_ENABLED")
 assert(_G.ChatFrame2._shown == true, "ChatFrame2 shown after the regen cycle")
 
@@ -219,9 +220,9 @@ assert(_G.ChatFrame2:GetParent() == CL.GetParkParent(),
     "in-combat deactivate parks ChatFrame2 (unprotected reparent is lockdown-legal)")
 assert(smf._shown == true, "SMF restored by the in-combat deactivate")
 inCombat = false
-waiter = FindFrame(function(f) return f._events.PLAYER_REGEN_ENABLED end)
+waiter = queue.events.PLAYER_REGEN_ENABLED
 assert(waiter, "regen waiter re-armed by the second in-combat activate")
-waiter.scripts.OnEvent(waiter)
+queue.CombatEnd()
 assert(driver._executed == 3, "regen cycle runs even while the tab is parked")
 
 -- Takeover torn down before combat drops: the regen waiter must SKIP (cycling
@@ -230,9 +231,9 @@ inCombat = true
 CL.Activate(1)
 suppressActive = false
 inCombat = false
-waiter = FindFrame(function(f) return f._events.PLAYER_REGEN_ENABLED end)
+waiter = queue.events.PLAYER_REGEN_ENABLED
 assert(waiter, "regen waiter armed by the third in-combat activate")
-waiter.scripts.OnEvent(waiter)
+queue.CombatEnd()
 assert(driver._executed == 3, "regen cycle skipped after takeover teardown")
 suppressActive = true
 CL.Deactivate(1)
@@ -261,14 +262,15 @@ assert(_G.ChatFrame2._shown == true,
     "hidden ChatFrame2 shown insecurely mid-combat (never blank)")
 assert(driver._executed == 4, "secure cycle still deferred while locked")
 inCombat = false
-waiter = FindFrame(function(f) return f._events.PLAYER_REGEN_ENABLED end)
+waiter = queue.events.PLAYER_REGEN_ENABLED
 assert(waiter, "regen waiter armed by the hidden-fallback activate")
-waiter.scripts.OnEvent(waiter)
+queue.CombatEnd()
 assert(driver._executed == 5, "secure re-apply heals the insecure show at regen")
 CL.Deactivate(1)
 
 ns.Client = { restrictedExecutionUnavailable = true }
 createdFrames = {}
+dofile("tools/_combat_queue.lua")(ns)
 assert(loadfile("QUI_Chat/chat/combat_log_tab.lua"))("QUI", ns)
 CL = ns.QUI.Chat.CombatLogTab
 _G.ChatFrame2:Hide()

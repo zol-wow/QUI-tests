@@ -4,14 +4,17 @@ local source = file:read("*a")
 file:close()
 local start = source:find("-- <<< QUI_TEST_EXTRACT scenario_stage_spacing", 1, true)
     or assert(source:find("local SCENARIO_STAGE_TEXTURE_KEYS", 1, true))
-local finish = assert(source:find("local protectedLayoutEventFrame", start, true))
+local finish = assert(source:find("-- QUI owns its panel appearance", start, true))
+local queueStart = assert(source:find("local pendingBackdropUpdate = false", 1, true))
+local queueFinish = assert(source:find("local function RunAfterFirstFrame(", queueStart, true))
 local refreshStart = assert(source:find("RefreshTrackerContent = function()", finish, true))
 local refreshFinish = assert(source:find("local RefreshObjectiveTracker", refreshStart, true))
-local code = source:sub(start, finish - 1) .. source:sub(refreshStart, refreshFinish - 1)
+local code = source:sub(queueStart, queueFinish - 1) .. source:sub(start, finish - 1) .. source:sub(refreshStart, refreshFinish - 1)
     .. "\nreturn RefreshTrackerContent, DeferObjectiveTrackerPostLayoutUpdate"
 local failures = {}
 
 local function run(path, combat)
+    local ns, layouts = {}, 0
     local attempts, data, timers = {}, {}, {}
     local stageFrame = env.NewFrame("Frame")
     stageFrame:SetSize(201, 83)
@@ -49,8 +52,7 @@ local function run(path, combat)
         end,
     })
     local sandbox = setmetatable({
-        _G = { ScenarioObjectiveTracker = scenario }, ns = {}, trackerModules = {},
-        pendingBackdropUpdate = false,
+        _G = { ScenarioObjectiveTracker = scenario }, ns = ns, trackerModules = {},
         GetSettings = function() return { skinObjectiveTracker = true, objectiveTrackerTitleColor = { 1, 1, 1, 1 } } end,
         GetFontPath = function() return "QUIFont.ttf" end,
         GetFontFlags = function() return "" end,
@@ -65,7 +67,7 @@ local function run(path, combat)
         },
         InCombatLockdown = function() return combat end,
         IsScenarioActive = function() return true end,
-        RestoreBlizzardTrackerHeight = function() return true end,
+        RestoreBlizzardTrackerHeight = function() layouts = layouts + 1; return true end,
         RestoreBlizzardTrackerWidths = function() return true end,
         ApplyFontStyles = function() end,
         StyleScenarioHeaderWidgets = function() end,
@@ -75,6 +77,7 @@ local function run(path, combat)
         StyleExistingProgressBars = function() end,
         C_Timer = { After = function(_, callback) timers[#timers + 1] = callback end },
     }, { __index = _G })
+    local queue = dofile("tools/_combat_queue.lua")(ns, { env = sandbox, createFrame = false })
     local chunk = assert(loadstring(code))
     setfenv(chunk, sandbox)
     local refresh, defer = chunk()
@@ -84,6 +87,15 @@ local function run(path, combat)
         defer()
         assert(#timers == 1, "post-layout updates must stay deferred and coalesced")
         timers[1]()
+        local pending = ns.CombatQueue.IsPending("ObjectiveTracker.Layout")
+        assert(pending == combat and layouts == (combat and 0 or 1), "tracker dimensions must wait for combat to end")
+        if combat then
+            combat = false
+            queue.CombatEnd()
+            assert(layouts == 1 and not queue.Ticking(), "the frame that ends combat must apply the dimensions")
+            assert(#timers == 2, "one repaint must follow the dimensions")
+            timers[2]()
+        end
     end
     for _, key in ipairs({ "scenario.lineSpacing", "stage.height", "MarkDirty" }) do
         assert(not attempts[key], path .. " must not write native scenario state: " .. key)

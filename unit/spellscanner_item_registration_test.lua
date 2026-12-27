@@ -145,6 +145,7 @@ local ns = {
     },
 }
 
+dofile("tools/_combat_queue.lua")(ns)
 assert(loadfile("modules/trackers/spellscanner.lua"))("QUI", ns)
 
 local scanner = assert(QUI.SpellScanner, "SpellScanner should be exported")

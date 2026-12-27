@@ -170,6 +170,7 @@ local ns = {
     },
 }
 
+dofile("tools/_combat_queue.lua")(ns)
 assert(loadfile("QUI_ActionBars/actionbars/totems.lua"))("QUI", ns)
 
 local TotemBar = assert(ns.QUI_TotemBar, "totem bar module should export QUI_TotemBar")

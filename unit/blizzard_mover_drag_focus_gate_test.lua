@@ -174,6 +174,7 @@ local ns = {
 	SafeCallMethodIfPresent = function(_policy, obj, name, ...) if obj == nil then return nil end local okP, m = pcall(function() return obj[name] end) if not okP then return false end if m == nil then return nil end return pcall(m, obj, ...) end,
 }
 
+dofile("tools/_combat_queue.lua")(ns)
 assert(loadfile("modules/qol/blizzard_mover.lua"))("QUI", ns)
 local mover = assert(ns.QUI_BlizzardMover, "mover module should load")
 mover.functions.InitDB()

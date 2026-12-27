@@ -168,6 +168,7 @@ local ns = {
     Registry = { Register = noop },
 }
 
+dofile("tools/_combat_queue.lua")(ns)
 assert(loadfile("QUI_ActionBars/actionbars/raidmarkers.lua"))("QUI_ActionBars", ns)
 print = realPrint
 
@@ -267,6 +268,7 @@ for _, frame in ipairs(createdFrames) do
 end
 assert(initFrame, "init frame should watch PLAYER_REGEN_ENABLED")
 initFrame.scripts.OnEvent(initFrame, "PLAYER_REGEN_ENABLED")
+assert(not ns.CombatQueue.HasPending(), "the frame that ends combat must reconcile the bar")
 assert(Bar.worldRow[1].alpha == 0 and Bar.buttons[1].alpha == 1,
     "post-combat reconcile settles row visibility")
 

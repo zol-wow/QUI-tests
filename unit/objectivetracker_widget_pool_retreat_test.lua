@@ -207,30 +207,46 @@ assert(owner.width == 240 and quest.width == 240,
 local safeLayoutBlock = assert(src:match(
     "local scenarioDimensionsRestored = false(.-)local function EnforceSize%(%)"),
     "safe layout transition block must exist")
+local layoutQueueBlock = assert(src:match(
+    "local pendingBackdropUpdate = false(.-)local function RunAfterFirstFrame%("),
+    "layout queue block must exist")
+local layoutTaskBlock = assert(src:match(
+    "\n(ApplyProtectedLayoutUpdate = function%(%).-\nend\n)"),
+    "queued layout task must exist")
 local safeLayoutChunk = table.concat({
+    "local ns, InCombatLockdown, IsScenarioActive, RestoreBlizzardTrackerHeight, " ..
+        "RestoreBlizzardTrackerWidths, ApplyTrackerMaxHeight, ApplyMaxWidth, " ..
+        "GetSettings, ScheduleBackdropUpdate = ...",
+    layoutQueueBlock,
     "local scenarioDimensionsRestored = false",
-    "local pendingProtectedLayoutUpdate = false",
-    "local InCombatLockdown, IsScenarioActive, RestoreBlizzardTrackerHeight, " ..
-        "RestoreBlizzardTrackerWidths, ApplyTrackerMaxHeight, ApplyMaxWidth = ...",
     safeLayoutBlock,
-    "return ApplyLayoutSettingsSafely, function() return pendingProtectedLayoutUpdate end",
+    layoutTaskBlock,
+    "return ApplyLayoutSettingsSafely",
 }, "\n")
 local inCombat = true
 local scenarioRunning = true
-local heightRestores, widthRestores, heightApplies, widthApplies = 0, 0, 0, 0
-local applyLayoutSafely, hasPendingLayout = assert(loadstring(
+local heightRestores, widthRestores, heightApplies, widthApplies, repaints = 0, 0, 0, 0, 0
+local layoutNS = {}
+local layoutQueue = dofile("tools/_combat_queue.lua")(layoutNS, {
+    env = setmetatable({ InCombatLockdown = function() return inCombat end }, { __index = _G }), createFrame = false })
+local applyLayoutSafely = assert(loadstring(
     safeLayoutChunk, "safe_tracker_layout"))(
+    layoutNS,
     function() return inCombat end,
     function() return scenarioRunning end,
     function() heightRestores = heightRestores + 1; return true end,
     function() widthRestores = widthRestores + 1; return true end,
     function() heightApplies = heightApplies + 1; return true end,
-    function() widthApplies = widthApplies + 1; return true end)
+    function() widthApplies = widthApplies + 1; return true end,
+    function() return { skinObjectiveTracker = true } end,
+    function() repaints = repaints + 1 end)
 applyLayoutSafely({})
-assert(hasPendingLayout() and heightRestores == 0 and widthRestores == 0,
+assert(layoutNS.CombatQueue.IsPending("ObjectiveTracker.Layout") and heightRestores == 0 and widthRestores == 0,
     "Scenario dimensions must not be restored until combat ends")
 inCombat = false
-applyLayoutSafely({})
+layoutQueue.CombatEnd()
+assert(heightRestores == 1 and widthRestores == 1 and repaints == 1 and not layoutQueue.Ticking(),
+    "the frame that ends combat must restore Scenario dimensions")
 applyLayoutSafely({})
 assert(heightRestores == 1 and widthRestores == 1,
     "Scenario dimensions must be restored exactly once after combat")
@@ -290,7 +306,6 @@ local secretShown = {}
 
 local function newSuppressionHarness(initialShown, secret)
     local combat = false
-    local deferred
     local trackerFrame = {
         shown = initialShown,
         displayable = true,
@@ -311,18 +326,16 @@ local function newSuppressionHarness(initialShown, secret)
         self.shown = true
         self.showCalls = self.showCalls + 1
     end
-    local suppress = suppressionFactory({
+    local suppressNS = {
         Helpers = { IsSecretValue = function(value) return value == secretShown end },
-    }, trackerFrame, function() return combat end, function()
-        deferred = { registered = false }
-        function deferred:SetScript(_, callback) self.callback = callback end
-        function deferred:RegisterEvent() self.registered = true end
-        function deferred:UnregisterEvent() self.registered = false end
-        return deferred
-    end)
+    }
+    local inCombat = function() return combat end
+    local queue = dofile("tools/_combat_queue.lua")(suppressNS, {
+        env = setmetatable({ InCombatLockdown = inCombat }, { __index = _G }), createFrame = false })
+    local suppress = suppressionFactory(suppressNS, trackerFrame, inCombat)
     return trackerFrame, suppress, function(value) combat = value end, function()
-        assert(deferred and deferred.registered, "a suppression action must be deferred")
-        deferred.callback(deferred)
+        assert(queue.events.PLAYER_REGEN_ENABLED, "a suppression action must be deferred")
+        queue.CombatEnd()
     end
 end
 

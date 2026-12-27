@@ -43,7 +43,7 @@ for _, forever in ipairs({ false, true }) do
                 IsSkinningHandlingBackground = function() return skinOn end,
                 InCombatLockdown = function() return true end,
             }, { __index = _G })
-            local loader = assert(loadstring(slice("local function AnchorCharacterFrameBottomTabs(", "local charCombatFrame")
+            local loader = assert(loadstring(slice("local function AnchorCharacterFrameBottomTabs(", "local function RefreshStatsAfterCombat")
                 .. helpers .. onShow .. hooks))
             setfenv(loader, world)
             loader()

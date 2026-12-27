@@ -53,6 +53,7 @@ local function makeFrame(name, parent, protected)
     function frame:Hide() canMutate(self); self.shown = false end
     function frame:IsShown() return self.shown or false end
     function frame:RegisterEvent() end
+    function frame:UnregisterEvent() end
     function frame:SetScript(event, callback) self.scripts[event] = callback end
     function frame:HookScript(event, callback)
         local previous = self.scripts[event]
