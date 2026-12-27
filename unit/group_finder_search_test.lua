@@ -13,7 +13,7 @@ for _, forever in ipairs({true, false}) do
     for _, entry in ipairs(gui.StaticSettingsRegistry) do
         if entry.featureId == "groupFinder" then
             local binding = assert(entry.widgetDescriptor)
-            assert(entry.tileId == "qol" and entry.subPageIndex == 15)
+            assert(entry.tileId == "qol" and entry.subPageIndex == 16)
             assert(binding.dbPath == "profile.general.groupFinder")
             assert(not found[binding.dbKey])
             found[binding.dbKey] = true
@@ -30,8 +30,8 @@ for _, forever in ipairs({true, false}) do
     ns.QUI_Options.RegisterFeatureTile = function(_, tile) config = tile end
     ns.QUI_QoLTile.Register({})
     ns.QUI_Options.RegisterFeatureTile = original
-    local page = assert(config.subPages[15])
-    assert(page.featureId == "groupFinder" and page.searchContext.subTabIndex == 17)
+    local page = assert(config.subPages[16])
+    assert(page.featureId == "groupFinder" and page.searchContext.subTabIndex == 18)
     if forever then
         assert(#page.searchSections == 2 and page.searchSections[2] == "Group Filters")
     else

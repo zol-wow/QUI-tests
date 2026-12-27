@@ -120,6 +120,7 @@ return {
     "modules/qol/death_alert.lua::4",
     "modules/qol/focus_marker.lua::2",
     "modules/qol/gem_picker.lua::1",
+    "modules/qol/group_finder_data.lua::8",
     "modules/qol/healer_mana.lua::4",
     "modules/qol/merchant_pets.lua::3",
     "modules/qol/qol.lua::2",

@@ -693,7 +693,9 @@ do
         local layout = { orientation = "HORIZONTAL", growDirection = "LEFT", groupGrowDirection = "UP",
             sortByRole = true, sortMethod = "INDEX" }
         db.profile.quiGroupFrames[mode] = { layout = layout }
-        ns.QUI_GroupFramesSettingsSchema.RenderLayoutTab(CreateFrame("Frame", nil, frame), mode)
+        local host = CreateFrame("Frame", nil, frame)
+        ns.QUI_GroupFramesSettingsSurface.BindHistory({ row = host, dropdown = { SetValue = noop } })
+        ns.QUI_GroupFramesSettingsSchema.RenderLayoutTab(host, mode)
         bound(layout, "orientation"):SetValue("VERTICAL")
         assert(layout.growDirection == "DOWN" and layout.groupGrowDirection == "RIGHT")
         previewMode = nil
@@ -726,6 +728,8 @@ do
             redo()
             assert(spotlight.growDirection == "DOWN")
         end
+        host:Hide()
+        host:Fire("OnHide")
     end
     _G.QUI_RefreshGroupFramePreview = nil
 end
