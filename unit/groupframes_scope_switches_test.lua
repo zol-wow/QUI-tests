@@ -98,6 +98,7 @@ local function setup(groupBy, forever)
     end
     ns.SafeCall = function(_, fn, ...) return true, fn(...) end
     ns.SafeCallMethod, ns.SafeCallMethodIfPresent = call, call
+    h.combatQueue = dofile("tools/_combat_queue.lua")(ns, { env = env })
     setfenv(assert(loadfile("QUI_GroupFrames/groupframes/groupframes_blizzard.lua")), env)("QUI", ns)
     function h:checkOwnership(ownParty, ownRaid)
         local function check(f, original, owned)
@@ -450,6 +451,7 @@ for _, forever in ipairs({ false, true }) do
         h:flushTimers()
         h.combat = false
         h:event("PLAYER_REGEN_ENABLED")
+        h.combatQueue.FlushDeferred()
         h:flushTimers()
         assert(not h.gf.testMode, "combat interrupted preview teardown")
         setRaid(true)

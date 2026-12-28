@@ -127,6 +127,7 @@ local function run(root)
             CreateDBGetter = function() return function() return db end end },
         QUI_GroupFrames = { GetFrameUnit = function(f) return f.unit end, unitFrameMap = { party1 = { host } } },
     }
+    local queue = dofile("tools/_combat_queue.lua")(ns, { env = env, createFrame = false })
     for _, name in ipairs({ "aura_elements", "aura_glue", "aura_slots", "aura_surface", "group_frame_chrome" }) do
         execute("core/" .. name .. ".lua", env, "QUI", ns)
     end
@@ -235,7 +236,7 @@ local function run(root)
     GFA.UpdateStripContainers(host)
     assert(not slot(1):IsEnabled(), "stale art displayed after a restricted spec change")
     combat, secret = false, false
-    fire("PLAYER_REGEN_ENABLED")
+    queue.CombatEnd()
     assert(slot(1):IsEnabled() and slot(1):GetCandidateFilters().includeSpellIDs[33])
     assert(edges[1].height == 2 and edges[1].color[1] == 1, "regen did not restyle pooled art")
     local cold = { unit = "raid1", _isRaid = true, healthBar = {}, GetFrameLevel = host.GetFrameLevel }

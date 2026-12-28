@@ -206,6 +206,7 @@ local safeCallMethodIfPresentStub = function(_policy, obj, name, ...) if obj == 
         },
     }
 
+    dofile("tools/_combat_queue.lua")(ns)
     assert(loadfile("QUI_GroupFrames/groupframes/groupframes_blizzard.lua"))("QUI", ns)
     return ns.QUI_GroupFrameBlizzard, function(value)
         inCombat = value and true or false

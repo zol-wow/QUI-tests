@@ -70,7 +70,7 @@ assert(
 -- SnapshotBlizzardCDM no-ops on non-builtin keys, so its only effect there
 -- was destroying the dormantSpells recovery shelf.
 local resnapStart = assert(
-    containers:find("ResnapshotForCurrentSpec = function()", 1, true),
+    containers:find("ResnapshotForCurrentSpec = function(", 1, true),
     "expected to find ResnapshotForCurrentSpec"
 )
 local resnapEnd = assert(

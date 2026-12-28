@@ -61,8 +61,8 @@ assertContains(
 -- (2) The forbidden container is configured OOC only and combat-deferred.
 assertContains(
     source,
-    "PLAYER_REGEN_ENABLED",
-    "Forbidden-container work must be deferred to PLAYER_REGEN_ENABLED")
+    "ns.CombatQueue.Enqueue(\"BuffBorders.Containers\"",
+    "Forbidden-container work must be deferred to combat end")
 assertContains(
     source,
     "InCombatLockdown()",

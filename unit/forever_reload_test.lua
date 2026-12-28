@@ -21,6 +21,7 @@ _G.CreateFrame = function()
 end
 _G.UIReload = function() calls.settings = calls.settings + 1 end
 _G.ReloadUI = function() calls.reload = calls.reload + 1 end
+local queue = dofile("tools/_combat_queue.lua")(ns)
 assert(loadfile("core/main.lua"))("QUI", ns)
 
 QUI:SafeReload()
@@ -29,12 +30,13 @@ assert(calls.settings == 1 and calls.reload == 0,
 
 inCombat = true
 QUI:SafeReload()
-local eventFrame = core.__reloadEventFrame
 QUI:SafeReload()
-assert(core.__pendingReload and core.__reloadEventFrame == eventFrame)
+assert(core.__pendingReload and queue.events.PLAYER_REGEN_ENABLED)
 assert(calls.settings == 1, "combat must queue reload without invoking either API")
 inCombat = false
-eventFrame.onEvent(eventFrame, "PLAYER_REGEN_ENABLED")
+queue.CombatEnd()
+assert(not popup and core.__pendingReload, "the prompt waits for a frame after combat")
+queue.FlushDeferred()
 assert(popup and not core.__pendingReload and calls.settings == 1)
 popup.onAccept()
 assert(calls.settings == 2 and calls.reload == 0,

@@ -146,6 +146,7 @@ local function exercise(client)
     QUI = { db = { profile = {}, char = { clickCast = { enabled = true, bindings = {
         {button = "MiddleButton", actionType = "spell", spell = "Heal"},
     } } } } }
+    local queue = dofile("tools/_combat_queue.lua")(ns, { createFrame = false })
     assert(loadfile("QUI_GroupFrames/groupframes/groupframes_pets.lua"))("QUI", ns)
     assert(loadfile("QUI_GroupFrames/groupframes/groupframes_clickcast.lua"))("QUI", ns)
     local pets, cc = ns.QUI_GroupFramePets, ns.QUI_GroupFrameClickCast
@@ -229,6 +230,7 @@ local function exercise(client)
     configure()
     assert(r[1].w == 76, "combat must not resize secure buttons")
     combat = false
+    queue.CombatEnd()
     fire("PLAYER_REGEN_ENABLED")
     assert(r[1].w == 92 and r[40]:IsVisible(), "deferred configuration applies the new size and group filter")
 
@@ -237,6 +239,7 @@ local function exercise(client)
     pets:Teardown()
     assert(r[1]:IsVisible(), "protected removal waits for combat to end")
     combat = false
+    queue.CombatEnd()
     fire("PLAYER_REGEN_ENABLED")
     assert(not next(pets.headers) and not next(ClickCastFrames))
     assert(not r:IsVisible() and not next(r[1].healthBar.events) and not r[1].attrs.type3)

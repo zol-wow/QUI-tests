@@ -12,6 +12,7 @@ local function run(forever)
     local env = setmetatable({}, { __index = _G })
     env._G = env
     local ns = { Client = { restrictedExecutionUnavailable = forever }, L = { ["Friendly NPC"] = "Sample" } }
+    local queue = dofile("tools/_combat_queue.lua")(ns, { env = env, createFrame = false })
     local function loadModule(path) setfenv(assert(loadfile(path)), env)("QUI", ns) end
     loadModule("core/defaults.lua")
     local db = ns.defaults.profile.quiGroupFrames
@@ -146,6 +147,7 @@ local function run(forever)
     assert(not bosses.buttons)
     combat = false
     fire("PLAYER_REGEN_ENABLED")
+    queue.CombatEnd()
     local buttons = assert(bosses.buttons)
     assert(#buttons == 5)
     cc:Initialize()
@@ -219,6 +221,7 @@ local function run(forever)
     assert(buttons[1].width == 180)
     combat = false
     fire("PLAYER_REGEN_ENABLED")
+    queue.CombatEnd()
     assert(buttons[1].width == 150 and buttons[1].point[4] == 4 * 154 and buttons[5].point[4] == 0)
     assert(buttons[1].parent.point[4] == 71 and buttons[1].parent.point[5] == -30)
     assert(buttons[1].parent.width == 766 and buttons[1].parent.height == 25)
@@ -229,6 +232,7 @@ local function run(forever)
     assert(buttons[5].shown and bosses.buttons == buttons)
     combat = false
     fire("PLAYER_REGEN_ENABLED")
+    queue.CombatEnd()
     tick()
     assert(not bosses.buttons and not next(env.ClickCastFrames))
     for _, button in ipairs(buttons) do

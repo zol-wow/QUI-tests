@@ -90,6 +90,7 @@ local ns = { Client = { restrictedExecutionUnavailable = true }, Helpers = {
     FrameMutationRestricted = function(frame) return frame:IsProtected() end,
 }, Addon = { RegisterPostInitialize = function(_, callback) boot = callback end },
 SafeCall = function(_, fn, ...) return pcall(fn, ...) end }
+local queue = dofile("tools/_combat_queue.lua")(ns)
 assert(loadfile(os.getenv("QUI_MOVER_SOURCE") or "modules/qol/blizzard_mover.lua"))("QUI", ns)
 local mover = ns.QUI_BlizzardMover
 mover.functions.InitDB()
@@ -147,6 +148,8 @@ assert(mail.placements == count, "combat placement defers")
 combat = false
 boot()
 for _, frame in ipairs(frames) do if frame.scripts.OnEvent then frame.scripts.OnEvent(frame, "PLAYER_REGEN_ENABLED") end end
+assert(mail.placements == count, "placement waits for a frame after combat")
+queue.FlushDeferred()
 assert(mail.placements > count, "deferred position restores after combat")
 
 profile.blizzardMover.frames.MailFrame.enabled = false
@@ -183,6 +186,7 @@ mover.functions.RefreshEntry("MailFrame")
 assert(mail:GetAttribute("UIPanelLayout-xoffset") ~= 7, "disable defers protected native reset in combat")
 combat = false
 for _, frame in ipairs(frames) do if frame.scripts.OnEvent then frame.scripts.OnEvent(frame, "PLAYER_REGEN_ENABLED") end end
+queue.FlushDeferred()
 assert(mail:GetAttribute("UIPanelLayout-xoffset") == 7, "deferred disable resets after combat")
 
 mail:Hide()

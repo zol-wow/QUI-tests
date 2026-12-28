@@ -332,6 +332,7 @@ ns.QUI_GroupFrames.unitFrameMap.party1 = { groupFrame }
 
 -- The detection engine is shared (core/incoming_casts.lua); the group module
 -- subscribes to it. Load both against the same ns, as the addon does.
+local queue = dofile("tools/_combat_queue.lua")(ns)
 assert(loadfile("core/incoming_casts.lua"))("QUI", ns)
 assert(ns.IncomingCasts, "incoming casts engine should export its API")
 local engineFrame = assert(rootFrames[1], "engine should create an event frame")
@@ -340,7 +341,7 @@ assert(loadfile("QUI_GroupFrames/groupframes/groupframes_targeted_spells.lua"))(
 assert(ns.QUI_GroupFrameTargetedSpells, "targeted spells module should export its API")
 local moduleFrame = assert(rootFrames[2], "targeted spells module should create an event frame")
 assert(moduleFrame.events.PLAYER_LOGIN, "module should listen for login activation")
-assert(moduleFrame.events.PLAYER_REGEN_ENABLED, "module should finish deferred pool growth after combat")
+assert(not moduleFrame.events.PLAYER_REGEN_ENABLED, "module should not listen for combat end while idle")
 
 moduleFrame.scripts.OnEvent(moduleFrame, "PLAYER_LOGIN")
 assert(engineFrame.events.NAME_PLATE_UNIT_ADDED, "active engine should watch nameplate additions")
@@ -436,7 +437,7 @@ inCombat = true
 ns.QUI_GroupFrameTargetedSpells:ApplySettings()
 assert(#groupFrame.children == 4, "combat settings refresh should defer marker-pool growth")
 inCombat = false
-moduleFrame.scripts.OnEvent(moduleFrame, "PLAYER_REGEN_ENABLED")
+queue.CombatEnd()
 assert(#groupFrame.children == 5, "combat exit should finish deferred marker-pool growth")
 
 print("OK: groupframes_targeted_spells_runtime_test")

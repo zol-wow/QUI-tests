@@ -57,7 +57,7 @@ check("QUI_RefreshConsumables invalidates before refreshing",
 
 -- Divergent-render seams force a full repaint (lastStates cleared).
 local hideStart = assert(src:find("local function HideConsumablesFrameNow()", 1, true))
-local hideEnd = assert(src:find("local function EnsureConsumableCombatDeferFrame", hideStart, true))
+local hideEnd = assert(src:find("local function ApplyConsumablesAfterCombat", hideStart, true))
 check("HideConsumablesFrameNow clears lastStates (clicks hidden -> render diverged)",
     src:sub(hideStart, hideEnd):find("snapshotCache.lastStates = nil", 1, true) ~= nil)
 local initStart = assert(src:find("local function InitializeButtons()", 1, true))

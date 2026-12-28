@@ -1,6 +1,6 @@
 local f=assert(io.open("modules/layout/layoutmode.lua")); local s=f:read("*a");f:close()
 local a=assert(s:find("local DISPLAY_ELEMENTS = {",1,true))
-local b=assert(s:find("        if _G.BonusRollFrame",a,true))
+local b=assert(s:find("        if ns._InstallBonusRollAnchorHook then",a,true))
 local holder,tracker,backdrop={},{},{}
 local shown=true
 function backdrop:IsShown() return shown end

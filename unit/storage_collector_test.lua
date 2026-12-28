@@ -55,44 +55,48 @@ assert(QUI_StorageDB ~= nil and QUI_StorageDB.version == Storage.Store.SCHEMA_VE
        "login must initialize the store unconditionally")
 assert(Storage.Store.GetCurrentCharacter() ~= nil, "login must ensure the current character record")
 assert(Storage.IsRunning() == true, "IsRunning must be true once login init completes")
-assert(not registered["BAG_UPDATE"], "events must not register before first paint")
-assert(#firstFrameQueue >= 1, "registration + full scan must defer past first frame")
+assert(registered["BAG_UPDATE"] and registered["PLAYER_LOGOUT"],
+       "base storage events register at login so early updates are not dropped during startup deferral")
+assert(scripts.OnUpdate == nil, "startup drain must defer past first frame")
+assert(#firstFrameQueue >= 1, "staggered startup drain + optional scopes must defer past first frame")
 for _, fn in ipairs(firstFrameQueue) do fn() end
 assert(registered["BAG_UPDATE"] and registered["BAG_UPDATE_DELAYED"]
        and registered["BAG_CONTAINER_UPDATE"]
        and registered["BANKFRAME_OPENED"]
-       and registered["BANK_TABS_CHANGED"]
-       and registered["BANK_TAB_SETTINGS_UPDATED"]
-       and registered["PLAYERBANKSLOTS_CHANGED"]
-       and registered["PLAYER_ACCOUNT_BANK_TAB_SLOTS_CHANGED"]
        and registered["PLAYER_MONEY"] and registered["PLAYER_GUILD_UPDATE"]
        and registered["ACCOUNT_MONEY"] and registered["ITEM_DATA_LOAD_RESULT"]
-       and registered["PLAYER_LOGOUT"],
-       "core inventory/money scan events must register after first paint")
+       and registered["PLAYER_LOGOUT"] and registered["PLAYER_REGEN_ENABLED"],
+       "core inventory/money/combat-end scan events must register after first paint")
+assert(not registered["BANK_TABS_CHANGED"]
+       and not registered["BANK_TAB_SETTINGS_UPDATED"]
+       and not registered["PLAYERBANKSLOTS_CHANGED"]
+       and not registered["PLAYER_ACCOUNT_BANK_TAB_SLOTS_CHANGED"]
+       and not registered["BANKFRAME_CLOSED"],
+       "bank session events must stay unregistered until a bank opens")
 assert(registered["PLAYER_INTERACTION_MANAGER_FRAME_SHOW"]
        and registered["PLAYER_INTERACTION_MANAGER_FRAME_HIDE"]
-       and registered["GUILDBANKFRAME_OPENED"] and registered["GUILDBANKFRAME_CLOSED"]
-       and registered["GUILDBANKBAGSLOTS_CHANGED"]
-       and registered["GUILDBANK_ITEM_LOCK_CHANGED"]
-       and registered["GUILDBANK_UPDATE_TABS"]
-       and registered["GUILDBANK_UPDATE_MONEY"]
-       and registered["GUILDBANK_UPDATE_WITHDRAWMONEY"],
-       "guild-bank scan/session events must register")
+       and registered["GUILDBANKFRAME_OPENED"] and registered["GUILDBANKFRAME_CLOSED"],
+       "guild-bank lifecycle events must register")
+assert(not registered["GUILDBANKBAGSLOTS_CHANGED"]
+       and not registered["GUILDBANK_ITEM_LOCK_CHANGED"]
+       and not registered["GUILDBANK_UPDATE_TABS"]
+       and not registered["GUILDBANK_UPDATE_MONEY"]
+       and not registered["GUILDBANK_UPDATE_WITHDRAWMONEY"],
+       "guild-bank session events must stay unregistered until a guild bank opens")
 assert(registered["MAIL_SHOW"] and registered["MAIL_CLOSED"]
-       and registered["MAIL_INBOX_UPDATE"]
        and registered["PLAYER_EQUIPMENT_CHANGED"]
        and registered["CURRENCY_DISPLAY_UPDATE"]
-       and registered["AUCTION_HOUSE_SHOW"] and registered["AUCTION_HOUSE_CLOSED"]
-       and registered["OWNED_AUCTIONS_UPDATED"],
-       "breadth scan events must register")
--- The collector owns NO UI/takeover events.
-assert(not registered["BANKFRAME_CLOSED"], "BANKFRAME_CLOSED is a UI event (bags.lua), not the collector")
+       and registered["AUCTION_HOUSE_SHOW"] and registered["AUCTION_HOUSE_CLOSED"],
+       "breadth lifecycle events must register")
+assert(not registered["MAIL_INBOX_UPDATE"] and not registered["OWNED_AUCTIONS_UPDATED"],
+       "mail/auction session events must stay unregistered until opened")
+-- The collector owns NO UI/ops events.
 assert(not registered["ITEM_LOCK_CHANGED"] and not registered["BAG_UPDATE_COOLDOWN"]
        and not registered["EQUIPMENT_SETS_CHANGED"]
        and not registered["PLAYER_REGEN_DISABLED"]
        and not registered["GUILDBANKLOG_UPDATE"] and not registered["ADDON_LOADED"],
        "UI/ops events must NOT register on the collector frame")
-scripts.OnUpdate(frame) -- run the deferred full-scan drain so later sections start clean
+while scripts.OnUpdate do scripts.OnUpdate(frame) end -- run the staggered startup full-scan drain so later sections start clean
 
 -- Test 3: drain coalescing — two requests, one OnUpdate, self-clears.
 local drains = 0
@@ -113,7 +117,9 @@ _G.C_Bank.FetchPurchasedBankTabData = function(bankType)
         return { { ID = 6, bankType = bankType, name = "T", icon = 1, depositFlags = 0 } }
     end
 end
-scripts.OnEvent(frame, "BANKFRAME_OPENED")     -- metadata + marks tab 6
+scripts.OnEvent(frame, "BANKFRAME_OPENED")     -- metadata + marks tab 6 + registers bank session events
+assert(registered["BANK_TABS_CHANGED"] and registered["PLAYERBANKSLOTS_CHANGED"],
+       "BANKFRAME_OPENED must register bank session events")
 scripts.OnEvent(frame, "BAG_UPDATE", 0)        -- marks backpack in the bag scanner
 scripts.OnEvent(frame, "BAG_UPDATE", 6)        -- bank-tab ID routes to the bank scanner
 scripts.OnEvent(frame, "BAG_UPDATE_DELAYED")
@@ -162,8 +168,8 @@ scripts.OnEvent(frame, "PLAYER_INTERACTION_MANAGER_FRAME_HIDE", Enum.PlayerInter
 assert(guildScan[#guildScan] == "close", "GuildBanker interaction HIDE must close the scan session")
 scripts.OnEvent(frame, "GUILDBANKFRAME_OPENED")
 assert(guildScan[#guildScan] == "open", "legacy GUILDBANKFRAME_OPENED must open the scan session")
-scripts.OnEvent(frame, "GUILDBANKFRAME_CLOSED")
-assert(guildScan[#guildScan] == "close", "legacy GUILDBANKFRAME_CLOSED must close the scan session")
+assert(registered["GUILDBANKBAGSLOTS_CHANGED"] and registered["GUILDBANK_UPDATE_MONEY"],
+       "GUILDBANKFRAME_OPENED must register guild-bank session events")
 for _, ev in ipairs({ "GUILDBANKBAGSLOTS_CHANGED", "GUILDBANK_ITEM_LOCK_CHANGED", "GUILDBANK_UPDATE_TABS" }) do
     local before = #guildScan
     scripts.OnEvent(frame, ev)
@@ -177,6 +183,10 @@ Storage.Bus.Subscribe("GuildMoneyChanged", function() guildMoney = guildMoney + 
 scripts.OnEvent(frame, "GUILDBANK_UPDATE_MONEY")
 scripts.OnEvent(frame, "GUILDBANK_UPDATE_WITHDRAWMONEY")
 assert(guildMoney == 2, "guild money events must publish GuildMoneyChanged")
+scripts.OnEvent(frame, "GUILDBANKFRAME_CLOSED")
+assert(guildScan[#guildScan] == "close", "legacy GUILDBANKFRAME_CLOSED must close the scan session")
+assert(not registered["GUILDBANKBAGSLOTS_CHANGED"] and not registered["GUILDBANK_UPDATE_MONEY"],
+       "GUILDBANKFRAME_CLOSED must unregister guild-bank session events")
 
 -- Test 9: breadth event routing (mail / equipped / currencies / auctions).
 local breadth = {}

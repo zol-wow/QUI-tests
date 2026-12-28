@@ -27,7 +27,6 @@ for _, marker in ipairs({
     "local WindowManager = {",
     "local Window = {}",
     "local function FormatDuration(seconds)",
-    "local pendingCombatWrites = {}",
 }) do
     assert(coreSrc:find(marker, 1, true),
         "core must include section marker " .. marker)
@@ -195,8 +194,8 @@ assert(coreSrc:find("local function FormatNumber", 1, true),
     "FormatNumber must be defined")
 assert(coreSrc:find("InCombatLockdown", 1, true),
     "lockdown queue must consult InCombatLockdown")
-assert(coreSrc:find("pendingCombatWrites", 1, true),
-    "lockdown queue must use pendingCombatWrites")
+assert(coreSrc:find("ns.CombatQueue.Enqueue(", 1, true),
+    "lockdown deferral must use the shared combat queue")
 
 -- T16 / Phase 3: PLAYER_LOGIN handler spawns saved windows via LoadSavedWindows.
 -- (Phase 1 used WindowManager:Spawn(1) directly; Phase 3 generalized to N windows.)

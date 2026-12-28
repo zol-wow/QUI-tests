@@ -169,7 +169,46 @@ do
     local entry
     for _, e in ipairs(manifest) do if e.folder == "QUI_UnderlightAnglerHelper" then entry = e end end
     assert(entry and entry.class == "lod", "QUI_UnderlightAnglerHelper is a load-on-demand suite addon")
-    assert(entry.legacyFlag == nil and entry.loadPolicy == nil, "toggled by the addon enable state alone")
+    assert(entry.legacyFlag == nil and entry.profileFlags == nil, "no profile flag: the addon enable state toggles it")
+    assert(entry.loadPolicy == "context", "loads on demand, not at login")
+
+    -- The core loader stands in for the unloaded addon: opening the artifact
+    -- window or typing the slash command loads it, and the disabled addon stays quiet.
+    local calls, callbacks, loaded, enabled = {}, {}, {}, true
+    local saved = { C_AddOns = _G.C_AddOns, SlashCmdList = _G.SlashCmdList, C_Timer = _G.C_Timer,
+        InCombatLockdown = _G.InCombatLockdown, CreateFrame = _G.CreateFrame }
+    _G.SlashCmdList, _G.InCombatLockdown = {}, function() return false end
+    _G.C_Timer, _G.CreateFrame = nil, nil
+    _G.C_AddOns = {
+        DoesAddOnExist = function(name) return name ~= "UnderlightAnglerUI" end,
+        IsAddOnLoaded = function(name) return loaded[name] == true end,
+        GetAddOnEnableState = function() return enabled and 2 or 0 end,
+        LoadAddOn = function(name) calls[#calls + 1], loaded[name] = name, true return true end,
+    }
+    local function NewLoader()
+        calls, callbacks, loaded = {}, {}, {}
+        _G.SlashCmdList = {}
+        local ns = {
+            SkinBase = { OnAddOnLoaded = function(addon, fn) callbacks[addon] = fn end },
+            WhenLoggedIn = function(fn) fn() end, RunAfterFirstFrame = function() end,
+        }
+        assert(loadfile("core/addon_manifest.lua"))("QUI", ns)
+        assert(loadfile("core/addon_loader.lua"))("QUI", ns)
+        assert(#calls == 0, "the helper must not load at login")
+    end
+    NewLoader()
+    callbacks.Blizzard_ArtifactUI()
+    assert(calls[1] == "QUI_UnderlightAnglerHelper" and #calls == 1, "opening the artifact window loads the helper")
+    NewLoader()
+    _G.SlashCmdList.QUIANGLER("")
+    assert(_G.SLASH_QUIANGLER1 == "/quiangler" and calls[1] == "QUI_UnderlightAnglerHelper" and #calls == 1,
+        "the slash command loads the helper")
+    enabled = false
+    NewLoader()
+    assert(not callbacks.Blizzard_ArtifactUI and not _G.SlashCmdList.QUIANGLER, "a disabled helper installs no trigger")
+    for _, key in ipairs({ "C_AddOns", "SlashCmdList", "C_Timer", "InCombatLockdown", "CreateFrame" }) do
+        _G[key] = saved[key]
+    end
 
     local toc = readAll("QUI_UnderlightAnglerHelper/QUI_UnderlightAnglerHelper.toc")
     has(toc, "## LoadOnDemand: 1", "TOC LoD flag")
@@ -217,7 +256,7 @@ do
     has(readAll("tools/lint.sh"), "QUI_UnderlightAnglerHelper/", "lint scope")
 
     -- Every string the module shows is reachable by the i18n extractor.
-    local enUS = readAll("core/locale/enUS.lua")
+    local enUS = readAll("core/locale/enUS.lua") .. "\n" .. readAll("core/locale/options/enUS.lua")
     for _, key in ipairs({ "Underlight Angler Helper", "Acquisition checklist", "Artifact Tree",
         "Purchase %s for %s Artifact Power?", "Tips for alts" }) do
         has(enUS, ("%q"):format(key), "enUS base carries the module's strings")

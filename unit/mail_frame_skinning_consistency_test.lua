@@ -64,7 +64,7 @@ assertContains(mailLua, "function SendMailFrame_Update()",
 assertContains(mailLua, "function OpenMailMixin:Update()",
     "local FrameXML must expose open-mail refresh")
 
-local toc = readFile("QUI.toc")
+local toc = readFile("QUI_SkinningPanels/QUI_SkinningPanels.toc")
 local interaction = readFile("modules/skinning/frames/interaction.lua")
 local mail = readFile("modules/skinning/frames/mail.lua")
 

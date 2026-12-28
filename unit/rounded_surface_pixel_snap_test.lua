@@ -6,7 +6,7 @@ local left, bottom = 100.2, 200.7
 frame.GetLeft = function() return left end
 frame.GetBottom = function() return bottom end
 frame:SetSize(37.4, 39.3)
-env.SkinBase.ApplyChromeBackdrop(frame, { radius = 3, withBackground = false })
+env.SkinBase.ApplyChromeBackdrop(frame, { radius = 3, withBackground = false, trackPosition = true })
 local surface = frame._quiRoundedSurface
 for _, regions in ipairs({ surface.fill, surface.border }) do
     for _, texture in pairs(regions) do
@@ -44,7 +44,7 @@ for i = 1, 25 do
 end
 for _, scalePixel in ipairs({ 0.741659224, 1.25, 2 }) do
     px = scalePixel
-    env.SkinBase.ApplyChromeBackdrop(frame, { radius = 3, withBackground = false })
+    env.SkinBase.ApplyChromeBackdrop(frame, { radius = 3, withBackground = false, trackPosition = true })
     for i = 1, 25 do
         left, bottom = 100 + i * 0.13, 200 + i * 0.17
         frame:Fire('OnUpdate', 0.016)

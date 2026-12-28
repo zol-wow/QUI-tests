@@ -35,9 +35,6 @@ for _, corpus in ipairs({ "tests/framexml", "tests/clients/forever/framexml" }) 
     frame.UpdateHeight = native.UpdateHeight
     local deferred = 0
     local widthCalls = 0
-    local eventFrame = {}
-    function eventFrame:RegisterEvent(event) assert(event == "PLAYER_REGEN_ENABLED") end
-    function eventFrame:SetScript(_, callback) self.callback = callback end
     local frameData = {}
     local env = setmetatable({
         _G = { ObjectiveTrackerFrame = frame },
@@ -50,7 +47,6 @@ for _, corpus in ipairs({ "tests/framexml", "tests/clients/forever/framexml" }) 
         ApplyMaxWidth = function() widthCalls = widthCalls + 1; return true end,
         DeferObjectiveTrackerPostLayoutUpdate = function() deferred = deferred + 1 end,
         ScheduleBackdropUpdate = function() deferred = deferred + 1 end,
-        CreateFrame = function() return eventFrame end,
         SkinBase = {
             GetFrameData = function(_, key) return frameData[key] end,
             SetFrameData = function(_, key, value) frameData[key] = value end,
@@ -64,16 +60,18 @@ for _, corpus in ipairs({ "tests/framexml", "tests/clients/forever/framexml" }) 
             end
         end,
     }, { __index = _G })
+    local queue = dofile("tools/_combat_queue.lua")(env.ns, { env = env, createFrame = false })
     local chunk = assert(loadstring(table.concat({
-        "local pendingProtectedLayoutUpdate = false",
+        section("local pendingBackdropUpdate = false", "local function RunAfterFirstFrame("),
         section("local blizzardTrackerHeight = nil", "-- <<< QUI_TEST_EXTRACT tracker_max_height"),
         section("local scenarioDimensionsRestored = false", "local function RunObjectiveTrackerPostLayoutUpdate()"),
         section('    if TrackerFrame.UpdateHeight and not SkinBase.GetFrameData', '\n    ApplyLayoutSettingsSafely(settings)'),
-        section('local protectedLayoutEventFrame = CreateFrame("Frame")', 'local function SetupDebugInstrumentation()'),
-        "return function() return pendingProtectedLayoutUpdate end, EnforceSize",
+        section("ApplyProtectedLayoutUpdate = function()", "-- QUI owns its panel appearance"),
+        "return EnforceSize",
     }, "\n")))
     setfenv(chunk, env)
-    local pending, enforce = chunk()
+    local enforce = chunk()
+    local function pending() return env.ns.CombatQueue.IsPending("ObjectiveTracker.Layout") end
 
     frame:UpdateHeight()
     assert(frame.height == 420 and native.GetAvailableHeight(frame) == 382,
@@ -111,9 +109,11 @@ for _, corpus in ipairs({ "tests/framexml", "tests/clients/forever/framexml" }) 
     scenario = false
     assert(widthCalls == beforeCombatWidths, "combat height repair must not mutate module/header widths")
     combat = false
-    eventFrame.callback(eventFrame, "PLAYER_REGEN_ENABLED")
+    local repaints = deferred
+    queue.CombatEnd()
     assert(frame.height == 420 and not pending() and widthCalls == beforeCombatWidths + 1,
-        "combat-end event must finish deferred dimensions and clear the retry")
+        "the frame that ends combat must finish deferred dimensions and clear the retry")
+    assert(deferred == repaints + 1 and not queue.Ticking(), "one repaint must follow the dimensions")
     scenario = true
     enforce()
     assert(frame.height == 800, "scenario entry must restore the captured native height")
@@ -125,8 +125,8 @@ for _, corpus in ipairs({ "tests/framexml", "tests/clients/forever/framexml" }) 
     enforce()
     assert(frame.height == 420 and pending(), "scenario reentry must defer restoration while in combat")
     combat = false
-    eventFrame.callback(eventFrame, "PLAYER_REGEN_ENABLED")
-    assert(frame.height == 800, "scenario reentry must restore native height even after an earlier scenario restoration")
+    queue.CombatEnd()
+    assert(frame.height == 800 and not pending(), "scenario reentry must restore native height even after an earlier scenario restoration")
     settings.skinObjectiveTracker = false
     frame:UpdateHeight()
     assert(frame.height == 800, "disabled skin must leave native height intact")

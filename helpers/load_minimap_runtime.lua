@@ -166,6 +166,7 @@ return function()
         },
     }
 
+    dofile("tools/_combat_queue.lua")(ns)
     assert(loadfile("modules/minimap/minimap.lua"))("QUI", ns)
 
     return {

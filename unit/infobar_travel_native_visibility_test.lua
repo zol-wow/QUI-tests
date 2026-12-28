@@ -64,6 +64,7 @@ local ns = {
 }
 
 assert(loadfile("tests/clients/forever/framexml/Interface/AddOns/Blizzard_RestrictedAddOnEnvironment/SecureStateDriver.lua"))()
+local queue = dofile("tools/_combat_queue.lua")(ns)
 assert(loadfile("modules/infobar/travel.lua"))("QUI", ns)
 local frame = registered.OnEnable(newFrame())
 assert(not frame.events.LEARNED_SPELL_IN_SKILL_LINE, "unsupported spell event stays unregistered")
@@ -91,7 +92,7 @@ assert(flyout:IsShown(), "old flyout visibility driver was unregistered during r
 assert(not frame._flyout:IsShown(), "replacement flyout retains native combat hiding")
 registered.OnDisable(frame)
 combat = false
-frame.scripts.OnEvent(frame, "PLAYER_REGEN_ENABLED")
+queue.CombatEnd()
 frame._flyout:Show()
 combat = true
 _G.SecureStateDriverManager.scripts.OnUpdate(_G.SecureStateDriverManager, 1)

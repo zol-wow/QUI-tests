@@ -39,7 +39,7 @@ function Frame:GetName() return self.name end
 function Frame:SetScript(key, fn) self[key] = fn end
 function Frame:RegisterEvent(event)
     self.events[event] = true
-    if event == "PLAYER_REGEN_ENABLED" then eventFrame = self end
+    if event == "PLAYER_SPECIALIZATION_CHANGED" then eventFrame = self end
 end
 function Frame:ClearBindings() self.bound = {} end
 function Frame:SetBindingClick(_, key, target, button)
@@ -55,6 +55,7 @@ function SecureHandlerWrapScript(f, event, owner, body)
 end
 function RegisterAttributeDriver() end
 
+local queue
 local function setup(forever, restricted)
     combat, class, spec, helpful = false, "DRUID", 105, true
     known = { [20484] = true, [50769] = true, [212040] = true, [437138] = true }
@@ -82,6 +83,7 @@ local function setup(forever, restricted)
         { button = "ScrollDown", modifiers = "alt", spell = "Rejuvenation", friend = true },
     } }
     QUI = { db = { char = { clickCast = cc } } }
+    queue = dofile("tools/_combat_queue.lua")(ns, { createFrame = false })
     assert(loadfile("QUI_GroupFrames/groupframes/groupframes_clickcast.lua"))("QUI", ns)
     local api = ns.QUI_GroupFrameClickCast
     api:Initialize()
@@ -163,7 +165,7 @@ cc.smartRes = false
 api:RefreshBindings()
 assert(cast("CTRL-F") == druid)
 combat = false
-fire("PLAYER_REGEN_ENABLED")
+queue.CombatEnd()
 assert(cast("CTRL-F") == "/cast [@mouseover] Rejuvenation" and cast("SHIFT-MOUSEWHEELUP") == any("Rejuvenation"))
 cc.smartRes = true
 helpful = false
@@ -185,7 +187,7 @@ combat = true
 fire("SPELLS_CHANGED")
 assert(cast("LeftButton") == smart("Rebirth", nil, "Revive"), "defer spellbook changes in combat")
 combat = false
-fire("PLAYER_REGEN_ENABLED")
+queue.CombatEnd()
 assert(cast("LeftButton") == any("Rejuvenation"), "unknown battle res and missing normal name")
 names[50769], known[212040] = "Wiederbeleben", true
 fire("SPELLS_CHANGED")

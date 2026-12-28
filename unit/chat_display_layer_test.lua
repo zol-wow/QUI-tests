@@ -180,6 +180,7 @@ ns.QUI.Chat.TabManager = {
     GetWindowsConfig = function() return settings.customDisplay.windows end,
 }
 
+dofile("tools/_combat_queue.lua")(ns)
 assert(loadfile("QUI_Chat/chat/message_store.lua"))("QUI", ns)
 assert(loadfile("QUI_Chat/chat/display_layer.lua"))("QUI", ns)
 local Store = ns.QUI.Chat.MessageStore

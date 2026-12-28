@@ -15,7 +15,7 @@ local function Measure(value)
 end
 function frame:GetLeft() return Measure(100.2) end
 function frame:GetBottom() return Measure(200.7) end
-local surface = env.ns.UIKit.CreateRoundedSurface(frame, { radius = 6 })
+local surface = env.ns.UIKit.CreateRoundedSurface(frame, { radius = 6, trackPosition = true })
 local function CheckOffsets(x, y)
     local point = surface.fill.tl.points[#surface.fill.tl.points]
     assert(point[2] == frame, 'restricted surfaces must retain native relative anchors')
