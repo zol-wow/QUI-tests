@@ -25,6 +25,8 @@ for _, forever in ipairs({ true, false }) do
     titlesPopup:Hide()
     panel.scrollChild = {}
     panel:SetWidth(160)
+    equipment:SetWidth(forever and 160 or 147)
+    local border, background = frame(), frame()
     equipment.ScrollBox, titles.ScrollBox = frame(), frame()
     equipment.EquipSet, equipment.SaveSet = frame(), frame()
     local state = {}
@@ -41,7 +43,9 @@ for _, forever in ipairs({ true, false }) do
         PaperDollSidebarTab1 = frame(), PaperDollSidebarTab2 = frame(), PaperDollSidebarTab3 = frame(),
         PaperDollSidebarTab4 = forever and frame() or nil,
         CharacterFrameRightPaneHostStoneBg = { SetAtlas = function() end },
-        PaperDollFrame_ShowSidebar = function() end,
+        PaperDollInnerBorderTop = border,
+        CharacterModelFrameBackgroundOverlay = background,
+        PaperDollFrame_ShowSidebar = function() border:Show(); background:Show() end,
         PaperDollFrame_UpdateSidebarTabs = false,
         PAPERDOLL_SIDEBARS = forever and { {}, {}, {}, {} } or { {}, {}, {} },
         SOUNDKIT = {}, PlaySound = function() end,
@@ -59,6 +63,12 @@ for _, forever in ipairs({ true, false }) do
         UpdateAllSlotOverlays = function() end, UpdateILvlDisplay = function() end,
     }, { __index = _G })
     world._G = world
+    if source:find("local function HidePaperDollArt()", 1, true) then
+        local art = assert(loadstring(slice(source, "local function HidePaperDollArt()",
+            "local function HideBlizzardDecorations()") .. "\nreturn HidePaperDollArt"))
+        setfenv(art, world)
+        world.HidePaperDollArt = art()
+    end
     world.hooksecurefunc = function(target, method, callback)
         if type(target) == "string" then
             hooksecurefunc(world, target, method)
@@ -108,6 +118,9 @@ for _, forever in ipairs({ true, false }) do
     local function click(index)
         world.PaperDollFrame_SetSidebar(nil, index)
         world["PaperDollSidebarTab" .. index]:Fire("OnClick")
+        if not forever and enabled then
+            assert(not border:IsShown() and not background:IsShown(), "Retail sidebar restored native art")
+        end
     end
     click(forever and 2 or 3)
     assert(equipment:IsShown() and equipment:GetParent() == character,
@@ -117,7 +130,8 @@ for _, forever in ipairs({ true, false }) do
     assert(actionTop[1] == "TOPLEFT" and actionTop[2] == equipment and actionTop[5] == -6, "equipment actions must leave space below the view icons")
     local equipmentTop = { equipment:GetPoint(1) }
     assert(equipmentTop[2] == panel, "equipment pane must occupy the stats area")
-    assert(equipment.EquipSet:GetWidth() == 78 and equipment.SaveSet:GetWidth() == 78,
+    local width = (equipment:GetWidth() - 4) / 2
+    assert(equipment.EquipSet:GetWidth() == width and equipment.SaveSet:GetWidth() == width,
         "equipment actions must fit side by side inside the stats area")
     assert(not titlesPopup:IsShown(), "equipment tab must not open titles")
     if forever then

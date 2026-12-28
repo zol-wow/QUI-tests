@@ -17,6 +17,7 @@ for _, forever in ipairs({ true, false }) do
     local world = setmetatable({
         ns = { Client = { isForever = forever } },
         EMPTY = {},
+        PaperDollSidebarTab2 = harness.NewFrame("Button", nil, character),
         GetSettings = function() return {} end,
         GetChrome = function() return { GetNativeStatsPane = function() return native end } end,
         Helpers = { IsSecretValue = function() return false end },
@@ -46,9 +47,9 @@ for _, forever in ipairs({ true, false }) do
             assert(row:GetWidth() == width - 10, "existing rows must resize with their viewport")
         end
     else
-        assert(panel:GetParent() == character and panel:GetWidth() == 160, "Retail stats dimensions must be retained")
-        assert(panel.points[1][1] == "TOPRIGHT" and panel.points[1][4] == 42,
-            "Retail stats placement must be retained")
+        local top = panel.points[1]
+        assert(panel:GetParent() == character and top[2] == world.PaperDollSidebarTab2
+            and top[3] == "BOTTOM" and top[5] < 0, "Retail content must clear the sidebar tabs")
     end
     finalize(panel, panel.scrollChild, -400)
     assert(panel.scale == (forever and 1 or 0.92), "Forever must retain native scale through refresh")

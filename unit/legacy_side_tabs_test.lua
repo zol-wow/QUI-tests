@@ -76,7 +76,7 @@ for i,tab in ipairs(root.Tabs) do
         and tab.SelectedTexture:IsShown()==(i==1),"native checked visibility must remain authoritative")
     local chrome=skin.GetBackdrop(tab)
     assert(chrome and chrome:GetFrameLevel()<tab:GetFrameLevel(),"tab chrome must sit behind native icon controls")
-    local marker=skin.GetFrameData(tab,"qLegacySideTabMarker");markers[i]=marker
+    local marker=skin.GetFrameData(tab,"sideTabMarker");markers[i]=marker
     assert(marker and marker:IsShown()==(i==1) and marker:GetWidth()==1,"only the selected tab needs an accent line")
 end
 local second=root.Tabs[2]
@@ -101,7 +101,7 @@ second:SetTabGlowAnimationPlaying(true)
 assert(second:IsTabGlowAnimationPlaying() and second.TabGlow==glow and glow.color[4]==.08,
     "glow texture and native animation controller must remain connected")
 registry.skinLegacySystem.refresh()
-assert(events==1 and skin.GetFrameData(second,"qLegacySideTabMarker")==markers[2]
+assert(events==1 and skin.GetFrameData(second,"sideTabMarker")==markers[2]
     and second.Icon:GetAlpha()==1,"theme refresh must retain artwork and reuse the marker without changing pages")
 px=2;registry.skinLegacySystem.refresh()
 assert(markers[2]:GetWidth()==2,"selection line must follow pixel scale")

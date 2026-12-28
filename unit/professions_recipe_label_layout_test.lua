@@ -19,7 +19,20 @@ row.LockedIcon:SetWidth(17)
 row.LockedIcon:Hide()
 row.Init = function(self) self.Label:SetWidth(80) end
 row.GetElementData = function() return nil end
+row.SelectedOverlay = row:CreateTexture(nil, "OVERLAY")
+row.SelectedOverlay.SetDrawLayer = function(self, layer) self.layer = layer end
+row.SetSelected = function(self, selected) self.SelectedOverlay:SetShown(selected) end
+row:SetSelected(true)
 apply(row)
+row:Fire("OnEnter")
+row:Fire("OnLeave")
+assert(row.SelectedOverlay:IsShown() and row.SelectedOverlay:GetAlpha() > 0 and row.SelectedOverlay.color,
+    "selected recipe must retain a visible QUI tint after hover ends")
+row:SetSelected(false)
+apply(row)
+assert(not row.SelectedOverlay:IsShown(), "reused recipe rows must release selection")
+row:SetSelected(true)
+assert(row.SelectedOverlay:IsShown() and row.SelectedOverlay:GetAlpha() > 0, "selection must survive reuse")
 assert(row.Label:GetWidth() == 194, "recipe label must use available row width after applying QUI fonts")
 row:Init()
 assert(row.Label:GetWidth() == 194, "recycled native recipe initialization must not restore an undersized label")

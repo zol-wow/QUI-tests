@@ -144,8 +144,8 @@ for _, needle in ipairs({
     "hooksecurefunc(\"OpenMail_Update\", SkinOpenMailFrame)",
     "_G.InboxPrevPageButton",
     "_G.InboxNextPageButton",
-    "SkinBase.SkinNextPrevButton(_G.InboxPrevPageButton, \"prev\")",
-    "SkinBase.SkinNextPrevButton(_G.InboxNextPageButton, \"next\")",
+    "SkinBase.SkinNextPrevButton(prevButton, \"prev\")",
+    "SkinBase.SkinNextPrevButton(nextButton, \"next\")",
 }) do
     assertContains(mail, needle, "Legacy Mail skinning must include: " .. needle)
 end

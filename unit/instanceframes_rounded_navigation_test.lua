@@ -215,12 +215,29 @@ _G.PVPQueueFrame = latePVP
 callbacks.Blizzard_PVPUI()
 assert(env.SkinBase.IsSkinned(latePVP), "late PvP addons must skin immediately while the parent is shown in combat")
 assert(env.SkinBase.GetBackdrop(_G.PVEFrame)._quiRoundedSurface, "Group Finder shell must render rounded chrome")
-local backdrop = env.SkinBase.GetFrameData(button, "backdrop")
+local backdrop = assert(env.SkinBase.GetBackdrop(button))
+for _, card in ipairs({ button, activity }) do
+    local bd = assert(env.SkinBase.GetBackdrop(card))
+    local before = bd._quiBorderR
+    local accent = env.SkinBase.GetSkinColors()
+    card:Fire("OnEnter")
+    assert(bd._quiBorderR == env.SkinBase.HoverBrightenColor(accent), "activity hover must brighten the actual border")
+    _G.QUI_RefreshInstanceFramesColors()
+    assert(bd._quiBorderR == env.SkinBase.HoverBrightenColor(accent), "refresh must preserve active hover")
+    card:Fire("OnLeave")
+    assert(bd._quiBorderR == before, "activity leave must restore the original border")
+    local getWindowColors = env.SkinBase.GetWindowColors
+    card:Fire("OnEnter")
+    env.SkinBase.GetWindowColors = function() return 0.73, 0.4, 0.2, 1 end
+    card:Fire("OnLeave")
+    env.SkinBase.GetWindowColors = getWindowColors
+    assert(bd._quiBorderR == 0.73, "activity leave must read the current theme")
+end
 assert(backdrop._quiRoundedSurface, "Group Finder navigation must render rounded chrome")
 assert(button.highlightTexture:GetAlpha() == 0, "native blue hover art must not cover rounded navigation")
 button:Fire("OnClick")
 assert(clicks == 1, "navigation must retain native click ownership")
-assert(env.SkinBase.GetFrameData(activity, "backdrop")._quiRoundedSurface,
+assert(env.SkinBase.GetBackdrop(activity)._quiRoundedSurface,
     "PvP activity cards must use rounded QUI chrome")
 assert(env.SkinBase.GetFrameData(activity.Reward.Icon, "backdrop")._quiRoundedSurface,
     "PvP reward borders must match other QUI icons")
@@ -246,7 +263,7 @@ local mr, mg, mb = mythicNotice.NewSeason:GetTextColor()
 assert(mr > 0.8 and mg > 0.8 and mb > 0.8, "Mythic season heading cannot remain black on a dark window")
 assert(env.SkinBase.GetBackdrop(mythicNotice.Leave), "Mythic season Close action must use QUI chrome")
 for _, key in ipairs({"RandomTrainingGroundBGButton", "RandomTrainingGroundArenaButton"}) do
-    assert(env.SkinBase.GetFrameData(trainingList[key], "backdrop")._quiRoundedSurface, "both actual PTR Training Grounds cards must be styled")
+    assert(env.SkinBase.GetBackdrop(trainingList[key])._quiRoundedSurface, "both actual PTR Training Grounds cards must be styled")
 end
 
 
