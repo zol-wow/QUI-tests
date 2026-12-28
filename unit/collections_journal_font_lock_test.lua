@@ -84,6 +84,7 @@ ns.SkinBase = {
     CreateBackdrop = function() end,
     SkinFontString = function() end,
     RoundIconTexture = function() end,
+    SkinRowSelection = function() end,
     SkinEditBox = function() end,
     SkinDropdown = function() end,
     SkinButton = function() end,

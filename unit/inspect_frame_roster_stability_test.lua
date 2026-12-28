@@ -18,6 +18,26 @@ end
 
 local source = readFile("modules/skinning/character_pane/inspect.lua")
 
+local refresh = assert(source:match("RefreshInspectUnitAfterRosterUpdate = function%(%)%s*(.-)\nend"))
+local world = setmetatable({
+    IsCharacterModuleEnabled = function() return true end, GetSettings = function() return {} end,
+    inspectSessionGUID = "player-guid", ResolveInspectUnitByGUID = function() return "raid1" end,
+    InspectFrame = { unit = "raid1", IsShown = function() return true end },
+    RefreshCurrentInspectGUID = function() end, InCombatLockdown = function() return false end,
+    SettleInspectCombatWork = function() end, GetShared = function() return {} end,
+    ns = { SafeCallMethodIfPresent = function(_, frame, key)
+        if frame[key] then frame[key](frame) end
+    end },
+    inspectAnswerTaken = false,
+}, { __index = _G })
+function world.InspectFrame:UpdateTabs()
+    self.updated = true
+    world.inspectAnswerTaken = true -- the existing Inspect hook
+end
+assert(setfenv(assert(loadstring(refresh)), world)())
+assert(world.InspectFrame.updated, "Retail roster refresh must update guild tab availability")
+assert(not world.inspectAnswerTaken, "roster refresh must not simulate INSPECT_READY")
+
 assertContains(
     source,
     "local inspectSessionGUID = nil",

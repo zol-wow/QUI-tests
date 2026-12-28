@@ -15,6 +15,7 @@ for _, forever in ipairs({ true, false }) do
     frame:SetSize(702, 600)
     frame.TabContainer = h.NewFrame("Frame", nil, frame)
     frame.TabContainer.Tabs = {}
+    frame.TabContainer.selectedTab = 2
     for i = 1, 5 do
         local tab = h.NewFrame("Button", nil, frame.TabContainer)
         tab:SetID(i)
@@ -24,7 +25,7 @@ for _, forever in ipairs({ true, false }) do
             i == 1 and "TOPLEFT" or "BOTTOMLEFT", 0, i == 1 and -60 or -2)
         tab.Icon = tab:CreateTexture(nil, "ARTWORK")
         tab.Icon:SetTexture("native-collection-icon-" .. i)
-        tab:SetScript("OnMouseUp", function() frame.selectedTab = i end)
+        tab:SetScript("OnMouseUp", function() frame.TabContainer.selectedTab = i end)
         frame.TabContainer.Tabs[i] = tab
     end
     local env = setmetatable({ ns = h.ns, SkinBase = h.SkinBase,
@@ -32,6 +33,8 @@ for _, forever in ipairs({ true, false }) do
         HookCollectionsText = function() end, StyleCollectionsControls = function() end }, { __index = _G })
     local chunk = assert(loadstring(body)); setfenv(chunk, env); local skin = chunk()
     skin(); frame:Fire("OnShow"); h.RunTimers()
+    local active = frame.TabContainer.Tabs[2]
+    assert(h.SkinBase.GetFrameData(active, "tabUnderline"):IsShown(), "active collection tab must be underlined")
     for i, tab in ipairs(frame.TabContainer.Tabs) do
         if forever then
             assert(tab:GetWidth() == 64 and tab:GetHeight() == 64, "Forever must preserve native icon-tab dimensions")
@@ -44,7 +47,9 @@ for _, forever in ipairs({ true, false }) do
         end
         assert(tab.Icon:GetAlpha() == 1 and tab.Icon.texture == "native-collection-icon-" .. i, "native item art must remain")
         tab:Fire("OnMouseUp", "LeftButton", true)
-        assert(frame.selectedTab == i, "native click handler must remain")
+        assert(frame.TabContainer.selectedTab == i, "native click handler must remain")
+        tab:Fire("OnLeave")
+        assert(h.SkinBase.GetFrameData(tab, "tabUnderline"):IsShown(), "selected tab must stay underlined on leave")
     end
 end
 print("OK: Collections keeps Forever side tabs and Retail bottom tabs with native art and clicks")

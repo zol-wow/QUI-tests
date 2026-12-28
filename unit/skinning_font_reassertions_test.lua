@@ -82,13 +82,13 @@ assertContains(crafting, "SkinBase.SkinDropdown(form.OrderRecipientDropdown, { s
 local professions = readFile("modules/skinning/frames/professions.lua")
 local orderTypeTabs = blockBetween(professions, "local orderTabs = { browseFrame.PublicOrdersButton",
     "local orderView = ordersPage.OrderView")
-assertContains(orderTypeTabs, "SkinBase.SkinTab(tab, browseFrame, { hover = true })",
+assertContains(orderTypeTabs, "SkinBase.SkinTabGroup(orderTabs, browseFrame, { hover = true })",
     "crafter order type tabs must use durable tab font-object handling")
 -- LockFrameTextObjects(tab, 2) was removed from the order-type tab loop; SkinTab
 -- owns tab font-object durability via its own selection hooks. Interactive font-object
 -- reverts on bare-root tab surfaces are accepted under the global object override.
 local orderView = blockBetween(professions, "local orderView = ordersPage.OrderView",
-    "local function StyleSpecPoolTab(tab, owner)")
+    "local function RefreshSpecTabs(specPage)")
 assertContains(orderView, "local noteTitle = orderView.OrderInfo and orderView.OrderInfo.NoteBox and orderView.OrderInfo.NoteBox.NoteTitle",
     "crafter order note title must be targeted explicitly")
 assertContains(orderView, "SkinBase.LockFontObject(noteTitle, { fontOnly = true })",

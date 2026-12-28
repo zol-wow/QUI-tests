@@ -83,6 +83,7 @@ assert(not action.enabled and first.money.nativeColor=="red" and first.money.dig
  and first.money.nativeAmount==100,"unaffordable service must retain native cost and disabled train action")
 assert(first.subText:GetText():find("|cffff0000",1,true) and first.icon.texture=="native-icon-1",
  "native unmet requirement colors and identifying art must remain")
+assert(first.selectedTex:GetAlpha()>0 and first.selectedTex.color, "trainer selection must retain a visible row tint")
 assert(skin.GetBackdrop(first)._quiBorderR==skin.GetSkinColors() and first.selectedTex:IsShown(),
  "selected service must retain native selected state and QUI accent")
 _G.ClassTrainerFrame_InitServiceButton(first,{data={skillIndex=1,displayIndex=1,playerMoney=500,trainerType=trainerType.Tradeskills}})

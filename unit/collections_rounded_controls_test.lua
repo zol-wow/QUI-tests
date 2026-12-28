@@ -80,8 +80,9 @@ _G.MountJournal_InitMountButton = function(row)
     row.selectedTexture:SetAlpha(1)
 end
 _G.ToyBox = env.NewFrame("Frame", nil, _G.CollectionsJournal)
-_G.ToyBox.progressBar = env.NewFrame("StatusBar", nil, _G.ToyBox)
-local collectionProgress = _G.ToyBox.progressBar
+_G.ToyBox.ProgressTracker = env.NewFrame("StatusBar", nil, _G.ToyBox)
+local collectionProgress = _G.ToyBox.ProgressTracker
+collectionProgress.isBar = true
 collectionProgress.fill = collectionProgress:CreateTexture()
 collectionProgress.GetStatusBarTexture = function(self) return self.fill end
 _G.ToyBox.iconsFrame = env.NewFrame("Frame", nil, _G.ToyBox)
@@ -275,9 +276,18 @@ local mount = env.NewFrame("Button")
 mount.selectedTexture = mount:CreateTexture()
 mount.selectedTexture:Hide()
 _G.MountJournal_InitMountButton(mount)
-assert(mount.selectedTexture:IsShown() and mount.selectedTexture:GetAlpha() == 0, "native mount selection must remain identifiable without its blue gradient")
+local function checkSelection(texture)
+    assert(texture:IsShown() and texture:GetAlpha() > 0 and texture.color and texture.color[4] > 0,
+        "collection selection must have a visible tint after hover ends")
+    assert(texture.color[1] == env.SkinBase.GetSkinColors(), "selection must use the QUI accent")
+end
+mount:Fire("OnLeave")
+checkSelection(mount.selectedTexture)
 mount.selectedTexture:SetAlpha(1)
-assert(mount.selectedTexture:GetAlpha() == 0, "recycled mount selection must not restore native blue chrome")
+mount.selectedTexture:Hide()
+assert(not mount.selectedTexture:IsShown(), "native deselection must release pooled rows")
+_G.MountJournal_InitMountButton(mount)
+checkSelection(mount.selectedTexture)
 _G.CollectionsJournal:SetTitle("Mounts")
 _G.CollectionsJournal.TitleText:SetTextColor(1, .8, 0, 1)
 local r, g, b = _G.CollectionsJournal.TitleText:GetTextColor()
@@ -402,3 +412,8 @@ local progressBackdrop = assert(env.SkinBase.GetBackdrop(collectionProgress))
 assert(progressBackdrop._quiRoundedSurface and progressBackdrop._quiRoundedSurface.radius == 6,
     "collection progress must round its actual child backdrop")
 assert(not collectionProgress._quiRoundedSurface, "collection progress must not draw a second parent backdrop")
+local count = env.NewFrame("Frame", nil, _G.ToyBox)
+count.isCount = true
+_G.ToyBox.ProgressTracker = count
+_G.QUI_RefreshCollectionsColors()
+assert(not env.SkinBase.GetBackdrop(count), "Forever's toy count is not a progress bar")

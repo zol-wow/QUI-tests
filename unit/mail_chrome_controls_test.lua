@@ -9,6 +9,11 @@ local mail=frame("MailFrame");mail.TitleContainer={TitleText=label(mail)}
 local open=frame("OpenMailFrame");open.TitleContainer={TitleText=label(open)}
 local prev=frame("InboxPrevPageButton");local prevText=label(prev)
 local next=frame("InboxNextPageButton");local nextText=label(next)
+local inbox=frame("InboxFrame")
+inbox.PrevPageButton,inbox.NextPageButton=prev,next
+_G.InboxPrevPageButton,_G.InboxNextPageButton=nil,nil
+function inbox:Update() prevText:SetTextColor(1,.82,0,1) end
+function open:Update() self.TitleContainer.TitleText:SetTextColor(1,.82,0,1) end
 local click=function() error("mail action invoked") end
 prev:SetScript("OnClick",click);next:SetScript("OnClick",click)
 local labels={}
@@ -23,6 +28,8 @@ _G.SendMailBodyEditBox=env.NewFrame("EditBox",nil,_G.SendMailScrollFrame)
 _G.SendMailBodyEditBox.RegisterForWidgetSet=false
 skin.OnAddOnLoaded=function(_,fn) fn() end
 assert(loadfile(arg[1] or "modules/skinning/frames/mail.lua"))("QUI",ns)
+inbox:Update()
+open:Update()
 for _,t in ipairs({mail.TitleContainer.TitleText,open.TitleContainer.TitleText,prevText,nextText,unpack(labels)}) do
  local r,g,b=t:GetTextColor();assert(r==g and g==b,"mail chrome must use neutral text")
 end

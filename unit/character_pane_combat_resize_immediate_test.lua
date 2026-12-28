@@ -40,7 +40,7 @@ local AnchorCharacterFrameBottomTabs = function() end
 local InCombatLockdown = function() return true end
 local frameState, EMPTY = {}, {}
 ]] .. slice(
-    "local function HideBlizzardDecorations()",
+    "local function HidePaperDollArt()",
     "local function CreateCustomBackground()") .. [[
 return function()
     HideBlizzardDecorations()

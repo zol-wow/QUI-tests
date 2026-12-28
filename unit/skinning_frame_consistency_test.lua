@@ -60,7 +60,7 @@ assertContains(professions, "SkinBase.SkinDropdown(recipeList.FilterDropdown, { 
     "Professions filter dropdown must use the canonical default strip + belowChildren")
 assertContains(professions, "SkinBase.SkinTabGroup(tabs, frame, { hover = true, dockBottom = true })",
     "Professions main tabs must keep selected-state-aware hover")
-assertContains(professions, "SkinBase.SkinTab(tab, owner, { hover = true })",
+assertContains(professions, "SkinBase.SkinTab(tab, specPage, { hover = true })",
     "Professions spec pool tabs must keep hover via the shared single-tab helper")
 assertAbsent(professions, "local function StyleFilterDropdown",
     "Professions must no longer hand-roll the filter dropdown styler")
@@ -77,7 +77,7 @@ assertContains(instanceFrames, "SkinBase.SkinTabGroup(pveTabs, PVEFrame, { resiz
     "PVE tabs must remeasure after the QUI font is applied")
 assertContains(mail, "SkinBase.SkinTabGroup(SkinBase.CollectNumberedTabs(\"MailFrame\", 2), frame, { resizeToText = true, dockBottom = true })",
     "Mail tabs must remeasure after the QUI font is applied")
-assertContains(journals, "SkinBase.SkinTabGroup(tabs, frame, { resizeToText = true, dockBottom = true })",
+assertContains(journals, "SkinBase.SkinTabGroup(tabs, owner, { resizeToText = true, dockBottom = true, dockOwner = frame })",
     "Collections tabs must remeasure after the QUI font is applied")
 assertContains(inspect, "SkinBase.SkinTabGroup(SkinBase.CollectNumberedTabs(\"InspectFrame\", 3), InspectFrame, { font = true, resizeToText = true, dockBottom = true, dockOwner = customBg })",
     "Inspect tabs must remeasure after the QUI font is applied")

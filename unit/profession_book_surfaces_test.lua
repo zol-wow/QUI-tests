@@ -22,6 +22,13 @@ _G.ProfessionsBookPage1 = book:CreateTexture()
 _G.ProfessionsBookPage2 = book:CreateTexture()
 local row = Frame("Frame", "PrimaryProfession1", book)
 _G.PrimaryProfession1 = row
+local card = Frame("Frame", nil, book)
+book.ProfessionsContentFrame = { PrimaryProfession2 = card }
+card.ProfessionName = card:CreateFontString()
+card.Rank = card:CreateFontString()
+card.StatusBar = Frame("StatusBar", nil, card)
+card.StatusBar.rankText = card.StatusBar:CreateFontString()
+function book:Update() card.ProfessionName:SetTextColor(1, .82, 0) end
 row.icon = row:CreateTexture()
 for _, key in ipairs({ "professionName", "specialization", "missingHeader", "rank", "missingText" }) do
     row[key] = row:CreateFontString()
@@ -55,6 +62,10 @@ for _, protected in ipairs({ book, row, spell }) do
 end
 assert(loadfile(os.getenv("QUI_PROFESSIONS_SOURCE") or "modules/skinning/frames/professions.lua"))("QUI", env.ns)
 assert(env.SkinBase.GetBackdrop(book), "Profession Book must share the QUI window shell")
+book:Update()
+assert(env.SkinBase.GetBackdrop(card) and env.SkinBase.GetBackdrop(card.StatusBar),
+    "Retail profession cards and rank bars must be styled")
+assert(select(2, card.ProfessionName:GetTextColor()) == 1, "Retail profession update must restore label color")
 assert(env.SkinBase.GetBackdrop(row)._quiRoundedSurface, "profession cards must render rounded inner surfaces")
 assert(_G.ProfessionsBookPage1:GetAlpha() == 0 and _G.ProfessionsBookPage2:GetAlpha() == 0,
     "native parchment must stay suppressed")

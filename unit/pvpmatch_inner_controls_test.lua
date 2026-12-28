@@ -80,7 +80,16 @@ env.profile.general.skinPVPMatch = false
 scoreboard:Show()
 assert(not env.SkinBase.IsSkinned(scoreboard), "first-show callback must respect the current setting")
 env.profile.general.skinPVPMatch = true
+scoreboard.Tabs = {}
+scoreboard.selectedTab = 2
+for i = 1, 3 do
+    local tab = env.NewFrame("Button", nil, scoreboard)
+    tab:SetID(i)
+    scoreboard.Tabs[i] = tab
+end
 loaded()
+assert(env.SkinBase.GetFrameData(scoreboard.Tabs[2], "tabUnderline"):IsShown(),
+    "native PvP tabs exposed on the owner must be styled even without a content container")
 assert(env.SkinBase.IsSkinned(scoreboard), "already-visible scoreboard must initialize during combat")
 local showHooks = #scoreboard.hooks.OnShow
 scoreboard:Hide()

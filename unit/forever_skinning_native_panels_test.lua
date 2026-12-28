@@ -28,7 +28,7 @@ end
 for _, method in ipairs({ "SkinWindow", "SkinCloseButton", "SkinButton", "SkinDropdown", "SkinEditBox",
     "SkinTrimScrollBar", "HookScrollBoxRowFonts", "SkinFrameText", "ApplyButtonFontObjectsDeep",
     "HidePortraitFrameChrome", "StripTextures", "CreateBackdrop", "RefreshFrameBackdropColors", "RefreshWidget",
-    "SkinButtonFrameTemplate", "ApplyButtonFontObjects", "SkinTab", "LockFrameTextObjects",
+    "SkinButtonFrameTemplate", "ApplyButtonFontObjects", "SkinTab", "RefreshSideTabSelected", "LockFrameTextObjects",
     "HookScrollBoxAcquired", "ForEachScrollBoxFrame", "ClampTextureHidden", "RoundIconTexture", "RegisterScaleRefresh" }) do
     SkinBase[method] = function(frame) Record(method, frame) end
 end
