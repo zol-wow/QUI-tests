@@ -3,10 +3,10 @@
 This snapshot is reference material for porting QUI. Its presence and the TOC
 interface declaration do not establish runtime compatibility.
 
-- Client build: **1.60.1.71139**; interface **16001**.
-- Source: [Gethe/wow-ui-source, forever](https://github.com/Gethe/wow-ui-source/tree/d9c22e32cb240afb82bb2ecefbb78ef935333f59).
-- Pinned commit: `d9c22e32cb240afb82bb2ecefbb78ef935333f59`.
-- Vendored: 2026-12-01; 4,500 files in `framexml/Interface/` and 642 generated
+- Client build: **1.60.1.71619**; interface **16001**.
+- Source: [Gethe/wow-ui-source, forever](https://github.com/Gethe/wow-ui-source/tree/2b3f09328bec9bc7ccc08aa3a15090d0307d86ac).
+- Pinned commit: `2b3f09328bec9bc7ccc08aa3a15090d0307d86ac`.
+- Vendored: 2026-12-27; 4,503 files in `framexml/Interface/` and 643 generated
   documentation Lua files in `api-docs/blizzard/`.
 
 `framexml/Interface/` is an exact copy of the pinned upstream `Interface/` tree.

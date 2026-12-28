@@ -1703,6 +1703,7 @@ return {
     ["C_NamePlateManager.SetNamePlateHitTestInsets"] = { secretArguments = "NotAllowed", returnArity = 0 },
     ["C_NamePlateManager.SetNamePlateSimplified"] = { secretArguments = "AllowedWhenUntainted", returnArity = 0 },
     ["C_NameUtil.ReplaceSurnameSeparatorWithLinkSeparator"] = { secretArguments = "AllowedWhenUntainted", returnArity = 1 },
+    ["C_Navigation.GetDistance"] = { returnArity = 1, preconditions = { "RequiresPlayerPositionAccess" } },
     ["C_Navigation.GetNextWaypointForMap"] = { secretArguments = "AllowedWhenUntainted", returnArity = 3 },
     ["C_NeighborhoodInitiative.AddTrackedInitiativeTask"] = { secretArguments = "AllowedWhenUntainted", returnArity = 0 },
     ["C_NeighborhoodInitiative.GetInitiativeTaskChatLink"] = { secretArguments = "AllowedWhenUntainted", returnArity = 1 },

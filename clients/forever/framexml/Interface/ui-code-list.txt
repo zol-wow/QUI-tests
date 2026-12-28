@@ -610,6 +610,7 @@ Interface\AddOns\Blizzard_APIDocumentationGenerated\UnitConstantsDocumentation.l
 Interface\AddOns\Blizzard_APIDocumentationGenerated\UnitDocumentation.lua
 Interface\AddOns\Blizzard_APIDocumentationGenerated\UnitHealPredictionCalculatorAPIDocumentation.lua
 Interface\AddOns\Blizzard_APIDocumentationGenerated\UnitHealPredictionCalculatorSharedDocumentation.lua
+Interface\AddOns\Blizzard_APIDocumentationGenerated\UnitPredicatesDocumentation.lua
 Interface\AddOns\Blizzard_APIDocumentationGenerated\UnitRoleDocumentation.lua
 Interface\AddOns\Blizzard_APIDocumentationGenerated\UnitSexConstantsDocumentation.lua
 Interface\AddOns\Blizzard_APIDocumentationGenerated\UnitSharedDocumentation.lua
@@ -1544,6 +1545,7 @@ Interface\AddOns\Blizzard_DurabilityFrame\DurabilityFrame.xml
 Interface\AddOns\Blizzard_EditMode\Blizzard_EditMode.toc
 Interface\AddOns\Blizzard_EditMode\Camelot\EditModeManagerOverrides.lua
 Interface\AddOns\Blizzard_EditMode\Camelot\EditModePresetLayoutConstants.lua
+Interface\AddOns\Blizzard_EditMode\Camelot\EditModeSettingDisplayInfoOverrides.lua
 Interface\AddOns\Blizzard_EditMode\Camelot\EditModeSystemTemplates.lua
 Interface\AddOns\Blizzard_EditMode\Camelot\EditModeUtil.lua
 Interface\AddOns\Blizzard_EditMode\Cata\EditModeManagerOverrides.lua
@@ -3558,6 +3560,7 @@ Interface\AddOns\Blizzard_SharedXML\Blizzard_SharedXML.toc
 Interface\AddOns\Blizzard_SharedXML\BulletPoint.lua
 Interface\AddOns\Blizzard_SharedXML\BulletPoint.xml
 Interface\AddOns\Blizzard_SharedXML\ButtonGroup.lua
+Interface\AddOns\Blizzard_SharedXML\Camelot\InterfaceUtilOverrides.lua
 Interface\AddOns\Blizzard_SharedXML\Camelot\NineSliceLayoutOverrides.lua
 Interface\AddOns\Blizzard_SharedXML\Camelot\ProgressBars\ColoredProgressBar.lua
 Interface\AddOns\Blizzard_SharedXML\Camelot\ProgressBars\ColoredProgressBar.xml
