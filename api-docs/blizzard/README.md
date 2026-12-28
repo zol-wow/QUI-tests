@@ -13,9 +13,9 @@ The canonical source is [`Gethe/wow-ui-source`](https://github.com/Gethe/wow-ui-
 
 ## Current state
 
-This directory contains the `12.1.7.71238` snapshot of Blizzard's generated API
-documentation tables, vendored on 2026-12-01 from `live` commit
-`978ef21c3a9f4427064bea2bc5175aba034518b6`. The taint analyzer reads these files
+This directory contains the `12.1.7.71586` snapshot of Blizzard's generated API
+documentation tables, vendored on 2026-12-27 from `live` commit
+`1b7e7107d1f403ecbffa334516e711861f8eb15e`. The taint analyzer reads these files
 through the derived index at `tests/api-docs/api-index.lua`. Regenerate the
 index after replacing or adding Blizzard documentation files:
 
