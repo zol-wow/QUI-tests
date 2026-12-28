@@ -109,9 +109,10 @@ local mapNS = {
     WhenLoggedIn = function(fn) fn() end,
 }
 
+local queue = dofile("tools/_combat_queue.lua")(mapNS, { createFrame = false })
 assert(loadfile("modules/dungeon/map_teleports.lua"))("QUI", mapNS)
-assert(eventFrame.events.SPELL_UPDATE_COOLDOWN and eventFrame.events.PLAYER_REGEN_ENABLED,
-    "map teleports must listen for cooldown changes and combat exit")
+assert(eventFrame.events.SPELL_UPDATE_COOLDOWN and not eventFrame.events.PLAYER_REGEN_ENABLED,
+    "map teleports must listen for cooldown changes only")
 assert(worldMap.hooks.OnShow, "map teleports must hook the world map")
 worldMap.hooks.OnShow()
 assert(mapCooldown.setCount == 1, "opening the map must paint teleport cooldowns")
@@ -122,11 +123,16 @@ canMutate = false
 eventFrame.scripts.OnEvent(eventFrame, "SPELL_UPDATE_COOLDOWN")
 assert(mapCooldown.setCount == 1, "blocked map cooldown updates must not mutate the widget")
 assert(mapFetchCalls == 1, "blocked map cooldown updates must not allocate duration objects")
+assert(queue.events.PLAYER_REGEN_ENABLED and not queue.Ticking(),
+    "a cooldown update blocked out of combat must wait for the next combat exit")
 canMutate = true
-eventFrame.scripts.OnEvent(eventFrame, "PLAYER_REGEN_ENABLED")
+queue.CombatEnd()
+assert(mapCooldown.setCount == 1, "teleport cooldowns must not repaint on the frame that ends combat")
+queue.FlushDeferred()
 assert(mapCooldown.setCount == 2, "combat exit must repaint a deferred teleport cooldown")
 assert(mapFetchCalls == 2, "combat exit must fetch the deferred map cooldown")
-eventFrame.scripts.OnEvent(eventFrame, "PLAYER_REGEN_ENABLED")
+queue.CombatEnd()
+queue.FlushDeferred()
 assert(mapCooldown.setCount == 2, "combat exit must not repaint without deferred work")
 assert(mapFetchCalls == 2, "combat exit must not fetch without deferred work")
 
@@ -170,9 +176,10 @@ local dungeonNS = {
     },
 }
 
+queue = dofile("tools/_combat_queue.lua")(dungeonNS, { createFrame = false })
 assert(loadfile("modules/dungeon/teleport.lua"))("QUI", dungeonNS)
-assert(dungeonEventFrame.events.SPELL_UPDATE_COOLDOWN and dungeonEventFrame.events.PLAYER_REGEN_ENABLED,
-    "instance teleports must listen for cooldown changes and combat exit")
+assert(dungeonEventFrame.events.SPELL_UPDATE_COOLDOWN and not dungeonEventFrame.events.PLAYER_REGEN_ENABLED,
+    "instance teleports must listen for cooldown changes only")
 assert(dungeonHook, "instance teleports must hook challenge-frame updates")
 dungeonHook()
 assert(dungeonCooldown.setCount == 1 and dungeonCooldown.lastDuration == dungeonDuration,
@@ -187,11 +194,16 @@ dungeonCanMutate = false
 dungeonEventFrame.scripts.OnEvent(dungeonEventFrame, "SPELL_UPDATE_COOLDOWN")
 assert(dungeonCooldown.setCount == 1, "blocked instance cooldown updates must not mutate the widget")
 assert(dungeonFetchCalls == 1, "blocked instance cooldown updates must not allocate duration objects")
+assert(queue.events.PLAYER_REGEN_ENABLED and not queue.Ticking(),
+    "an instance cooldown update blocked out of combat must wait for the next combat exit")
 dungeonCanMutate = true
-dungeonEventFrame.scripts.OnEvent(dungeonEventFrame, "PLAYER_REGEN_ENABLED")
+queue.CombatEnd()
+assert(dungeonCooldown.setCount == 1, "instance teleports must not repaint on the frame that ends combat")
+queue.FlushDeferred()
 assert(dungeonCooldown.setCount == 2, "instance teleports must repaint after a blocked mutation")
 assert(dungeonFetchCalls == 2, "instance combat exit must fetch the deferred cooldown")
-dungeonEventFrame.scripts.OnEvent(dungeonEventFrame, "PLAYER_REGEN_ENABLED")
+queue.CombatEnd()
+queue.FlushDeferred()
 assert(dungeonCooldown.setCount == 2, "instance teleports must not repaint without deferred work")
 assert(dungeonFetchCalls == 2, "instance combat exit must not fetch without deferred work")
 dungeonDurationResult = nil

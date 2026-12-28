@@ -27,13 +27,12 @@ function methods:SetScript(event, callback) self.scripts[event] = callback end
 function methods:GetNormalTexture() return nil end
 function methods:GetStatusBarTexture() return self.fill end
 
-local timers, events, data = {}, {}, setmetatable({}, { __mode = "k" })
+local timers, data = {}, setmetatable({}, { __mode = "k" })
 local state = { vehicle = false, health = false, mana = false, combat = false }
 local env = setmetatable({ floor = math.floor, STANDARD_TEXT_FONT = "font" }, { __index = _G })
 env._G = env
 env.CreateFrame = function(_, _, parent)
     local frame = widget(parent)
-    events[#events + 1] = frame
     return frame
 end
 env.C_Timer = { After = function(_, callback) timers[#timers + 1] = callback end }
@@ -106,6 +105,7 @@ local ns = {
 local function flush()
     while #timers > 0 do local batch = timers; timers = {}; for _, callback in ipairs(batch) do callback() end end
 end
+local queue = dofile("tools/_combat_queue.lua")(ns, { env = env, createFrame = false })
 load(arg[1] or "modules/skinning/frames/overrideactionbar.lua", ns)
 for _, vehicle in ipairs({ false, true }) do
     state.vehicle = vehicle
@@ -160,8 +160,12 @@ state.combat, state.vehicle, state.health, state.mana = true, false, false, fals
 bar:UpdateSkin()
 flush()
 assert(not bar.healthBar:IsShown() and not bar.powerBar:IsShown(), "combat updates must preserve native visibility")
+assert(ns.CombatQueue.IsPending("OverrideActionBarSkin"), "combat updates must queue the protected layout")
 state.combat = false
-events[1].scripts.OnEvent(events[1], "PLAYER_REGEN_ENABLED")
+queue.CombatEnd()
+assert(ns.CombatQueue.IsPending("OverrideActionBarSkin"), "the skin waits for a frame after combat")
+queue.FlushDeferred()
+assert(not ns.CombatQueue.IsPending("OverrideActionBarSkin") and #timers > 0, "combat recovery must restyle the bar")
 flush()
 assert(not bar.healthBar:IsShown() and not bar.powerBar:IsShown(), "combat recovery must preserve native visibility")
 print("OK: overrideactionbar_native_visibility_test")

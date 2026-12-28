@@ -49,6 +49,7 @@ for _, path in ipairs({
     "core/utils.lua",
     "core/settings/util.lua", "core/settings/schema.lua", "core/settings/registry.lua",
     "core/settings/nav.lua", "core/settings/provider_features.lua", "core/settings_layout_shared.lua",
+    "modules/qol/loadouts.lua", "modules/qol/settings/loadouts.lua",
     "modules/qol/settings/qol_content.lua", "modules/layout/settings/bonus_roll_provider.lua",
     "QUI_Options/tiles/global.lua", "QUI_Options/tiles/qol.lua",
 }) do
@@ -60,7 +61,7 @@ ns.QUI_QoLTile.Register({})
 local expected = {
     "fpsPreset", "combatText", "automation", "popupBlocker", "quickSalvage", "consumables",
     "targetDistance", "merchantGrid", "friendsList", "extendedIgnore", "eventSounds",
-    "soundMute", "notifications", "bonusRoll",
+    "soundMute", "notifications", "bonusRoll", "loadouts", "groupFinder",
 }
 assert(#specs.qol.subPages == #expected, "QoL keeps every page outside Options Window")
 for index, id in ipairs(expected) do

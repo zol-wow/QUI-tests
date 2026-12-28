@@ -101,13 +101,14 @@ sandbox.RightManagedFrameContainer = container
 for name, method in pairs(sandbox.EditModeSystemMixin) do frame[name] = method end
 frame.SetPoint = frame.SetPointOverride
 frame.ClearAllPoints = frame.ClearAllPointsOverride
+local runtime = section(source, "local function RuntimeAnchor", "local function GetSavedFrameAnchorSettings")
 local guard = section(source, "local _anchorGuardedFrames = {}", "local function InstallAllAnchorGuards()")
 local position = section(source, "local _editModeReapplyGuard = false", "function QUI_Anchoring:SetHelpers")
 local apply = section(source, "function QUI_Anchoring:ApplyFrameAnchor", "ComputeAnchorApplyOrder = function")
 local override = section(source, "local function SetFrameOverride", "local VALID_BOSS_GROW_DIRECTION")
 local combatEvent = section(source, "local anchoredFramesCombatFrame = CreateFrame", "local layoutUpdateFrame = CreateFrame")
 local install, eventFrame, guarded = execute("local pendingAnchoredFrameUpdateAfterCombat = false\n"
-    .. position .. override .. guard .. "\nlocal AnchorOrPin = function(_, ...) return SmoothSetPoint(...) end\n"
+    .. runtime .. position .. override .. guard .. "\nlocal AnchorOrPin = function(_, ...) return SmoothSetPoint(...) end\n"
     .. apply .. combatEvent .. "\nreturn InstallAnchorGuard, anchoredFramesCombatFrame, function(fn) _editModeReapplyGuard = true; fn(); _editModeReapplyGuard = false end")
 function anchoring:ApplyAllFrameAnchors() self:ApplyFrameAnchor("equipmentDurability", db.equipmentDurability) end
 install(frame, "equipmentDurability")

@@ -18,6 +18,7 @@ function methods:IsShown() return self.shown end
 function methods:IsVisible() return self.shown end
 function methods:SetScript(event, callback) self.scripts[event] = callback end
 function methods:RegisterEvent(event) self.events[event] = true end
+function methods:UnregisterEvent(event) self.events[event] = nil end
 methods.ClearAllPoints = noop
 methods.SetPoint = noop
 
@@ -72,13 +73,15 @@ end
 local native = readFile("tests/framexml/Interface/AddOns/Blizzard_UIPanels_Game/Mainline/MerchantFrame.lua")
 local nativeEvents = assert(native:match("(function MerchantFrame_OnEvent%(.+)\nfunction MerchantFrame_OnShow"))
 execute(nativeEvents, "native merchant events")
-execute(readFile(arg[1] or "modules/qol/merchant_grid.lua"), "merchant grid", "QUI", {
+local gridNS = {
     Helpers = {
         CreateDBGetter = function() return function() return settings end end,
         CanAccessFrame = function(frame) return frame and frame.accessible ~= false end,
     },
     WhenLoggedIn = function(callback) callback() end,
-})
+}
+dofile("tools/_combat_queue.lua")(gridNS, { env = env })
+execute(readFile(arg[1] or "modules/qol/merchant_grid.lua"), "merchant grid", "QUI", gridNS)
 
 local function refreshFromPurchase()
     env.MerchantFrame_OnEvent(env.MerchantFrame, "MERCHANT_UPDATE")

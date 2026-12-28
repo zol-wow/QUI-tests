@@ -1,5 +1,36 @@
 do
     local deferred = (dofile("tests/helpers/spell_reminders.lua"))()
+    -- The runtime sleeps between known deadlines. Every timer it starts must be
+    -- a one-shot, so record deadlines and drive them on the fixture clock.
+    local newTicker = C_Timer.NewTicker
+    C_Timer.NewTicker = function(delay, fn, iterations)
+        assert(iterations == 1, "the runtime must not start a permanent ticker")
+        local timer = newTicker(delay, fn)
+        timer.due = deferred.now + delay
+        return timer
+    end
+    local function Pending()
+        local live = {}
+        for _, timer in ipairs(deferred.timers) do
+            if not timer.cancelled then live[#live + 1] = timer end
+        end
+        table.sort(live, function(a, b) return a.due < b.due end)
+        return live
+    end
+    -- Returns how many wake-ups the span cost.
+    local function Advance(seconds)
+        local finish, fired = deferred.now + seconds, 0
+        while true do
+            local timer = Pending()[1]
+            if not timer or timer.due > finish then break end
+            fired = fired + 1
+            assert(fired < 100, "timers must not re-arm without making progress")
+            deferred.now = math.max(deferred.now, timer.due)
+            timer.callback()
+        end
+        deferred.now = finish
+        return fired
+    end
     deferred.secretAuras = true
     assert(not deferred.combat)
     assert(deferred.R.Add(10060))
@@ -14,13 +45,53 @@ do
     deferred.emit("ADDON_RESTRICTION_STATE_CHANGED")
     assert(not deferred.R.pending and deferred.R.hosts[10060],
         "lifting aura restrictions must initialize the first reminder without an unrelated event")
-    assert(#deferred.timers == 2, "lifting restrictions must start update and maintenance timers")
-    for _, timer in ipairs(deferred.timers) do
-        assert(not timer.cancelled, "deferred initialization must leave both timers active")
-        timer.callback()
-    end
+    -- Nothing is on cooldown. The one pending timer keeps recycled group
+    -- frames bound while Power Infusion tracks them, once a second.
+    assert(#Pending() == 1 and Pending()[1].due == deferred.now + 1,
+        "lifting restrictions must start group-frame maintenance and nothing else")
+    assert(Advance(5) == 5 and #Pending() == 1, "maintenance must re-arm once per second without piling up")
     assert(not deferred.R.pending and deferred.R.hosts[10060].shown,
         "the recovered reminder must remain active after its timers run")
+
+    deferred.grouped = false
+    deferred.emit("GROUP_ROSTER_UPDATE")
+    Advance(1)
+    assert(#Pending() == 0, "an idle reminder outside a group must not keep a timer")
+
+    -- A readable cooldown needs one wake-up at its end, without a final event.
+    deferred.cooldowns[10060] = { isActive = true, isEnabled = true, startTime = deferred.now, duration = 120 }
+    deferred.emit("SPELL_UPDATE_COOLDOWN")
+    assert(deferred.R.states[10060].cooldown.ready == false and #Pending() == 1,
+        "a running cooldown must schedule its next deadline")
+    local wakes = Advance(119)
+    assert(deferred.R.states[10060].cooldown.ready == false, "the cooldown must not end early")
+    deferred.cooldowns[10060] = { isActive = false, isEnabled = true, startTime = 0, duration = 0 }
+    wakes = wakes + Advance(2)
+    assert(deferred.R.states[10060].cooldown.ready == true, "the deadline must pick up readiness by itself")
+    assert(wakes <= 5, "a two minute cooldown must not be polled, saw " .. wakes .. " wake-ups")
+    Advance(30)
+    assert(#Pending() == 0, "a ready reminder must go back to sleep")
+
+    -- A secret cooldown has no readable end, so it is polled while it runs.
+    local secretHelper = dofile("tests/helpers/secret_sentinel.lua")
+    local restore = secretHelper.InstallSecretStub()
+    local opaque = secretHelper.MakeSecretSentinel()
+    deferred.cooldowns[10060] = { isActive = true, isEnabled = true, startTime = opaque, duration = opaque }
+    deferred.emit("SPELL_UPDATE_COOLDOWN")
+    assert(Advance(1) >= 4 and #Pending() == 1, "a secret cooldown must be polled")
+    deferred.cooldowns[10060] = { isActive = false, isEnabled = true, startTime = 0, duration = 0 }
+    Advance(1)
+    assert(deferred.R.states[10060].cooldown.ready == true, "polling must notice the end of a secret cooldown")
+    Advance(30)
+    assert(#Pending() == 0, "polling must stop once the secret cooldown is over")
+    secretHelper.RestoreSecretStub(restore)
+
+    deferred.cooldowns[10060] = { isActive = true, isEnabled = true, startTime = deferred.now, duration = 120 }
+    deferred.emit("SPELL_UPDATE_COOLDOWN")
+    assert(#Pending() == 1)
+    deferred.db.enabled = false
+    deferred.R.Refresh()
+    assert(#Pending() == 0, "disabling reminders must cancel every timer")
 end
 
 local H = (dofile("tests/helpers/spell_reminders.lua"))()

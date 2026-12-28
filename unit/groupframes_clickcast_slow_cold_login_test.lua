@@ -191,6 +191,7 @@ local function loadModule(initialSpecReady, clickCast)
         raidGroupHeaders = {},
     }
 
+    ns.testQueue = dofile("tools/_combat_queue.lua")(ns)
     assert(loadfile("QUI_GroupFrames/groupframes/groupframes_clickcast.lua"))("QUI", ns)
     assert(ns.QUI_GroupFrameClickCast, "clickcast module should expose its API")
 
@@ -390,7 +391,7 @@ do
     assert(casterKeyCount() == 0, "precondition: secure rebuild cannot happen mid-combat")
 
     inCombat = false
-    eventFrame.scripts.OnEvent(eventFrame, "PLAYER_REGEN_ENABLED")
+    ns.testQueue.CombatEnd()
     flushAfter()
 
     assert(casterKeyCount() == 1, "caster keycount = " .. casterKeyCount()

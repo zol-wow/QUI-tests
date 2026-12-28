@@ -164,6 +164,7 @@ local ns = {
         if object and object[name] then return pcall(object[name], object, ...) end
     end,
 }
+dofile("tools/_combat_queue.lua")(ns)
 assert(loadfile(arg[1] or "modules/qol/blizzard_mover.lua"))("QUI", ns)
 local mover = assert(ns.QUI_BlizzardMover)
 mover.functions.InitDB()

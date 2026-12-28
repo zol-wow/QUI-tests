@@ -75,7 +75,8 @@ local function slice(a,b)
     local i = assert(src:find(a,1,true))
     return src:sub(i, assert(src:find(b,i, true))-1)
 end
-local code = slice("local function GetHealthPct(", "local function GetGeneralSettings(")
+local code = slice("local EMPTY_TABLE =", "local inInitSafeWindow")
+    .. slice("local function GetHealthPct(", "local function GetGeneralSettings(")
     .. slice("local _predictionVisCurve", "local GetUnitClassColor")
     .. slice("QUI_UF.TruncateName =", "local function UpdateIndicators(")
     .. "return UpdateHealth, UpdatePowerText, UpdateAbsorbs, UpdateHealPrediction"

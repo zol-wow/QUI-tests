@@ -131,6 +131,13 @@ parent.damageMeterType = 9
 meter.Window._SetRowSource(parent, row, { name = "Death", totalAmount = secretAmount }, secretMax)
 assert(row.Bar.low == 0 and row.Bar.high == 1 and row.Bar.value == 1, "Deaths should keep a full-width bar")
 
+local spell = { name = "Entry", totalAmount = 25 }
+meter.Breakdown._SetSpellRow(breakdown, row, spell, 100, 300)
+meter.Breakdown._SetDeathRow(breakdown, row, { spellName = "Hit", amount = 12, currentHP = 50 }, 100)
+assert(row.Bar.high == 1 and row.Bar.value == 0.5)
+meter.Breakdown._SetSpellRow(breakdown, row, spell, 100, 300)
+assert(row.Bar.high == 100 and row.Bar.value == 25, "recycled breakdown rows must restore the previous fill")
+
 local deathEvent = { spellName = "Hit", amount = 12, currentHP = quantityAmount }
 meter.Breakdown._SetDeathRow(breakdown, row, deathEvent, quantityMax)
 assert(rawequal(row.Bar.high, quantityMax) and rawequal(row.Bar.value, quantityAmount),

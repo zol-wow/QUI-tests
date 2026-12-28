@@ -98,10 +98,25 @@ function wipe(tbl)
     return tbl
 end
 
+_G.IsInRaid = function() return env.inRaid end
+_G.IsInGroup = function() return env.inGroup end
+_G.GetNumGroupMembers = function() return env.numMembers or 0 end
+
+local tooltipHooks = {}
 GameTooltip = {
+    IsForbidden = function() return false end,
     IsShown = function() return env.tooltipShown end,
     GetUnit = function() return env.tooltipUnit and "SomeName" or nil, env.tooltipUnit end,
+    HookScript = function(_, script, fn)
+        tooltipHooks[script] = tooltipHooks[script] or {}
+        tooltipHooks[script][#tooltipHooks[script] + 1] = fn
+    end,
 }
+local function syncTooltip(shown, unit)
+    env.tooltipShown, env.tooltipUnit = shown, unit
+    local ev = shown and "OnTooltipSetUnit" or "OnHide"
+    for _, fn in ipairs(tooltipHooks[ev] or {}) do fn(GameTooltip) end
+end
 
 local function noop() end
 local createdFrames = {}
@@ -109,12 +124,17 @@ function CreateFrame()
     local f = {
         _onEvent = nil,
         _onUpdate = nil,
-        _registeredGlobal = false,
         _registeredUnit = nil,
-        _registeredEvents = {}, -- [event] = true, any RegisterEvent (Task 3: ADDON_RESTRICTION_STATE_CHANGED)
+        _registeredEvents = {},
         RegisterEvent = function(self, event)
-            if event == "UNIT_AURA" then self._registeredGlobal = true end
             self._registeredEvents[event] = true
+        end,
+        UnregisterEvent = function(self, event)
+            self._registeredEvents[event] = nil
+        end,
+        UnregisterAllEvents = function(self)
+            self._registeredEvents = {}
+            self._registeredUnit = nil
         end,
         RegisterUnitEvent = function(self, event, unit)
             if event == "UNIT_AURA" then self._registeredUnit = unit end
@@ -140,38 +160,34 @@ assert(SecretSentinel.LoadInstrumented("core/aura_events.lua"))("QUI", ns)
 local AuraEvents = ns.AuraEvents
 assert(AuraEvents, "core/aura_events.lua must publish ns.AuraEvents")
 
--- Locate every per-unit roster frame (keyed by the token it registered for),
--- the global non-roster catch-all frame, and the coalescing frame.
-local rosterHandlers = {}
-local eventFrame, coalesceFrame
+local coalesceFrame, liftFrame
 for _, f in ipairs(createdFrames) do
-    if f._registeredUnit and f._onEvent then rosterHandlers[f._registeredUnit] = f._onEvent end
-    if f._registeredGlobal and f._onEvent then eventFrame = f end
     if f._onUpdate then coalesceFrame = f end
-end
-assert(rosterHandlers["player"], "could not find the player roster frame's OnEvent handler")
-assert(rosterHandlers["party1"], "could not find the party1 roster frame's OnEvent handler")
-assert(eventFrame, "could not find the global UNIT_AURA router frame")
-assert(coalesceFrame, "could not find the coalescing frame")
-
--- Task 3: the restriction-lift notifier frame, identified by the event it
--- registered (ADDON_RESTRICTION_STATE_CHANGED -- see the RESTRICTION LIFT
--- section in core/aura_events.lua and the Step 1 research quotes in the
--- task-3 report for why this event, alone, is the chosen signal).
-local liftFrame
-for _, f in ipairs(createdFrames) do
     if f._registeredEvents["ADDON_RESTRICTION_STATE_CHANGED"] and f._onEvent then
         liftFrame = f
     end
+    assert(not f._registeredEvents["UNIT_AURA"], "must never register global UNIT_AURA")
 end
+assert(coalesceFrame, "could not find the coalescing frame")
 assert(liftFrame, "could not find the restriction-lift notifier frame (ADDON_RESTRICTION_STATE_CHANGED)")
 
-local function rosterHandler_for(unit) return rosterHandlers[unit] end
-local function nonRosterHandler(...) return eventFrame._onEvent(...) end
+local function findFrameFor(unit)
+    for _, f in ipairs(createdFrames) do
+        if f._registeredUnit == unit and f._onEvent then return f end
+    end
+    return nil
+end
+local function findHandlerFor(unit)
+    local f = findFrameFor(unit)
+    if not f then return nil end
+    return function(_, event, arg1, updateInfo)
+        return f._onEvent(f, event, arg1, updateInfo)
+    end
+end
 local function drain() coalesceFrame._onUpdate(coalesceFrame) end
 
--- Recorder: subscribe on every filter tier so misrouted dispatches (wrong
--- tier, wrong unit token) are visible too, not just "all".
+-- Recorder: subscribe on every filter tier so lazy roster frames register and
+-- misrouted dispatches (wrong tier, wrong unit token) are visible too.
 local recorded -- list of { tier = ..., unit = ..., info = ... }
 local function resetRecorder() recorded = {} end
 local function record(tier)
@@ -179,10 +195,15 @@ local function record(tier)
         recorded[#recorded + 1] = { tier = tier, unit = unit, info = info }
     end
 end
+-- Start in a 5-man party so player + party1..4 frames register lazily on Subscribe.
+env.inRaid, env.inGroup, env.numMembers = false, true, 5
 AuraEvents:Subscribe("all", record("all"))
 AuraEvents:Subscribe("roster", record("roster"))
 AuraEvents:Subscribe("player", record("player"))
 AuraEvents:Subscribe("group", record("group"))
+assert(findHandlerFor("player"), "could not find the player roster frame's OnEvent handler")
+assert(findHandlerFor("party1"), "could not find the party1 roster frame's OnEvent handler")
+local function rosterHandler_for(unit) return assert(findHandlerFor(unit), "missing unit handler for " .. tostring(unit)) end
 
 local function dispatchedTo(tier, unit)
     for _, r in ipairs(recorded) do
@@ -212,35 +233,21 @@ if ok_a then
 end
 
 ---------------------------------------------------------------------------
--- (b) non-roster OnEvent with a secret unit -> dropped, no throw, no
+-- (b) tooltip hook with a secret unit -> dropped, no throw, no
 -- dispatch under any subscriber tier.
 ---------------------------------------------------------------------------
 resetRecorder()
-env.inCombat, env.tooltipShown, env.tooltipUnit = false, false, nil
-local preCallCount_b = InCombatLockdownCalls
+env.inCombat = false
 local secretUnit_b = SecretSentinel.MakeSecretSentinel()
-local frame_catchall = { _isFrame = true }
-local ok_b, err_b = pcall(nonRosterHandler, frame_catchall, "UNIT_AURA", secretUnit_b, {})
-check("(b) non-roster catch-all does not throw on a secret unit", ok_b)
+local ok_b, err_b = pcall(syncTooltip, true, secretUnit_b)
+check("(b) tooltip unit sync does not throw on a secret unit", ok_b)
 if not ok_b then print("      error was: " .. tostring(err_b)) end
 drain()
-check("(b) no dispatch to ANY subscriber tier for a secret non-roster unit",
+check("(b) no dispatch to ANY subscriber tier for a secret tooltip unit",
     #recorded == 0)
--- Distinguishes R2 (probe-and-return-FIRST) from "happens to drop anyway":
--- pre-fix, IsNonRosterEventInteresting (and therefore InCombatLockdown) is
--- unconditionally invoked for every non-roster unit that isn't a roster key,
--- secret or not -- an empirical run against pre-fix code confirms the
--- "dropped, no throw" outcome above ALREADY holds even without R2 (a
--- pre-existing `issecretvalue(ttUnit)` guard inside IsNonRosterEventInteresting
--- protects the one branch that could otherwise compare a secret unit token
--- as equal to the tooltip's unit). This is the real RED/GREEN signal for
--- (b): R2's `issecretvalue(unit)` early-return must skip the interest
--- predicate (and its InCombatLockdown call) ENTIRELY for a secret unit,
--- rather than reaching it and merely surviving it. See file header
--- correction (2) and task-2-report.md for the full empirical trace.
-local calledInterestPredicate_b = InCombatLockdownCalls > preCallCount_b
-check("(b) R2 short-circuits on issecretvalue(unit) BEFORE invoking IsNonRosterEventInteresting "
-    .. "(no InCombatLockdown call for a secret unit)", not calledInterestPredicate_b)
+check("(b) secret tooltip unit is never registered on any UNIT_AURA frame",
+    findHandlerFor(secretUnit_b) == nil)
+syncTooltip(false, nil)
 
 ---------------------------------------------------------------------------
 -- (c) REGRESSION PIN -- plain-table updateInfo with secret inner arrays
@@ -284,11 +291,13 @@ check("(d) the secret payload unit token itself never appears as a dispatched un
 ---------------------------------------------------------------------------
 -- (e) RESTRICTION LIFT, secrecy actually cleared -- ADDON_RESTRICTION_STATE_
 -- CHANGED fires with C_Secrets.ShouldAurasBeSecret() now false: every
--- roster unit (all 45) + target must get a full-update sentinel queued, so
--- subscribers receive (unit, nil).
+-- active roster unit (in 40-man raid: player + raid1-40) + target must get a
+-- full-update sentinel queued, so subscribers receive (unit, nil).
 ---------------------------------------------------------------------------
 resetRecorder()
 env.secretAuras = false
+env.inRaid, env.inGroup, env.numMembers = true, true, 40
+liftFrame._onEvent(liftFrame, "GROUP_ROSTER_UPDATE")
 local frame_lift_e = { _isFrame = true }
 local ok_e, err_e = pcall(liftFrame._onEvent, frame_lift_e, "ADDON_RESTRICTION_STATE_CHANGED", 0, 0)
 check("(e) lift handler does not throw when restrictions have lifted", ok_e)
@@ -298,16 +307,22 @@ local r_e_player = dispatchedTo("roster", "player")
 check("(e) player receives (player, nil) via the roster tier", r_e_player ~= nil and r_e_player.info == nil)
 local r_e_raid40 = dispatchedTo("roster", "raid40")
 check("(e) raid40 receives (raid40, nil) via the roster tier", r_e_raid40 ~= nil and r_e_raid40.info == nil)
-local r_e_party1 = dispatchedTo("group", "party1")
-check("(e) party1 receives (party1, nil) via the group tier", r_e_party1 ~= nil and r_e_party1.info == nil)
 local r_e_target = dispatchedTo("all", "target")
 check("(e) target receives (target, nil) via the all tier", r_e_target ~= nil and r_e_target.info == nil)
 local rosterRecordedCount_e = 0
 for _, r in ipairs(recorded) do
     if r.tier == "roster" then rosterRecordedCount_e = rosterRecordedCount_e + 1 end
 end
-check("(e) all 45 roster units (player + party1-4 + raid1-40) were queued and dispatched",
-    rosterRecordedCount_e == 45)
+check("(e) all 41 active raid roster units (player + raid1-40) were queued and dispatched",
+    rosterRecordedCount_e == 41)
+-- Also verify 5-man party queues player + party1-4 + target
+resetRecorder()
+env.inRaid, env.inGroup, env.numMembers = false, true, 5
+liftFrame._onEvent(liftFrame, "GROUP_ROSTER_UPDATE")
+liftFrame._onEvent(frame_lift_e, "ADDON_RESTRICTION_STATE_CHANGED", 0, 0)
+drain()
+local r_e_party1 = dispatchedTo("group", "party1")
+check("(e) party1 receives (party1, nil) via the group tier in 5-man party", r_e_party1 ~= nil and r_e_party1.info == nil)
 
 ---------------------------------------------------------------------------
 -- (f) RESTRICTION STILL ACTIVE -- ADDON_RESTRICTION_STATE_CHANGED fires

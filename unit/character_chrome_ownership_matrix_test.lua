@@ -220,7 +220,7 @@ do
     check("enhancement: no direct SkinChromeCloseButton call", pane:find("skinBase.SkinChromeCloseButton(", 1, true) == nil)
     check("enhancement: IsSkinningHandlingBackground asks OwnsShell", pane:find("chrome.OwnsShell()", 1, true) ~= nil)
 
-    fh = assert(io.open("QUI.toc", "rb"))
+    fh = assert(io.open("QUI_SkinningPanels/QUI_SkinningPanels.toc", "rb"))
     local toc = fh:read("*a"); fh:close()
     local chromeAt = toc:find("modules\\skinning\\frames\\character_chrome.lua", 1, true)
     local paneAt = toc:find("modules\\skinning\\character_pane\\character.lua", 1, true)

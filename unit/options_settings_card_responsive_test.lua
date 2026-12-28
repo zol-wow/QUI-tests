@@ -671,12 +671,13 @@ print("OK: embedded aura expansion survives deferred card layout")
 local sectionStart = assert(groupSource:find("local function RenderGeneralEnableSection", 1, true))
 local sectionEnd = assert(groupSource:find("local function RenderGeneralCopySettingsSection", sectionStart, true))
 local controls = {}
-function GUI:CreateFormCheckbox(parent, label, key)
+local groupDB = { party = {}, raid = {} }
+function GUI:CreateFormCheckbox(parent, label, key, db)
     local widget = Frame(nil, nil, parent)
     widget:SetWidth(30)
     widget:SetHeight(24)
     widget._quiCompactKind = "toggle"
-    controls[key] = widget
+    controls[db == groupDB.party and "party" or db == groupDB.raid and "raid" or key] = widget
     return widget
 end
 function GUI:CreateFormDropdown(parent, label, choices, key)
@@ -690,7 +691,7 @@ local groupNS = {L = setmetatable({}, {__index = function(_, key) return key end
 local sectionLoader = assert(compile("return function(ns, GetGUI, ResolveGroupFramesDB, SetSearchContext, CreateSearchContext, GetOptionsAPI, CreateSectionBuilder)\n"
     .. groupSource:sub(sectionStart, sectionEnd - 1) .. "\nreturn RenderGeneralEnableSection end"))
 local renderEnable = sectionLoader()(groupNS, function() return GUI end,
-    function() return {gfdb = {}, contextMode = "party"} end,
+    function() return {gfdb = groupDB, contextMode = "party"} end,
     function() end, function() return {} end, function() return options end,
     createGroupBuilder)
 local groupHost = Frame()
@@ -699,9 +700,16 @@ groupHost:SetHeight(400)
 local enableHeight = renderEnable(groupHost, {options = {contextMode = "party"}})
 Flush()
 local enableCell = controls.enabled:GetParent()
-local skinningCell = controls.externalSkinning:GetParent()
-assert(enableCell ~= groupHost and enableCell:GetParent() == skinningCell:GetParent(),
-    "Group Frames enable and external skinning controls must share a measured row")
+local enableRow = enableCell:GetParent()
+local skinningRow = controls.externalSkinning:GetParent():GetParent()
+assert(enableCell ~= groupHost and enableRow == controls.party:GetParent():GetParent()
+    and enableRow == controls.raid:GetParent():GetParent(),
+    "Group Frames master, party and raid toggles must share a measured row")
+assert(skinningRow ~= enableRow and skinningRow:GetParent() == enableRow:GetParent()
+    and skinningRow == controls.iconSkin:GetParent():GetParent(),
+    "Skinning controls must share a separate measured row in the same card")
+assert(select(5, skinningRow:GetPoint()) <= select(5, enableRow:GetPoint()) - enableRow:GetHeight(),
+    "Skinning controls must sit below the enable toggles without overlap")
 assert(enableHeight < 110, "Group Frames general settings must not reserve the old 142-unit gap")
 local enableCard = enableCell:GetParent():GetParent()
 local nextGroupSection = Frame(nil, nil, groupHost)

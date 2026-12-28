@@ -115,36 +115,52 @@ elseif cacheOk then
         end
     end
 
-    -- Overlays are POSITIONAL: slot N holds the translation of enUS key N, so
-    -- a cached string is "resolvable" when its ID has a non-nil slot, not when
-    -- the overlay has a key of that name (it has no key text at all).
-    local enusNS = loadChunkNS("core/locale/enUS.lua", "enUS")
-    local enusKeys = enusNS and enusNS.LocaleData and enusNS.LocaleData.keys
-    local ids = {}
-    if type(enusKeys) ~= "table" or #enusKeys == 0 then
+    -- Overlays are split into runtime (core/locale/<loc>.lua) and options
+    -- (core/locale/options/<loc>.lua) positional tables, and skipped on enUS/enGB
+    -- via the fast-path guard. Load with a non-English locale to materialize keys.
+    local enusNS = loadChunkNS("core/locale/enUS.lua", "deDE")
+    local enusOptNS = loadChunkNS("core/locale/options/enUS.lua", "deDE")
+    local runtimeKeys = enusNS and enusNS.LocaleData and enusNS.LocaleData.keys
+    local optionsKeys = enusOptNS and enusOptNS.LocaleData and enusOptNS.LocaleData.optionsKeys
+    local runtimeIds, optionsIds = {}, {}
+    if type(runtimeKeys) ~= "table" or #runtimeKeys == 0 then
         table.insert(failures, "core/locale/enUS.lua did not produce ns.LocaleData.keys")
     else
-        for index = 1, #enusKeys do ids[enusKeys[index]] = index end
+        for index = 1, #runtimeKeys do runtimeIds[runtimeKeys[index]] = index end
+    end
+    if type(optionsKeys) ~= "table" or #optionsKeys == 0 then
+        table.insert(failures, "core/locale/options/enUS.lua did not produce ns.LocaleData.optionsKeys")
+    else
+        for index = 1, #optionsKeys do optionsIds[optionsKeys[index]] = index end
     end
 
     for _, locale in ipairs(LOCALES) do
         local path = ("core/locale/%s.lua"):format(locale)
+        local optPath = ("core/locale/options/%s.lua"):format(locale)
         local overlayNS, err = loadChunkNS(path, locale)
+        local optOverlayNS, optErr = loadChunkNS(optPath, locale)
         local active = overlayNS and overlayNS.LocaleData and overlayNS.LocaleData.active
+        local optionsActive = optOverlayNS and optOverlayNS.LocaleData and optOverlayNS.LocaleData.optionsActive
         if type(active) ~= "table" then
             table.insert(failures,
                 ("%s did not produce ns.LocaleData.active (%s)"):format(path, tostring(err)))
+        elseif type(optionsActive) ~= "table" then
+            table.insert(failures,
+                ("%s did not produce ns.LocaleData.optionsActive (%s)"):format(optPath, tostring(optErr)))
         else
             local hits = 0
             for text in pairs(strings) do
-                local id = ids[text]
-                if id and active[id] ~= nil then hits = hits + 1 end
+                local rid = runtimeIds[text]
+                local oid = optionsIds[text]
+                if (rid and active[rid] ~= nil) or (oid and optionsActive[oid] ~= nil) then
+                    hits = hits + 1
+                end
             end
             local rate = count > 0 and (hits / count) or 0
             if rate < MIN_KEY_HIT_RATE then
-                table.insert(failures, ("%s: only %.1f%% of its %d strings are keys in %s (floor %.0f%%) — "
+                table.insert(failures, ("%s: only %.1f%% of its %d strings are keys in %s + %s (floor %.0f%%) — "
                     .. "the cache must ship ns.L KEYS so the runtime can localize it"):format(
-                    ENUS_PATH, rate * 100, count, path, MIN_KEY_HIT_RATE * 100))
+                    ENUS_PATH, rate * 100, count, path, optPath, MIN_KEY_HIT_RATE * 100))
             end
         end
     end

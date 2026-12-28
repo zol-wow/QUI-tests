@@ -22,6 +22,7 @@ function wipe(tbl)
     return tbl
 end
 
+local tooltipHooks = {}
 GameTooltip = {
     CanBeAccessedInContext = function() return not env.denied end,
     IsForbidden = function() return false end,
@@ -30,18 +31,37 @@ GameTooltip = {
         return env.tooltipShown
     end,
     GetUnit = function() return env.tooltipUnit and "SomeName" or nil, env.tooltipUnit end,
+    HookScript = function(_, script, fn)
+        tooltipHooks[script] = tooltipHooks[script] or {}
+        tooltipHooks[script][#tooltipHooks[script] + 1] = fn
+    end,
 }
+local function syncTooltip(shown, unit)
+    env.tooltipShown, env.tooltipUnit = shown, unit
+    local ev = shown and "OnShow" or "OnHide"
+    for _, fn in ipairs(tooltipHooks[ev] or {}) do fn(GameTooltip) end
+end
 
 local createdFrames = {}
 function CreateFrame()
     local f = {
         _onEvent = nil,
         _onUpdate = nil,
-        _registeredGlobal = false,
+        _registeredEvents = {},
+        _registeredUnits = {},
         RegisterEvent = function(self, event)
-            if event == "UNIT_AURA" then self._registeredGlobal = true end
+            self._registeredEvents[event] = true
         end,
-        RegisterUnitEvent = noop,
+        UnregisterEvent = function(self, event)
+            self._registeredEvents[event] = nil
+        end,
+        UnregisterAllEvents = function(self)
+            self._registeredEvents = {}
+            self._registeredUnits = {}
+        end,
+        RegisterUnitEvent = function(self, event, unit)
+            if event == "UNIT_AURA" then self._registeredUnits[unit] = true end
+        end,
         Show = noop,
         Hide = noop,
         SetScript = function(self, script, handler)
@@ -61,20 +81,26 @@ assert(loadfile("core/aura_events.lua"))("QUI", ns)
 local AuraEvents = ns.AuraEvents
 assert(AuraEvents, "core/aura_events.lua must publish ns.AuraEvents")
 
--- Locate the global UNIT_AURA router frame and the coalescing frame.
-local eventFrame, coalesceFrame
+local lifecycleFrame, coalesceFrame
 for _, f in ipairs(createdFrames) do
-    if f._registeredGlobal and f._onEvent then eventFrame = f end
+    if f._onEvent and f._registeredEvents["ADDON_RESTRICTION_STATE_CHANGED"] then lifecycleFrame = f end
     if f._onUpdate then coalesceFrame = f end
+    assert(not f._registeredEvents["UNIT_AURA"], "dispatcher must never register global UNIT_AURA")
 end
-assert(eventFrame, "could not find the global UNIT_AURA router frame")
+assert(lifecycleFrame, "could not find the lifecycle frame")
 assert(coalesceFrame, "could not find the coalescing frame")
 
 -- Record every unit dispatched to "all" subscribers.
 local seen = {}
 AuraEvents:Subscribe("all", function(unit) seen[unit] = (seen[unit] or 0) + 1 end)
 
-local function fire(unit) eventFrame._onEvent(eventFrame, "UNIT_AURA", unit, nil) end
+local function fireUnit(unit)
+    for _, f in ipairs(createdFrames) do
+        if f._registeredUnits[unit] and f._onEvent then
+            f._onEvent(f, "UNIT_AURA", unit, nil)
+        end
+    end
+end
 local function drain()
     seen = {}
     coalesceFrame._onUpdate(coalesceFrame)
@@ -82,12 +108,13 @@ end
 
 local function test(n, f) print(n); f(); print("  ok") end
 
-test("OOC tooltip on a nameplate: only that unit reaches 'all', not the storm", function()
-    env.inCombat, env.tooltipShown, env.tooltipUnit = false, true, "nameplate7"
-    fire("nameplate7")   -- the tooltip's own unit — must pass
-    fire("nameplate3")   -- a different enemy nameplate ticking DoTs — must drop
-    fire("nameplate12")  -- ditto
-    fire("mouseover")    -- alias for a different frame — must drop
+test("OOC tooltip on a nameplate: only that unit is registered and reaches 'all', not the storm", function()
+    env.inCombat = false
+    syncTooltip(true, "nameplate7")
+    fireUnit("nameplate7")   -- the tooltip's own unit — must pass
+    fireUnit("nameplate3")   -- unregistered enemy nameplate — zero delivery
+    fireUnit("nameplate12")  -- ditto
+    fireUnit("mouseover")    -- unregistered token — zero delivery
     drain()
     assert(seen["nameplate7"], "tooltip's own unit must reach 'all' subscribers")
     assert(not seen["nameplate3"], "non-tooltip nameplate must be dropped (FPS firehose)")
@@ -95,34 +122,40 @@ test("OOC tooltip on a nameplate: only that unit reaches 'all', not the storm", 
     assert(not seen["mouseover"], "non-tooltip token must be dropped (FPS firehose)")
 end)
 
-test("In combat: the subscriber bails, so only 'target' is allowed through", function()
-    env.inCombat, env.tooltipShown, env.tooltipUnit = true, true, "nameplate7"
-    fire("nameplate7")   -- even the tooltip's unit is pointless in combat — drop
-    fire("nameplate3")
-    fire("target")       -- target consumer path stays alive
+test("In combat: tooltip registration parks, so only 'target' stays active", function()
+    env.inCombat = true
+    lifecycleFrame._onEvent(lifecycleFrame, "PLAYER_REGEN_DISABLED")
+    fireUnit("nameplate7")   -- unregistered in combat
+    fireUnit("nameplate3")
+    fireUnit("target")       -- target consumer path stays alive
     drain()
     assert(not seen["nameplate7"], "in combat the storm must not flood the dispatcher")
     assert(not seen["nameplate3"], "in combat the storm must not flood the dispatcher")
     assert(seen["target"], "target must always reach 'all' (cdm target-debuff path)")
+    env.inCombat = false
+    lifecycleFrame._onEvent(lifecycleFrame, "PLAYER_REGEN_ENABLED")
 end)
 
-test("No tooltip shown: every non-roster token is dropped", function()
-    env.inCombat, env.tooltipShown, env.tooltipUnit = false, false, nil
-    fire("nameplate7")
-    fire("mouseover")
+test("No tooltip shown: every non-roster non-target token stays unregistered", function()
+    env.inCombat = false
+    syncTooltip(false, nil)
+    fireUnit("nameplate7")
+    fireUnit("mouseover")
     drain()
     assert(not seen["nameplate7"], "no tooltip → nothing interesting")
     assert(not seen["mouseover"], "no tooltip → nothing interesting")
 end)
 
 test("Denied tooltip skips non-roster reads and keeps target dispatch", function()
-    env.denied, env.tooltipShown, env.tooltipUnit = true, true, "targettarget"
-    fire("targettarget")
-    fire("target")
+    env.denied = true
+    syncTooltip(true, "targettarget")
+    fireUnit("targettarget")
+    fireUnit("target")
     drain()
     assert(seen.target and not seen.targettarget)
     env.denied = false
-    fire("targettarget")
+    syncTooltip(true, "targettarget")
+    fireUnit("targettarget")
     drain()
     assert(seen.targettarget)
 end)

@@ -5,6 +5,7 @@ local ns = { QUI_GroupFrameChrome = {
         return widths[mode], 40
     end,
 } }
+assert(loadfile("core/group_frame_order.lua"))("QUI", ns)
 assert(loadfile(arg[1] or "QUI_GroupFrames/groupframes/settings/group_frames_preview_driver.lua"))("QUI_GroupFrames", ns)
 local D = ns.QUI_GroupFramesPreview
 local db = { party = { layout = {} }, raid = { layout = {} }, testMode = { raidCount = 25 } }

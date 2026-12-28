@@ -92,7 +92,9 @@ check("BB bespoke preview-grid code removed (CreatePreviewGrid / overlay gone)",
 local npd = readAll("QUI_Nameplates/nameplates/settings/nameplates_preview_driver.lua")
 check("NP drives ns.AuraPreview over EVERY resolved element (not elements[1])",
     npd:find("ns.AuraPreview", 1, true) ~= nil
-    and npd:find("Preview.Show(plate, ResolvePreviewElements(settings)", 1, true) ~= nil
+    and npd:find("local elements = lightweight and {} or ResolvePreviewElements(settings)", 1, true) ~= nil
+    and npd:find("np.DebuffTints.Preview(plate, elements)", 1, true) ~= nil
+    and npd:find("Preview.Show(plate, elements,", 1, true) ~= nil
     and npd:find("elements[1]", 1, true) == nil)
 check("NP pins icons to the health bar through opts.anchorTo + its own resolve",
     npd:find("anchorTo = plate.healthBar", 1, true) ~= nil

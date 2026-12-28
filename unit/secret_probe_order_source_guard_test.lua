@@ -461,8 +461,32 @@ do
     -- Live-assist re-gate: faction flips must reach the tracked-slot gate
     -- (core/aura_slots.lua LiveAssistProbe), and the re-drive helper must
     -- exist for the flags/phase/connection sweeps to call.
-    assert(raw:find('eventFrame:RegisterEvent("UNIT_FACTION")', 1, true),
+    -- Unit events live on per-unit frames, so the pin covers the whole route:
+    -- listed, active by default, registered per unit, dispatched to the re-gate.
+    local activeEvents = assert(raw:match("unitEventActive = (%b{})"),
+        path .. ": unit event activation table must exist")
+    local listedEvents = assert(raw:match("unitEventList = (%b{})"),
+        path .. ": unit event registration list must exist")
+    assert(activeEvents:find("UNIT_FACTION = true,", 1, true)
+        and listedEvents:find('"UNIT_FACTION",', 1, true),
         path .. ": UNIT_FACTION must be registered for the live-assist re-gate")
+    assert(not raw:find('_state.SetUnitEventActive("UNIT_FACTION"', 1, true)
+        and not raw:find("unitEventActive.UNIT_FACTION", 1, true),
+        path .. ": UNIT_FACTION must not be switched off")
+    local registrar = assert(raw:match(
+        "function _state%.RegisterUnitEventsForUnit%(unit%)(.-)\nend\n"),
+        path .. ": per-unit event registrar must exist")
+    assert(registrar:find("for i = 1, #_state.unitEventList do", 1, true)
+        and registrar:find("frame:RegisterUnitEvent(event, unit)", 1, true)
+        and registrar:find('frame:SetScript("OnEvent", OnEvent)', 1, true),
+        path .. ": per-unit frames must register the listed events")
+    local addToMap = assert(raw:match("local function AddFrameToMap%(unit, frame%)(.-)\nend\n"),
+        path .. ": frame map insertion must exist")
+    assert(addToMap:find("_state.RegisterUnitEventsForUnit(unit)", 1, true),
+        path .. ": a newly mapped unit must get its event registrations")
+    assert(raw:find('elseif event == "UNIT_FACTION" then%s+'
+        .. "_state%.RefreshTrackedSlotAssist%(arg1, frames%)"),
+        path .. ": UNIT_FACTION must re-drive the tracked-slot assist gate")
     assert(code:find("function _state.RefreshTrackedSlotAssist(unit, frames)", 1, true),
         path .. ": tracked-slot assist re-drive helper must exist")
     -- 16d (Codex stop-gate): staleness must be judged against the APPLIED

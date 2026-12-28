@@ -198,6 +198,7 @@ end
 
 do
     local ns5 = {}
+    local queue = dofile("tools/_combat_queue.lua")(ns5, { createFrame = false })
     popupsShown = {}
     local regs = {}
     local frameStub = {
@@ -209,11 +210,13 @@ do
     loadChunk("QUI_CDM/cdm/cdm_editmode_policy.lua", "cdm_editmode_policy.lua")("QUI", ns5)
     eventHandler(frameStub, "PLAYER_ENTERING_WORLD")
     assert(#popupsShown == 0, "combat login defers the policy check")
-    assert(regs["PLAYER_REGEN_ENABLED"], "combat login waits for PLAYER_REGEN_ENABLED")
+    assert(queue.events.PLAYER_REGEN_ENABLED, "combat login waits for PLAYER_REGEN_ENABLED")
     _G.InCombatLockdown = function() return false end
-    eventHandler(frameStub, "PLAYER_REGEN_ENABLED")
+    queue.CombatEnd()
+    assert(#popupsShown == 0, "the popup waits for a frame after combat")
+    queue.FlushDeferred()
     assert(popupsShown[1] == "QUI_CDM_EDITMODE_MANUAL", "regen shows manual instructions")
-    assert(regs["PLAYER_REGEN_ENABLED"] == nil, "regen listener unregisters after firing")
+    assert(queue.events.PLAYER_REGEN_ENABLED == nil, "regen listener unregisters after firing")
     _G.InCombatLockdown = nil
 end
 

@@ -173,6 +173,7 @@ local ns = {
 local Secret = dofile("tests/helpers/secret_sentinel.lua")
 local Instrument = dofile("tests/helpers/secret_instrument.lua")
 local restore = Secret.InstallSecretStub()
+dofile("tools/_combat_queue.lua")(ns)
 assert(Instrument.loadFile("QUI_ActionBars/actionbars/totems.lua"))("QUI", ns)
 
 local TotemBar = assert(ns.QUI_TotemBar, "totem bar module should export QUI_TotemBar")

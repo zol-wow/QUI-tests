@@ -89,6 +89,7 @@ env.LayoutNativeButtons = function(key)
 end
 local ns = { ActionBarsEnv = env, Addon = frame() }
 ns.Addon.RegisterEvent = function(self, event, callback) self.events[event] = callback end
+local queue = dofile("tools/_combat_queue.lua")(ns, { env = env })
 assert(loadfile("QUI_ActionBars/actionbars/actionbars_builder.lua"))("QUI_ActionBars", ns)
 env.BuildBar("microbar")
 state.layouts, state.timers = {}, {}
@@ -119,11 +120,10 @@ env.UpdateMicroButtons()
 state.combat = true
 drain()
 assert(#state.layouts == 2, "entering combat before execution must prevent layout")
-local combatFrame = assert(env.ActionBarsOwned._microLayoutFrame)
-assert(combatFrame.events.PLAYER_REGEN_ENABLED, "combat must retain deferred layout registration")
+assert(queue.events.PLAYER_REGEN_ENABLED, "combat must retain deferred layout registration")
 state.combat = false
-combatFrame.scripts.OnEvent(combatFrame, "PLAYER_REGEN_ENABLED")
-assert(#state.layouts == 3 and not combatFrame.events.PLAYER_REGEN_ENABLED,
+queue.CombatEnd()
+assert(#state.layouts == 3 and not queue.events.PLAYER_REGEN_ENABLED,
     "combat exit must consume and apply the pending layout")
 
 env.UpdateMicroButtons()
@@ -140,10 +140,10 @@ assert(#state.layouts == 4, "returning ownership must permit a fresh layout")
 state.combat = true
 env.UpdateMicroButtons()
 env.UpdateMicroButtons()
-assert(#state.timers == 0 and combatFrame.events.PLAYER_REGEN_ENABLED,
+assert(#state.timers == 0 and queue.events.PLAYER_REGEN_ENABLED,
     "updates during combat must retain the existing event-based deferral")
 state.combat = false
-combatFrame.scripts.OnEvent(combatFrame, "PLAYER_REGEN_ENABLED")
+queue.CombatEnd()
 assert(#state.layouts == 5)
 
 state.hideCharacter = true
@@ -171,11 +171,11 @@ env.CharacterMicroButton:SetParent(env.MicroMenu)
 env.UpdateMicroButtons()
 assert(env.CharacterMicroButton:GetParent() == env.MicroMenu and #state.timers == 0,
     "reparenting must remain deferred while combat prevents ownership changes")
-local reclaim = assert(ns.Addon.events.PLAYER_REGEN_ENABLED)
+assert(ns.CombatQueue.IsPending("ActionBars.MicroReclaim"))
 state.combat = false
-reclaim()
+queue.CombatEnd()
 assert(env.CharacterMicroButton:GetParent() == container and #state.timers == 1,
     "combat exit must reclaim ownership before queueing its layout")
 drain()
-assert(#state.layouts == 9 and not ns.Addon.events.PLAYER_REGEN_ENABLED)
+assert(#state.layouts == 9 and not queue.events.PLAYER_REGEN_ENABLED)
 print("OK: actionbars_micro_layout_coalesce_test")

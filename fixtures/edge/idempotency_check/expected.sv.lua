@@ -1944,6 +1944,20 @@ return {
             sizeStable = true,
             widthAdjust = 0
           },
+          partyInterrupts = {
+            autoHeight = false,
+            autoWidth = false,
+            heightAdjust = 0,
+            hideWithParent = false,
+            keepInPlace = true,
+            offsetX = 360,
+            offsetY = -140,
+            parent = "screen",
+            point = "CENTER",
+            relative = "CENTER",
+            sizeStable = true,
+            widthAdjust = 0
+          },
           petBar = {
             autoHeight = false,
             autoWidth = false,
@@ -2618,6 +2632,24 @@ return {
           gameMenuDim = true,
           gameMenuFontSize = 12,
           gemSocketPicker = false,
+          groupFinder = {
+            applicants = true,
+            enabled = false,
+            expression = "",
+            maxAge = 0,
+            maxItemLevel = 0,
+            minRating = 0,
+            note1 = "",
+            note2 = "",
+            note3 = "",
+            prioritize = true,
+            privacy = false,
+            quickSignup = false,
+            requireBL = false,
+            requireBR = false,
+            review = false,
+            staleSeconds = 60
+          },
           healerMana = {
             enabled = false,
             instanceOnly = true,
@@ -5781,6 +5813,45 @@ return {
             usabilityIndicator = true
           }
         },
+        partyInterrupts = {
+          backgroundColor = {
+            [1] = 0.040000000000000001,
+            [2] = 0.050000000000000003,
+            [3] = 0.070000000000000007,
+            [4] = 0.84999999999999998
+          },
+          barHeight = 20,
+          classColors = true,
+          cooldownColor = {
+            [1] = 0.17999999999999999,
+            [2] = 0.55000000000000004,
+            [3] = 0.92000000000000004,
+            [4] = 0.90000000000000002
+          },
+          dungeonsOnly = false,
+          enabled = false,
+          enemyPlates = false,
+          fontSize = 12,
+          friendlyPlates = false,
+          growUp = false,
+          plateSize = 20,
+          plateX = 0,
+          plateY = 12,
+          readyColor = {
+            [1] = 0.11,
+            [2] = 0.65000000000000002,
+            [3] = 0.41999999999999998,
+            [4] = 0.90000000000000002
+          },
+          showBars = true,
+          showIcons = true,
+          showPlayer = true,
+          showReady = true,
+          showSpell = false,
+          showUnknown = true,
+          spacing = 3,
+          width = 216
+        },
         powerBar = {
           attachTo = "EssentialCooldownViewer",
           bgColor = {
@@ -6081,6 +6152,24 @@ return {
         quiGroupFrames = {
           enabled = false,
           externalSkinning = false,
+          friendlyBosses = {
+            enabled = false,
+            fontSize = 12,
+            growDirection = "DOWN",
+            healthBarColor = {
+              [1] = 0.10000000000000001,
+              [2] = 0.65000000000000002,
+              [3] = 0.45000000000000001,
+              [4] = 1
+            },
+            height = 36,
+            position = {
+              offsetX = -280,
+              offsetY = 180
+            },
+            spacing = 2,
+            width = 180
+          },
           hiddenPlayers = "",
           iconSkin = "Default",
           party = {
@@ -6117,6 +6206,7 @@ return {
               width = 60
             },
             auras = {
+              automaticDebuffPriority = false,
               debuffBorderByType = false,
               enabled = true
             },
@@ -6135,6 +6225,7 @@ return {
               partyHeight = 80,
               partyWidth = 150
             },
+            enabled = true,
             general = {
               borderSize = 1,
               darkMode = false,
@@ -6289,10 +6380,13 @@ return {
                 gradientEndOpacity = 0,
                 gradientStartOpacity = 1,
                 iconAnchor = "TOPRIGHT",
+                iconGrowDirection = "LEFT",
                 iconOffsetX = 0,
                 iconOffsetY = 0,
                 iconOpacity = 1,
                 iconSize = 20,
+                iconSpacing = 2,
+                maxIcons = 1,
                 opacity = 0.80000000000000004,
                 scope = "PLAYER_DISPELLABLE",
                 showIcon = false
@@ -6309,6 +6403,8 @@ return {
               }
             },
             health = {
+              fadeHealthy = false,
+              fadeThreshold = 90,
               healthAnchor = "RIGHT",
               healthDisplayStyle = "percent",
               healthFillDirection = "HORIZONTAL",
@@ -6322,18 +6418,44 @@ return {
                 [3] = 1,
                 [4] = 1
               },
+              healthyAlpha = 0.5,
               hideHealthPercentSymbol = false,
+              revealDispellable = true,
               showHealthText = true
             },
             indicators = {
+              afkAnchor = "BOTTOM",
+              afkOffsetX = 0,
+              afkOffsetY = 2,
+              afkSize = 14,
+              combatAnchor = "BOTTOMRIGHT",
+              combatOffsetX = -2,
+              combatOffsetY = 2,
+              combatSize = 14,
               leaderAnchor = "TOP",
               leaderOffsetX = 0,
               leaderOffsetY = 6,
               leaderSize = 12,
+              mainAssistAnchor = "TOPLEFT",
+              mainAssistOffsetX = 16,
+              mainAssistOffsetY = -2,
+              mainAssistSize = 12,
+              mainTankAnchor = "TOPLEFT",
+              mainTankOffsetX = 16,
+              mainTankOffsetY = -2,
+              mainTankSize = 12,
               phaseAnchor = "BOTTOMLEFT",
               phaseOffsetX = 2,
               phaseOffsetY = 2,
               phaseSize = 16,
+              pingAnchor = "CENTER",
+              pingOffsetX = -18,
+              pingOffsetY = 0,
+              pingSize = 18,
+              pvpObjectiveAnchor = "TOPRIGHT",
+              pvpObjectiveOffsetX = -18,
+              pvpObjectiveOffsetY = -2,
+              pvpObjectiveSize = 16,
               readyCheckAnchor = "CENTER",
               readyCheckOffsetX = 0,
               readyCheckOffsetY = 0,
@@ -6346,8 +6468,14 @@ return {
               roleIconOffsetX = 2,
               roleIconOffsetY = -2,
               roleIconSize = 12,
+              showAFK = false,
+              showCombat = false,
               showLeaderIcon = true,
+              showMainAssist = false,
+              showMainTank = false,
               showPhaseIcon = true,
+              showPing = false,
+              showPvPObjective = false,
               showReadyCheck = true,
               showResurrection = true,
               showRoleDPS = true,
@@ -6504,6 +6632,7 @@ return {
               width = 60
             },
             auras = {
+              automaticDebuffPriority = false,
               debuffBorderByType = false,
               enabled = true
             },
@@ -6526,6 +6655,7 @@ return {
               smallRaidHeight = 36,
               smallRaidWidth = 180
             },
+            enabled = true,
             general = {
               borderSize = 1,
               darkMode = false,
@@ -6693,10 +6823,13 @@ return {
                 gradientEndOpacity = 0,
                 gradientStartOpacity = 1,
                 iconAnchor = "TOPRIGHT",
+                iconGrowDirection = "LEFT",
                 iconOffsetX = 0,
                 iconOffsetY = 0,
                 iconOpacity = 1,
                 iconSize = 20,
+                iconSpacing = 2,
+                maxIcons = 1,
                 opacity = 0.80000000000000004,
                 scope = "PLAYER_DISPELLABLE",
                 showIcon = false
@@ -6713,6 +6846,8 @@ return {
               }
             },
             health = {
+              fadeHealthy = false,
+              fadeThreshold = 90,
               healthAnchor = "RIGHT",
               healthDisplayStyle = "percent",
               healthFillDirection = "HORIZONTAL",
@@ -6726,18 +6861,44 @@ return {
                 [3] = 1,
                 [4] = 1
               },
+              healthyAlpha = 0.5,
               hideHealthPercentSymbol = false,
+              revealDispellable = true,
               showHealthText = true
             },
             indicators = {
+              afkAnchor = "BOTTOM",
+              afkOffsetX = 0,
+              afkOffsetY = 2,
+              afkSize = 14,
+              combatAnchor = "BOTTOMRIGHT",
+              combatOffsetX = -2,
+              combatOffsetY = 2,
+              combatSize = 14,
               leaderAnchor = "TOP",
               leaderOffsetX = 0,
               leaderOffsetY = 6,
               leaderSize = 12,
+              mainAssistAnchor = "TOPLEFT",
+              mainAssistOffsetX = 16,
+              mainAssistOffsetY = -2,
+              mainAssistSize = 12,
+              mainTankAnchor = "TOPLEFT",
+              mainTankOffsetX = 16,
+              mainTankOffsetY = -2,
+              mainTankSize = 12,
               phaseAnchor = "BOTTOMLEFT",
               phaseOffsetX = 2,
               phaseOffsetY = 2,
               phaseSize = 16,
+              pingAnchor = "CENTER",
+              pingOffsetX = -18,
+              pingOffsetY = 0,
+              pingSize = 18,
+              pvpObjectiveAnchor = "TOPRIGHT",
+              pvpObjectiveOffsetX = -18,
+              pvpObjectiveOffsetY = -2,
+              pvpObjectiveSize = 16,
               readyCheckAnchor = "CENTER",
               readyCheckOffsetX = 0,
               readyCheckOffsetY = 0,
@@ -6750,8 +6911,14 @@ return {
               roleIconOffsetX = 2,
               roleIconOffsetY = -2,
               roleIconSize = 12,
+              showAFK = false,
+              showCombat = false,
               showLeaderIcon = true,
+              showMainAssist = false,
+              showMainTank = false,
               showPhaseIcon = true,
+              showPing = false,
+              showPvPObjective = false,
               showReadyCheck = true,
               showResurrection = true,
               showRoleDPS = true,

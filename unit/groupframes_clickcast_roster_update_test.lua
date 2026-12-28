@@ -150,6 +150,7 @@ ns.QUI_GroupFrames = {
     raidGroupHeaders = {},
 }
 
+local queue = dofile("tools/_combat_queue.lua")(ns)
 assert(loadfile("QUI_GroupFrames/groupframes/groupframes_clickcast.lua"))("QUI", ns)
 local GFCC = assert(ns.QUI_GroupFrameClickCast)
 
@@ -208,7 +209,7 @@ inCombat = true
 fire("GROUP_ROSTER_UPDATE")
 assert(child3.attributes["type1"] == nil, "in combat, registration must be deferred (no secure writes)")
 inCombat = false
-fire("PLAYER_REGEN_ENABLED")
+queue.CombatEnd()
 local p3 = assert(getProxy(child3),
     "BUG: deferred roster child should have a proxy after combat ends")
 assert(p3.attributes["type1"] == "macro",

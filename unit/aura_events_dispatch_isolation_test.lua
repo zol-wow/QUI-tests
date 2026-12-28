@@ -17,18 +17,20 @@ end
 
 local source = readFile("core/aura_events.lua")
 
+assert(source:find("local function ProtectedFanout(", 1, true),
+    "per-subscriber dispatch must be a named helper (pcall without closure alloc)")
 assert(source:find("local function DispatchUnit(", 1, true),
-    "per-unit dispatch must be a named function (pcall without closure alloc)")
-assert(source:find("pcall(DispatchUnit", 1, true),
-    "per-unit dispatch must be protected")
+    "per-unit dispatch must be a named function")
+assert(source:find("pcall(fn, unit, info)", 1, true),
+    "per-subscriber dispatch must be protected")
 assert(source:find("geterrorhandler", 1, true),
     "dispatch errors must stay loud via geterrorhandler")
 
--- the pcall must precede accumulator cleanup and the final wipe within the
--- OnUpdate body so cleanup is unconditional
+-- protected dispatch must precede accumulator cleanup and the final wipe within
+-- the OnUpdate body so cleanup is unconditional
 local onUpd = assert(source:find('coalesceFrame:SetScript("OnUpdate"', 1, true))
-local pcallIdx = assert(source:find("pcall(DispatchUnit", onUpd, true))
-local wipeIdx = assert(source:find("wipe(pendingUnits)", onUpd, true))
-assert(pcallIdx < wipeIdx, "wipe(pendingUnits) must follow protected dispatch")
+local dispatchIdx = assert(source:find("DispatchUnit(", onUpd, true))
+local wipeIdx = assert(source:find("wipe(batchUnits)", onUpd, true))
+assert(dispatchIdx < wipeIdx, "wipe(batchUnits) must follow protected dispatch")
 
 print("PASS aura_events_dispatch_isolation_test")

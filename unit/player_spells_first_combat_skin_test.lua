@@ -80,6 +80,7 @@ for _, alreadyLoaded in ipairs({ true, false }) do
         end
     end
     local initialWidth = rotation:GetWidth()
+    local queue = dofile("tools/_combat_queue.lua")(env.ns)
     assert(loadfile(os.getenv("QUI_JOURNALS_SOURCE") or "modules/skinning/frames/journals.lua"))("QUI", env.ns)
     if not alreadyLoaded then
         assert(not skin.IsSkinned(frame), "unloaded spellbook must wait for ADDON_LOADED")
@@ -109,6 +110,8 @@ for _, alreadyLoaded in ipairs({ true, false }) do
         local handler = watcher:GetScript("OnEvent")
         if handler then handler(watcher, "PLAYER_REGEN_ENABLED") end
     end
+    assert(rotation:GetWidth() == initialWidth, "spellbook geometry waits for a frame after combat")
+    queue.FlushDeferred()
     assert(rotation:GetWidth() == rotation.Label:GetWidth() + rotation.Button:GetWidth() + 21,
         "protected assistant geometry must catch up after combat")
 end

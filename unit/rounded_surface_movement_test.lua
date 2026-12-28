@@ -3,7 +3,7 @@ local frame = env.NewFrame('Frame')
 local left, bottom = 100.2, 200.7
 frame.GetLeft = function() return left end
 frame.GetBottom = function() return bottom end
-env.ns.UIKit.CreateRoundedSurface(frame, { radius = 6 })
+env.ns.UIKit.CreateRoundedSurface(frame, { radius = 6, trackPosition = true })
 local geometryCalls = 0
 local function Geometry() geometryCalls = geometryCalls + 1 end
 local function Point() end

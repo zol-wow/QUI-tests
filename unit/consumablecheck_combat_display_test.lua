@@ -116,6 +116,7 @@ local ns = {
 }
 
 (dofile("tests/helpers/locale.lua"))(ns)
+dofile("tools/_combat_queue.lua")(ns)
 assert(loadfile("modules/qol/consumablecheck.lua"))("QUI", ns)
 runTimers()
 local frame = _G.QUI_ConsumablesFrame

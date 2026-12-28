@@ -6,7 +6,7 @@ local candidateWrites = 0
 local aurasSecret = false
 C_Secrets = { ShouldAurasBeSecret = function() return aurasSecret end }
 local methods = {}
-local mirrorFrame
+local lastUpdateFrame
 local function object(kind, parent)
     return setmetatable({ kind = kind, parent = parent, scripts = {} }, {
         __index = function(self, key)
@@ -38,7 +38,7 @@ end
 function methods:GetWidth() assert(not self.native); return self.width end
 function methods:GetHeight() assert(not self.native); return self.height end
 function methods:SetScript(key, callback)
-    if key == "OnUpdate" and not mirrorFrame then mirrorFrame = self end
+    if key == "OnUpdate" then lastUpdateFrame = self end
     assert(not self.native, "native aura bars must not install addon scripts")
     self.scripts[key] = callback
 end
@@ -157,6 +157,7 @@ assert(loadfile("core/aura_skin.lua"))("QUI", ns)
 assert(loadfile("QUI_CDM/cdm/cdm_managed_aura_mirrors.lua"))("QUI", ns)
 assert(loadfile("QUI_CDM/cdm/cdm_custom_aura_runs.lua"))("QUI", ns)
 assert(loadfile("QUI_CDM/cdm/cdm_bar_renderer.lua"))("QUI", ns)
+local mirrorFrame = assert(lastUpdateFrame)
 local bars = ns.CDMBars
 local settings = { enabled = true, barWidth = 215, barHeight = 25, spacing = 2, borderSize = 0 }
 local function aura(id, key)
@@ -454,11 +455,19 @@ assert(not nativeRun.container.groups.bar1.options.candidateFilters.includeSpell
     "bar candidate removals must update matching")
 print("OK: unchanged native bars and overlays skip full aura rebuild requests")
 
+local fillReads = 0
 local child = {
     cooldownID = 27648,
     cooldownInfo = { selfAura = true, hasAura = true, overrideTooltipSpellID = 51272 },
     IsActive = function(self) assert(not self.denied); return true end,
-    Bar = { GetValue = function() error("native bar must own its fill") end },
+    Bar = {
+        GetMinMaxValues = function() return 0, 30 end,
+        GetValue = function()
+            assert(not bars:GetActiveBars()[1]._nativeAuraRun, "native bar must own its fill")
+            fillReads = fillReads + 1
+            return 12
+        end,
+    },
 }
 local pairedEntries = { { spellID = 51271, cooldownID = 27648, frame = child, linkedSpellIDs = { 51273 } } }
 lists.trackedBar = { aura(51271, "trackedBar") }
@@ -496,4 +505,7 @@ assert(not refreshPair()._nativeAuraRun)
 child.cooldownInfo.hasAura = true
 child.cooldownInfo.selfAura = nil
 assert(not refreshPair()._nativeAuraRun, "unknown aura unit must retain the viewer mirror")
+local previousReads = fillReads
+mirrorFrame.scripts.OnUpdate(mirrorFrame, 0.02)
+assert(fillReads > previousReads, "the viewer must resume mirroring after native release")
 print("OK: paired native aura duration and fallback")

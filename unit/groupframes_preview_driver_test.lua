@@ -3,6 +3,7 @@
 -- The driver DEFINES functions that call WoW API but never at file scope, so it
 -- loads with a fresh ns. Only the pure helpers are exercised here.
 local ns = {}
+assert(loadfile("core/group_frame_order.lua"))("QUI", ns)
 assert(loadfile("QUI_GroupFrames/groupframes/settings/group_frames_preview_driver.lua"))("QUI_Options", ns)
 local D = ns.QUI_GroupFramesPreview
 local function test(n, f) print(n); f(); print("  ok") end

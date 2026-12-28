@@ -5,5 +5,6 @@ return function(helpers, env)
     setfenv(assert(loadfile("core/utils.lua")), scope)("QUI", ns)
     setfenv(assert(loadfile("core/safecall.lua")), scope)("QUI", ns)
     helpers.TrySetScalar = ns.Helpers.TrySetScalar
+    helpers.GetHealthCurveAlpha = ns.Helpers.GetHealthCurveAlpha
     helpers.CreateAlphaStepCurve = ns.Helpers.CreateAlphaStepCurve
 end

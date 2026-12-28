@@ -61,7 +61,7 @@ assert(not surface.background:IsShown() and not surface.fill.tl.shown and surfac
     "legacy hover consumers can hide rounded fill without removing its border")
 surface.background:Show()
 assert(surface.background:IsShown() and surface.fill.tl.shown, "legacy hover consumers can restore rounded fill")
-local reused = kit.CreateRoundedSurface(frame, {radius = 12})
+local reused = kit.CreateRoundedSurface(frame, {radius = 12, trackPosition = true})
 assert(surface == reused and #frame.textures == 15 and #refreshCallbacks == 1, "reapplying surface styling must reuse regions and scale registration")
 assert(surface.fill.tl.width == 12, "reapplying radius must update geometry")
 scale = 2
