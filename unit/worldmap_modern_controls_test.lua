@@ -67,6 +67,15 @@ local objectiveLayouts, headerLayouts = 0, 0
 row.NextObjective.Layout = function() objectiveLayouts = objectiveLayouts + 1 end
 row.Layout = function() headerLayouts = headerLayouts + 1 end
 row.Text = Font(row)
+row.CollapseButton = Frame("Button", row)
+local toggle = row.CollapseButton
+toggle.Icon, toggle.highlight = Texture(toggle), Texture(toggle)
+function toggle:GetHighlightTexture() return self.highlight end
+function toggle:UpdateCollapsedState(value)
+    self.collapsed = value
+    self.highlight = Texture(self)
+    self.Icon:SetAlpha(1)
+end
 row.CheckHighlightTitle = function(self) self.Text:SetTextColor(.15,.15,.15,1) end
 row.UpdateTitle = row.CheckHighlightTitle
 row.UpdateProgress = function(self) self.Progress:SetTextColor(.15,.15,.15,1) end
@@ -216,12 +225,30 @@ row:Hide()
 assert(not chromeHost:IsShown(), "pooled campaign chrome must hide when its native owner is released")
 row:Show()
 assert(chromeHost:IsShown(), "pooled campaign chrome must return when its native owner is reused")
+local glyph = Skin.GetFrameData(toggle, "headerToggleGlyph")
+assert(glyph and glyph:GetText() == "−" and toggle.Icon:GetAlpha() == 0)
+toggle:UpdateCollapsedState(true)
+assert(glyph:GetText() == "+" and toggle.highlight:GetAlpha() == 0 and toggle.Icon:GetAlpha() == 0)
+toggle:UpdateCollapsedState(false)
+assert(glyph:GetText() == "−" and Skin.SkinHeaderToggle(row) == glyph)
 assert(row.heightPadding == 3 and row.bottomPadding == 10 and objectiveLayouts == 0 and headerLayouts == 0,
     "campaign styling must leave native layout and its dirty/padding fields in Blizzard execution")
 assert(row.NextObjective.Text.fontSize == 11, "campaign objective text must retain QUI font styling")
 row:UpdateNextObjective(false)
+local glyph = Skin.GetFrameData(toggle, "headerToggleGlyph")
+assert(glyph and glyph:GetText() == "−" and toggle.Icon:GetAlpha() == 0)
+toggle:UpdateCollapsedState(true)
+assert(glyph:GetText() == "+" and toggle.highlight:GetAlpha() == 0 and toggle.Icon:GetAlpha() == 0)
+toggle:UpdateCollapsedState(false)
+assert(glyph:GetText() == "−" and Skin.SkinHeaderToggle(row) == glyph)
 assert(row.heightPadding == 3, "collapsing a campaign must preserve Blizzard-owned height padding")
 row:UpdateNextObjective(true)
+local glyph = Skin.GetFrameData(toggle, "headerToggleGlyph")
+assert(glyph and glyph:GetText() == "−" and toggle.Icon:GetAlpha() == 0)
+toggle:UpdateCollapsedState(true)
+assert(glyph:GetText() == "+" and toggle.highlight:GetAlpha() == 0 and toggle.Icon:GetAlpha() == 0)
+toggle:UpdateCollapsedState(false)
+assert(glyph:GetText() == "−" and Skin.SkinHeaderToggle(row) == glyph)
 assert(row.heightPadding == 3, "expanding a campaign must preserve Blizzard-owned height padding")
 assert(objectiveLayouts == 0 and headerLayouts == 0, "campaign refresh hooks must not invoke native layout from addon execution")
 local selectedFill = Skin.GetBackdrop(quest.QuestsTab)._quiRoundedSurface.background.color

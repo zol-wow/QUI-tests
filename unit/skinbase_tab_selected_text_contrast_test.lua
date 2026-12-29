@@ -294,13 +294,11 @@ for id, tab in ipairs(collections.TabContainer.Tabs) do
         end
     end
     tab.scripts.OnMouseUp = forever.SidePanelTabButtonMixin.OnMouseUp
-    tab.hookCounts = {}
     function tab:GetID() return id end
     function tab:HasScript(script) return script ~= "OnClick" end
     function tab:HookScript(script, callback)
         assert(self:HasScript(script), "Forever Frame tabs reject OnClick handlers")
-        self.hookCounts[script] = (self.hookCounts[script] or 0) + 1
-        assert(self.hookCounts[script] == 1, "skinning twice must not duplicate script hooks")
+        assert(not self.alreadySkinned, "skinning twice must not duplicate script hooks")
         local original = self.scripts[script]
         self.scripts[script] = function(...)
             if original then original(...) end
@@ -310,6 +308,7 @@ for id, tab in ipairs(collections.TabContainer.Tabs) do
 end
 forever.CollectionsJournal_SetTab_Internal(collections.TabContainer, 1)
 SkinBase.SkinTabGroup(collections.TabContainer.Tabs, collections)
+sideA.alreadySkinned, sideB.alreadySkinned = true, true
 SkinBase.SkinTabGroup(collections.TabContainer.Tabs, collections)
 assert(TextColor(sideA)[4] == 1 and near(TextColor(sideB)[4], 0.55),
     "initial Forever selection must survive skinning and texture clamping")

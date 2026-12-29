@@ -10,6 +10,11 @@ local open=frame("OpenMailFrame");open.TitleContainer={TitleText=label(open)}
 local prev=frame("InboxPrevPageButton");local prevText=label(prev)
 local next=frame("InboxNextPageButton");local nextText=label(next)
 local inbox=frame("InboxFrame")
+local item=frame("MailItem1")
+local sender=label(item)
+sender:SetPoint("TOPLEFT",item,"TOPLEFT",47,-4)
+_G.MailItem1Sender=sender
+local expiry=frame("MailItem1ExpireTime")
 inbox.PrevPageButton,inbox.NextPageButton=prev,next
 _G.InboxPrevPageButton,_G.InboxNextPageButton=nil,nil
 function inbox:Update() prevText:SetTextColor(1,.82,0,1) end
@@ -30,6 +35,9 @@ skin.OnAddOnLoaded=function(_,fn) fn() end
 assert(loadfile(arg[1] or "modules/skinning/frames/mail.lua"))("QUI",ns)
 inbox:Update()
 open:Update()
+local edge=sender.points[2]
+assert(sender.width==0 and edge[1]=="RIGHT" and edge[2]==expiry and edge[3]=="LEFT" and edge[4]<0,
+    "sender must stop before the expiry button after a refresh")
 for _,t in ipairs({mail.TitleContainer.TitleText,open.TitleContainer.TitleText,prevText,nextText,unpack(labels)}) do
  local r,g,b=t:GetTextColor();assert(r==g and g==b,"mail chrome must use neutral text")
 end

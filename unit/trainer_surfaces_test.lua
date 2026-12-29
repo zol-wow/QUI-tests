@@ -52,7 +52,13 @@ local function row()
 end
 local first,second,step=row(),row(),row()
 trainer.skillStepButton=step
-function trainer.ScrollBox:ForEachFrame(fn) fn(first); fn(second) end
+local category=frame("Button",trainer)
+category.Label=category:CreateFontString()
+category.CollapseIcon=category:CreateTexture()
+function category.CollapseIcon:GetAtlas() return self.atlas end
+category.CollapseIcon:SetAtlas("Professions-recipe-header-expand")
+category.LeftPiece=category:CreateTexture()
+function trainer.ScrollBox:ForEachFrame(fn) fn(first); fn(second); fn(category) end
 trainer.money=frame(nil,trainer)
 trainer.money.digits=trainer.money:CreateFontString()
 local serviceType,cost,isProfession,fullSlots="available",100,false,false
@@ -117,4 +123,20 @@ env.profile.general.skinTrainer=false
 local untouched=row()
 _G.ClassTrainerFrame_InitServiceButton(untouched,{data={skillIndex=4,displayIndex=4,playerMoney=500,trainerType=trainerType.General}})
 assert(masks==3 and untouched.money.digits:GetFont()=="native-money-font","disabled Trainer skin must leave new rows native")
+env.profile.general.skinTrainer=true
+local glyph=assert(skin.GetFrameData(category,"headerToggleGlyph"))
+assert(category.CollapseIcon:GetAlpha()==0 and category.LeftPiece:GetAlpha()==0 and glyph:GetText()=="+")
+category.CollapseIcon:SetAtlas("Professions-recipe-header-collapse")
+assert(glyph:GetText()=="−")
+first:SetWidth(298)
+first.money:Show()
+first.money:SetWidth(100)
+function first.name:GetUnboundedStringWidth() return 260 end
+function first.nameSubText:GetUnboundedStringWidth() return 40 end
+first.nameSubText:SetText("(Rank 5)")
+refresh()
+assert(first.name:GetWidth()==150 and not first.nameSubText:IsShown())
+function first.name:GetUnboundedStringWidth() return 70 end
+refresh()
+assert(first.name:GetWidth()==70 and first.nameSubText:IsShown())
 print("trainer surfaces passed")

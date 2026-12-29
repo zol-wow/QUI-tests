@@ -155,6 +155,7 @@ env.SkinBase.OnAddOnLoaded = function(_, fn) fn() end
 _G.PetJournal = env.NewFrame("Frame", nil, _G.CollectionsJournal)
 local pet = _G.PetJournal
 pet.Loadout = {}
+_G.PetJournalLoadoutBorderSlotHeaderText = pet:CreateFontString()
 local petBars, petSpells = {}, {}
 local function NewPetBar(parent, color)
     local bar = env.NewFrame("StatusBar", nil, parent)
@@ -302,6 +303,8 @@ assert(model:GetScript("OnMouseUp") == modelClick, "appearance preview interacti
 
 
 _G.ToyBox_UpdateButtons()
+_G.PetJournalLoadoutBorderSlotHeaderText:SetTextColor(1, .82, 0, 1)
+assert(_G.PetJournalLoadoutBorderSlotHeaderText:GetTextColor() == .9, "battle pet slot heading stays neutral")
 local tr, tg, tb = toy.name:GetTextColor()
 assert(tr == .7 and tg == .7 and tb == .7, "PTR toy refresh must retain readable uncollected captions")
 toy.name:SetTextColor(.33, .27, .2, 1)

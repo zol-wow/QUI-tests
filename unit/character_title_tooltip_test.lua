@@ -20,7 +20,9 @@ function tooltip:SetText(value) self.text = value end
 function tooltip:Show() self.visible = true end
 function tooltip:Hide() self.visible = false end
 function tooltip:IsOwned(owner) return self.owner == owner end
+_G.GameTooltip = tooltip
 local world = setmetatable({
+    UIKit = harness.UIKit,
     statsPanel = panel, frameState = state, EMPTY = {}, GameTooltip = tooltip,
     GetSettings = function() return { enabled = true } end,
     GetSkinBase = function() return { HookScrollBoxAcquired = function(_, callback) callback(row) end } end,

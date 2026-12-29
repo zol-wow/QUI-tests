@@ -90,6 +90,7 @@ local ns = {
     WhenLoggedIn = function(callback) callback() end,
     Helpers = { ApplyBarStyle = function(bar, path) bar:SetStatusBarTexture(path) end, ApplyIconStyle = function() end, SetFrameBackdropColor = noop, SetFrameBackdropBorderColor = noop },
     SkinBase = {
+        SkinFontString = function(fs, opts) fs:SetFont("QUI", opts.size, opts.outline) end,
         GetWindowColors = function() return 1, 1, 1, 1, 0, 0, 0, 1 end,
         GetSkinColors = function() return 1, 1, 1, 1, 0, 0, 0, 1 end,
         GetFrameData = function(frame, key) return data[frame] and data[frame][key] end,
@@ -97,11 +98,13 @@ local ns = {
         SkinButton = function(button) button.roundedButton = true end,
         ApplyPixelBackdrop = noop,
         ApplyChromeBackdrop = function(frame, opts) frame.chromeRadius = opts.radius; frame.borderPixels = opts.borderPixels end,
+        CropIcon = dofile("tests/helpers/character_chrome_harness.lua").Build().SkinBase.CropIcon,
         RoundIconTexture = function(owner, texture) owner.roundedIcon = texture end,
         RoundBarTexture = function(owner, texture) owner.roundedFill = texture end,
         SetExpandedPixelPoints = noop, MarkStyled = noop, MarkSkinned = noop,
     },
 }
+dofile("tests/helpers/skin_bar_fill.lua")(ns)
 local function flush()
     while #timers > 0 do local batch = timers; timers = {}; for _, callback in ipairs(batch) do callback() end end
 end

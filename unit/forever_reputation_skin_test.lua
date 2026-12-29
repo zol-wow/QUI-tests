@@ -33,6 +33,7 @@ env.CreateFrame = function(kind, name, parent, template)
 end
 local ns = {
     Helpers = {
+        ApplyFontWithFallback = function(fs, ...) fs:SetFont(...) end,
         ApplyBarStyle = function(bar, path) bar:SetStatusBarTexture(path) end,
         ApplyIconStyle = function() end,
         ApplyTextureStyle = function(_, texture, path) texture:SetTexture(path) end,
@@ -59,6 +60,7 @@ local ns = {
         end,
     },
 }
+dofile("tests/helpers/skin_bar_fill.lua")(ns)
 loadIn("modules/skinning/frames/character.lua", env)("QUI", ns)
 initialized()
 assert(acquired, "character initialization must install the reputation row callback")

@@ -7,7 +7,12 @@ for i = 1, 3 do
     local tab = env.NewFrame("Button", nil, owner)
     tab:SetID(i)
     tab.Text = tab:CreateFontString()
-    tab.SetTabSelected = function(self, selected) self.isSelected = selected end
+    function tab:GetTextYOffset(selected) return selected and -3 or 2 end
+    function tab:SetTabSelected(selected)
+        self.isSelected = selected
+        self.Text:ClearAllPoints()
+        self.Text:SetPoint("CENTER", self, "CENTER", 0, self:GetTextYOffset(selected))
+    end
     tab:SetScript("OnClick", function() clicks = clicks + 1 end)
     tabs[i] = tab
 end
@@ -45,6 +50,7 @@ assert(env.SkinBase.GetFrameData(tabs[1], "tabWindowJoin"), "footer tabs must co
 tabs[1]:SetTabSelected(true)
 tabs[2]:SetTabSelected(false)
 for _, tab in ipairs(tabs) do
+    assert(select(5, tab.Text:GetPoint()) == 0, "flat tabs must retain one baseline on selection")
     local join = env.SkinBase.GetFrameData(tab, "tabWindowJoin")
     assert(join:IsShown() and join:GetAlpha() == 1, "native tab selection must preserve the window join")
 end

@@ -146,6 +146,7 @@ local ns = {
 
 ns.SkinBase = {
     ClampTextureHidden = function() end,
+    SuppressArtwork = function() end,
     SkinButton = function() end,
     SkinEditBox = function() end,
     SkinDropdown = function() end,

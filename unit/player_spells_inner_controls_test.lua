@@ -12,6 +12,9 @@ local frame = env.NewFrame("Frame")
 frame.TalentsFrame = env.NewFrame("Frame", nil, frame)
 local talents = frame.TalentsFrame
 talents.BottomBar = talents:CreateTexture()
+talents.specBackgrounds = { talents:CreateTexture(), talents:CreateTexture() }
+talents.AirParticlesClose = talents:CreateTexture()
+talents.AirParticlesClose:SetTexture("particles")
 talents.ApplyButton = env.NewFrame("Button", nil, talents)
 talents.ApplyButton.DisabledTexture = false
 talents.SearchBox = env.NewFrame("EditBox", nil, talents)
@@ -42,6 +45,8 @@ spec.SpecContentFramePool = { EnumerateActive = function()
     return function() local result = nextFrame; nextFrame = nil; return result end
 end }
 apply(frame)
+talents.specBackgrounds[2]:SetAlpha(1)
+assert(talents.specBackgrounds[2]:GetAlpha() == 0 and not talents.AirParticlesClose.texture)
 assert(env.SkinBase.GetBackdrop(talents.ApplyButton)._quiRoundedSurface, "Talents Apply must use QUI control chrome")
 assert(env.SkinBase.GetBackdrop(talents.LoadSystem.Dropdown)._quiRoundedSurface, "Talents loadout dropdown must use QUI chrome")
 assert(talents.BottomBar:GetAlpha() == 0, "Talents footer must suppress native beveled art")

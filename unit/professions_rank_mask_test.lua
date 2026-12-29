@@ -47,7 +47,23 @@ local last=assert(source:find("local function StyleProfessionOrderView(",first,t
 local chunk=assert(loadstring(source:sub(first,last-1).."\nreturn StyleProfessionRankBar"))
 setfenv(chunk,setmetatable({SkinBase=skin,IsEnabled=function() return enabled end},{__index=_G}))
 local apply=chunk()
+env.ns.Helpers.GetSkinBarColor=function() return .6,.2,.1,1 end
+local makeTexture=bar.Rank.CreateTexture
+function bar.Rank:CreateTexture(...)
+    local tex=makeTexture(self,...)
+    function tex:SetAllPoints(target) self.target=target end
+    tex.masks={}
+    function tex:AddMaskTexture(mask)
+        assert(not self.masks[mask], "rank masks must be attached only once")
+        self.masks[mask]=true
+    end
+    return tex
+end
+function bar:CreateMaskTexture() return env.NewTexture(self,"MaskTexture") end
 apply(bar)
+local fill=skin.GetFrameData(bar,"rankFill")
+assert(fill and fill.target==bar.Mask and fill.masks[skin.GetFrameData(bar,"roundedBarMask")]
+    and fill.vertex[1]==.6 and bar.Fill:GetAlpha()==0, "QUI fill must use native mask bounds and shared rounding")
 assert(bar.Mask:GetWidth()==bar.Fill:GetWidth()*.5,
     "rank progress mask must use inset fill width rather than the outer bar width")
 assert(bar.Mask:GetHeight()==bar.Fill:GetHeight() and bar.Mask.points[1][2]==bar.Fill
@@ -57,7 +73,7 @@ assert(bar.Rank.Text:GetText()=="Alchemy 50/100" and bar.ratio==.5 and restarts=
     and bar.BarAnimation.Flipbook.rows==2 and bar.BarAnimation.Flipbook.frames==4,
     "styling must preserve native rank text, ratio and flipbook setup")
 local getter=bar.GetMaskWidth
-apply(bar);assert(bar.GetMaskWidth==getter and bar:GetWidth()==425,"theme refresh must reuse wrapper and avoid repeated shrink")
+apply(bar);assert(skin.GetFrameData(bar,"rankFill")==fill and bar.GetMaskWidth==getter and bar:GetWidth()==425,"theme refresh must reuse wrapper and avoid repeated shrink")
 info.skillLevel=75;bar:Update(info)
 assert(bar.ratio==.75 and restarts==2 and interpolator,"native rank changes must retain interpolation")
 interpolator.update(.5)

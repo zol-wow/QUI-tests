@@ -38,6 +38,8 @@ for _, key in ipairs({ "PrevPageButton", "NextPageButton" }) do
 end
 local ability = env.NewFrame("Frame", nil, frame)
 ability.Name = ability:CreateFontString()
+ability.NewGlow = ability:CreateTexture()
+ability.NewGlow:SetTexture("glow")
 ability.Icon = ability:CreateTexture()
 ability.Icon:SetTexture("companion-spell")
 ability.Icon.AddMaskTexture = function() end
@@ -48,6 +50,11 @@ frame.UpdatePaginatedButtonDisplay = function()
     frame.CompanionAbilityListBackground:SetAlpha(1)
 end
 apply(frame)
+local border = assert(env.SkinBase.GetFrameData(ability.Icon, "iconBorder"))
+assert(ability.NewGlow:IsShown() and not ability.NewGlow.texture)
+assert(border._quiBorderR == env.SkinBase.GetChromePalette().accent[1])
+ability.NewGlow:Hide()
+assert(border._quiBorderR == env.SkinBase.GetChromePalette().border[1])
 ability.locked = true
 frame:UpdatePaginatedButtonDisplay()
 assert(select(1, ability.Name:GetTextColor()) == .55, "locked abilities must retain disabled semantics after paging")

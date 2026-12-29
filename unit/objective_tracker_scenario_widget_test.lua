@@ -30,6 +30,18 @@ local sandbox=setmetatable({ns={SafeCall=function(_,fn,...)return pcall(fn,...)e
  SetFrameData=function(fr,k,v)data[fr]=data[fr]or{};data[fr][k]=v end},
  hooksecurefunc=function(fr,method,fn)assert(method=="Setup");hooks[fr]=fn end,
  CreateDeferredStyleQueue=function(handler)return function(fr)timers[#timers+1]=function()handler(fr)end end end}, {__index=_G})
+-- Include the shared progress styling so native Setup and row reuse exercise the real fill repair.
+setmetatable(sandbox.SkinBase, { __index = env.SkinBase })
+dofile("tests/helpers/skin_bar_fill.lua")(sandbox)
+local startBar = assert(s:find("local function StyleTrackerProgressBar(", 1, true))
+local endBar = assert(s:find("local function ApplyTrackerTextFont(", startBar, true))
+local loadBar = assert(loadstring(s:sub(startBar, endBar - 1) .. "\nreturn StyleTrackerProgressBar"))
+setfenv(loadBar, sandbox)
+local styleBar, observe = loadBar(), sandbox.StyleTrackerProgressBar
+sandbox.StyleTrackerProgressBar = function(pb, preserve)
+    observe(pb, preserve)
+    styleBar(pb, preserve)
+end
 local chunk=assert(loadstring(s:sub(a+#marker,b-1).."\nreturn StyleScenarioHeaderWidgets"));setfenv(chunk,sandbox)
 local style=chunk();style()
 assert(w.Frame:GetAlpha()==0 and w.ThemeOverlay:GetAlpha()==0 and w.DecorationBottomLeft:GetAlpha()==0)

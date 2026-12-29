@@ -73,7 +73,10 @@ local filterScrollBox = {
 local monthlyFrame = {
     name = "MonthlyActivitiesFrame",
     HeaderContainer = { name = "HeaderContainer" },
-    ThresholdContainer = { name = "ThresholdContainer" },
+    ThresholdContainer = {
+        name = "ThresholdContainer", ThresholdBar = {}, BarEnd = { line = {} },
+        BonusThresholdBar = { BarFill = {} },
+    },
     BarComplete = { name = "BarComplete" },
     FilterList = { name = "FilterList", ScrollBox = filterScrollBox },
     ScrollBox = activityScrollBox,
@@ -124,11 +127,13 @@ ns.SkinBase = {
         return false
     end,
     ClampTextureHidden = function() end,
+    SuppressArtwork = function(art) if art then art.suppressed = true end end,
     SkinButton = function() end,
     ApplyChromeBackdrop = function() end,
     GetBackdrop = function() end,
     CreateBackdrop = function() end,
-    RoundBarTexture = function() end,
+    SkinStatusBar = function(bar, opts) bar.options = opts end,
+    RoundBarTexture = function(bar, fill) bar.rounded = fill end,
     SkinTrimScrollBar = function() end,
     ForEachScrollBoxFrame = function(scrollBox, callback)
         if scrollBox and scrollBox.HasView and not scrollBox:HasView() then return end
@@ -166,6 +171,12 @@ assert(loadfile("modules/skinning/frames/journals.lua"))("QUI", ns)
 assert(type(callbacks.Blizzard_EncounterJournal) == "function", "Encounter Journal load hook must be registered")
 
 callbacks.Blizzard_EncounterJournal()
+
+local track = monthlyFrame.ThresholdContainer
+assert(track.BarEnd.line.suppressed and track.ThresholdBar.options.backdrop == false,
+    "monthly progress must share the container backdrop without the moving flare")
+assert(track.BonusThresholdBar.rounded == track.BonusThresholdBar.BarFill and not track.BonusThresholdBar.options,
+    "bonus progress must keep its distinct atlas and use the shared mask")
 
 local function AssertChromeText(frame, message)
     assert(calls[frame] and calls[frame].recurse == true and calls[frame].chrome == true, message)

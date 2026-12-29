@@ -164,6 +164,7 @@ local function card()
     function b.Tracked:GetCheckedTexture() return self.CheckedTexture end
     function b.Tracked:GetDisabledCheckedTexture() return self.DisabledCheckedTexture end
     b.Tracked.enabled=true
+    function b.Tracked:HasScript() return true end
     function b.Tracked:IsEnabled() return self.enabled end
     function b.Tracked:GetChecked() return self.checked end
     function b.Tracked:SetChecked(value) self.checked=value end
@@ -212,7 +213,8 @@ assert(first.Tracked:GetChecked() and first.Tracked:IsShown() and sounds==0,
 first.Tracked:Fire("OnEnter")
 assert(GameTooltip.text=="Untrack" and GameTooltip.owner==first.Tracked and GameTooltip.anchor=="ANCHOR_RIGHT",
     "native checked tooltip must remain")
-assert(trackedChrome._quiBorderR==.9,"tracking hover must use QUI accent without changing native tooltip")
+assert(trackedChrome._quiBorderR==skin.HoverBrightenColor(.9,.1,.1,1),
+    "tracking hover must use the shared brightened border without changing native tooltip")
 first.Tracked:Fire("OnLeave");assert(trackedChrome._quiBorderR==env.colors[1],"tracking leave must restore neutral border")
 assert(not GameTooltip.shown,"native tracking leave must hide tooltip")
 first.Tracked:Fire("OnEnter");first.Tracked.enabled=false;first.Tracked:Fire("OnDisable")

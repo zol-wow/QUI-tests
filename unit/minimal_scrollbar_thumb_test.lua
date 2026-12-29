@@ -3,6 +3,7 @@ local bar = env.NewFrame("Frame")
 bar.Track = env.NewFrame("Frame", nil, bar)
 bar.Track.Thumb = env.NewFrame("Button", nil, bar.Track)
 local thumb = bar.Track.Thumb
+function thumb:HasScript() return true end
 for _, owner in ipairs({ bar.Track, thumb }) do
     for _, key in ipairs({ "Begin", "Middle", "End" }) do owner[key] = owner:CreateTexture() end
 end
@@ -102,3 +103,68 @@ assert(thumb.Middle:GetAtlas()=="down-middle" and thumb.Middle:GetHeight()==40 a
     and env.SkinBase.GetBackdrop(thumb) and thumb:GetScript("OnMouseDown")==drag,
     "native pressed thumb atlas/sizing updates must retain QUI chrome and original drag script")
 print("Native recipe scrollbar extent, state and thumb updates passed")
+
+local skin = env.SkinBase
+local function alpha()
+    return skin.GetBackdrop(thumb)._quiRoundedSurface.fill.center.vertex[4]
+end
+local idle = alpha()
+thumb:Fire("OnEnter")
+assert(alpha() > idle)
+thumb:Fire("OnMouseDown", "LeftButton")
+local held = alpha()
+thumb:Fire("OnLeave")
+assert(alpha() == held and held > idle, "dragging outside the thumb retains feedback")
+thumb:Fire("OnMouseUp", "LeftButton")
+assert(alpha() == idle and #thumb.hooks.OnMouseDown == 1, "only one hook after reskin")
+thumb:Fire("OnMouseDown", "LeftButton")
+thumb.enabled = false
+thumb:Fire("OnDisable")
+assert(alpha() < idle, "disabled thumb must dim and cancel a drag")
+thumb.enabled = true
+thumb:Fire("OnEnable")
+assert(alpha() == idle)
+QUI.GUI.Colors.scrollThumb[1] = 0.73
+for _, listener in ipairs(env.accentListeners) do listener() end
+CheckThumbColor()
+
+local horizontal = env.NewFrame("Slider")
+horizontal.ThumbTexture = horizontal:CreateTexture()
+horizontal.ThumbTexture:SetSize(48, 24)
+function horizontal:GetOrientation() return "HORIZONTAL" end
+skin.SkinTrimScrollBar(horizontal)
+assert(horizontal.ThumbTexture:GetWidth() == 48 and horizontal.ThumbTexture:GetHeight() < 24,
+    "styling must preserve the horizontal thumb's length")
+
+local slider = env.NewFrame("Slider")
+slider.NineSlice = env.NewFrame("Frame", nil, slider)
+local nativeThumb = slider:CreateTexture()
+nativeThumb:SetSize(32, 32)
+function slider:GetThumbTexture() return nativeThumb end
+function slider:CreateMaskTexture() return self:CreateTexture() end
+local create = slider.CreateTexture
+function slider:CreateTexture(...)
+    local texture = create(self, ...)
+    function texture:AddMaskTexture(mask) self.mask = mask end
+    return texture
+end
+local changes = 0
+QUI.GUI.Colors.sliderThumb = {1, 1, 1, 1}
+QUI.GUI.Colors.accent = {1, 0, 0, 1}
+slider:SetScript("OnValueChanged", function() changes = changes + 1 end)
+skin.SkinSlider(slider)
+local handle = skin.GetFrameData(slider, "scrollThumb").texture
+skin.SkinSlider(slider)
+assert(handle == skin.GetFrameData(slider, "scrollThumb").texture and handle.mask
+    and select(2, handle:GetPoint()) == nativeThumb and nativeThumb:GetWidth() == 32,
+    "value slider must follow its native thumb without resizing it or creating duplicate art")
+assert(changes == 0 and #slider.hooks.OnMouseDown == 1)
+slider:Fire("OnEnter")
+assert(handle.color[2] < 1 and handle.color[2] > 0, "opaque thumb should tint on hover")
+slider:Fire("OnMouseDown", "LeftButton")
+assert(handle.color[2] == 0)
+slider:Fire("OnMouseUp", "LeftButton")
+slider:Fire("OnLeave")
+assert(handle.color[2] == 1)
+slider:Fire("OnValueChanged", 15)
+assert(changes == 1)

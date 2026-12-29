@@ -24,7 +24,7 @@ local function widget()
     function frame:IsShown() return self.shown end
     function frame:CreateFontString() return widget() end
     function frame:CreateTexture() return widget() end
-    for _, method in ipairs({ "SetTextColor", "SetShadowOffset", "EnableMouse", "SetHeight", "SetColorTexture",
+    for _, method in ipairs({ "SetTextColor", "SetShadowOffset", "EnableMouse", "SetAlpha", "SetHeight", "SetColorTexture",
         "SetJustifyH", "SetWordWrap" }) do
         frame[method] = noOp
     end
@@ -60,6 +60,8 @@ local env = setmetatable({
         row.tooltip2 = tostring(value) .. ":" .. school
     end,
     NORMAL_FONT_COLOR = { r = 1, g = 1, b = 1 },
+    UIKit = setmetatable({ BeginNativeTooltip = function() return true end, HideTooltipOption = function() end },
+        { __index = dofile("tests/helpers/character_chrome_harness.lua").Build().UIKit }),
     GameTooltip = { SetOwner = noOp, SetText = noOp, AddLine = noOp, Show = noOp, Hide = noOp },
 }, { __index = _G })
 env._G = env

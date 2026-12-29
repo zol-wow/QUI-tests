@@ -88,7 +88,7 @@ local env = setmetatable({
         return item.texture, item.name, item.quantity, nil, item.quality, false, false
     end,
     GetLootRollItemInfo = function(rollID)
-        return 134400, "Roll Item", 1, rollID == 1 and 4 or nil, false, rollID ~= 2, true, false, nil, nil, nil, nil, rollID == 2
+        return 134400, "Roll Item", 1, rollID == 1 and 4 or nil, false, rollID ~= 2, true, rollID == 88, nil, nil, nil, nil, rollID == 2
     end,
     C_Item = {
         GetItemQualityColor = function(quality)
@@ -109,17 +109,28 @@ assert(env.GetItemQualityColor == nil, "legacy GetItemQualityColor must be absen
 local ns = {
     Addon = { db = { profile = { loot = { enabled = true }, lootRoll = { enabled = true } } } },
     Helpers = { ApplyBarStyle = function(bar, path) bar:SetStatusBarTexture(path) end, ApplyIconStyle = function() end,
+        GetGeneralFont = function() return "test-font" end,
+        ApplyFontWithFallback = function(fs, ...) fs:SetFont(...) end,
         CreateStateTable = function() return {} end,
         SetFrameBackdropColor = noop,
         SetFrameBackdropBorderColor = function(frame, ...) frame.borderColor = { ... } end,
     },
     SkinBase = {
+        RoundBarTexture = noop,
+        LayoutSingleLine = dofile("tests/helpers/character_chrome_harness.lua").Build().UIKit.LayoutSingleLine,
         CHROME = { BORDER_PX = 1 },
         GetWindowColors = function() return 1, 1, 1, 1, 0, 0, 0, 1 end,
         GetSkinColors = function() return 1, 1, 1, 1, 0, 0, 0, 1 end,
         ApplyPixelBackdrop = noop,
+        SetBackdropColors = function(frame, color) frame.borderColor = color end,
         ApplyChromeBackdrop = function(frame, opts) frame.chrome = opts end,
-        RoundIconTexture = function(_, texture) texture.rounded = true end,
+        SkinIcon = function(texture, opts)
+            texture:SetSize(opts.size, opts.size)
+            texture.rounded = opts.radius ~= nil
+            local border = widget(opts.parent)
+            border.chrome = opts
+            return border
+        end,
         SetPixelPoint = noop,
         CreateCloseButton = function(parent, opts)
             local button = widget(parent)
@@ -135,6 +146,7 @@ local ns = {
     end },
     L = { Loot = "Loot" },
 }
+dofile("tests/helpers/skin_bar_fill.lua")(ns)
 local chunk = assert(loadfile(arg[1] or "modules/skinning/notifications/loot.lua", "t", env))
 if setfenv then setfenv(chunk, env) end
 chunk("QUI", ns)
@@ -156,6 +168,7 @@ end
 local timerManager = assert(createdFrames[1])
 timerManager.scripts.OnUpdate(timerManager, 0.01)
 local restoredRoll = assert(env.QUI_LootRollFrame1, "initialization must restore pending native rolls")
+assert(restoredRoll.greedBtn.points[2] == restoredRoll.disenchantBtn, "reserve space for available disenchant")
 assert(restoredRoll.rollID == 88 and restoredRoll.timer.value == 0.1,
     "initialization after reload must restore live native roll progress")
 event("CANCEL_ALL_LOOT_ROLLS")
@@ -187,6 +200,11 @@ event("START_LOOT_ROLL", 1, 60)
 checkColor(env.QUI_LootRollFrame1, 4)
 event("START_LOOT_ROLL", 2, 60)
 checkColor(env.QUI_LootRollFrame2, 1)
+local first, second = env.QUI_LootRollFrame1, env.QUI_LootRollFrame2
+assert(first.greedBtn.points[2] == first.passBtn and first.needBtn.points[2] == first.greedBtn,
+    "reused Greed row must close the gap when Disenchant goes away")
+assert(second.transmogBtn.points[2] == second.passBtn and second.needBtn.points[2] == second.transmogBtn,
+    "Transmog must sit next to Pass without Disenchant")
 assert(env.QUI_LootRollFrame2.needBtn.enabled == false and env.QUI_LootRollFrame2.needBtn.alpha == 0.4
     and env.QUI_LootRollFrame2.needBtn.icon.desaturated, "real ineligible Need must remain disabled and dimmed")
 assert(env.QUI_LootRollFrame2.transmogBtn.shown and not env.QUI_LootRollFrame2.greedBtn.shown
@@ -254,8 +272,20 @@ assert(env.QUI_LootFrame.scrollFrame.scrollOffset == 15, "slot refresh must pres
 checkColor(env.QUI_LootSlot2, 2)
 assert(env.QUI_LootSlot2.name.text == "Updated Loot" and env.QUI_LootSlot2.count.text == 5,
     "changed slots must refresh their current item fields")
+local beforeCombat = env.QUI_LootFrame.height
+local flush
+ns.CombatQueue = { Enqueue = function(key, callback)
+    assert(key == "Loot.CombatWork")
+    flush = callback
+end }
+env.InCombatLockdown = function() return true end
 for index = 4, 40 do items[index] = { texture = 134400, name = "Overflow " .. index, quantity = 1, quality = 2 } end
 event("LOOT_OPENED")
+assert(flush and env.QUI_LootFrame.height == beforeCombat and env.QUI_LootFrame.points == anchors,
+    "combat loot must defer resizing and preserve the pre-combat anchor")
+env.InCombatLockdown = function() return false end
+flush()
+assert(env.QUI_LootFrame.height > beforeCombat, "leaving combat must apply deferred loot height")
 checkColor(assert(env.QUI_LootSlot40, "loot must expose slots beyond the original ten-row pool"), 2)
 assert(env.QUI_LootFrame.height <= env.UIParent:GetHeight() - 100, "large loot windows must remain within the viewport")
 assert(env.QUI_LootFrame.scrollFrame.scrollChild == env.QUI_LootFrame.scrollChild
@@ -287,9 +317,13 @@ event("START_LOOT_ROLL", 5, 60000)
 timerManager.scripts.OnUpdate(timerManager, 0.01)
 assert(env.QUI_LootRollFrame1.timer.value == 0.5, "roll progress must use native remaining time")
 remainingTimes[5] = 12000
+remainingTimes[3] = 0
+timerManager.scripts.OnUpdate(timerManager, 0.01)
+assert(first.timer.value == 0 and #rollClicks == 0, "expiration must empty the bar without submitting a choice")
 event("CANCEL_LOOT_ROLL", 3)
 for _, callback in ipairs(pendingTimers) do callback() end
 pendingTimers = {}
+assert(first.timer.value == 0.2, "queued roll must show the current time immediately on reuse")
 timerManager.scripts.OnUpdate(timerManager, 0.01)
 assert(env.QUI_LootRollFrame1.rollID == 5 and env.QUI_LootRollFrame1.timer.value == 0.2,
     "a delayed queued roll must retain its native elapsed progress")

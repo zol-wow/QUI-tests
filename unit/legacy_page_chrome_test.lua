@@ -71,7 +71,7 @@ for _,page in ipairs(pages) do
         "all Legacy page backgrounds must be suppressed without changing native visibility or geometry")
 end
 local divider=root.ChallengesPage.VerticalDivider
-local line=skin.GetFrameData(divider,"qLegacyDividerLine")
+local line=skin.GetFrameData(divider,"sectionDivider")
 assert(line and line:GetAlpha()==1 and line:GetWidth()==1 and divider:GetWidth()==12
     and divider:GetHeight()==503 and divider.Decoration:GetAlpha()==0
     and line.points[1][2]==divider and line.points[2][2]==divider,
@@ -98,7 +98,7 @@ local oldText=bar.Text:GetText();bar:Update(nil)
 assert(bar.Text:GetText()==oldText and created==3,"native missing currency must leave retained state unchanged")
 local calls=providers
 registry.skinLegacySystem.refresh()
-assert(line:GetAlpha()==1 and skin.GetFrameData(divider,"qLegacyDividerLine")==line and providers==calls and created==3
+assert(line:GetAlpha()==1 and skin.GetFrameData(divider,"sectionDivider")==line and providers==calls and created==3
     and summary.Shield.Icon.atlas=="UI-Legacy-Points-icon-c60" and bar.Text.textColor[1]==.9,
     "theme must cache line, preserve native shield/text colors and avoid providers/animations")
 pixel=2;skin.RefreshScaleBoundWidgets()

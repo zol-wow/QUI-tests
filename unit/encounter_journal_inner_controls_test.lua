@@ -102,6 +102,9 @@ info.LootContainer.classClearFilter = env.NewFrame("Frame", nil, info.LootContai
 info.LootContainer.classClearFilter.text = info.LootContainer.classClearFilter:CreateFontString()
 local clearFilter = info.LootContainer.classClearFilter
 info.LootContainer.ScrollBox:SetPoint("TOPLEFT", clearFilter, "BOTTOMLEFT", 14, 7)
+local lootHeader = env.NewFrame("Frame", nil, info.LootContainer.ScrollBox)
+lootHeader.TipButton = env.NewFrame("Button", nil, lootHeader)
+lootHeader.name = lootHeader:CreateFontString()
 local lootRow = env.NewFrame("Button", nil, info.LootContainer.ScrollBox)
 lootRow.icon = lootRow:CreateTexture()
 lootRow.icon.AddMaskTexture = function(self, mask) self.mask = mask end
@@ -160,6 +163,8 @@ monthly.ScrollBox = env.NewFrame("Frame", nil, monthly)
 local activity = env.NewFrame("Button", nil, monthly.ScrollBox)
 activity.DisabledTexture = false
 activity.NormalTexture = activity:CreateTexture()
+activity.Coin = activity:CreateTexture()
+activity.Checkmark = activity:CreateTexture()
 activity.Ribbon = activity:CreateTexture()
 activity.RibbonStacked = activity:CreateTexture()
 activity.Points = activity:CreateFontString()
@@ -206,7 +211,7 @@ env.SkinBase.HookScrollBoxAcquired = function(scroll, callback)
     if scroll == journeys.JourneysList then acquire = callback; callback(card) end
     if scroll == select.ScrollBox then callback(instance) end
     if scroll == info.BossesScrollBox then callback(boss) end
-    if scroll == info.LootContainer.ScrollBox then callback(lootRow) end
+    if scroll == info.LootContainer.ScrollBox then callback(lootRow); callback(lootHeader) end
 end
 local forEachFrame = env.SkinBase.ForEachScrollBoxFrame
 env.SkinBase.ForEachScrollBoxFrame = function(scroll, callback)
@@ -214,7 +219,7 @@ env.SkinBase.ForEachScrollBoxFrame = function(scroll, callback)
     if scroll == journeys.JourneysList then callback(card) end
     if scroll == select.ScrollBox then callback(instance) end
     if scroll == info.BossesScrollBox then callback(boss) end
-    if scroll == info.LootContainer.ScrollBox then callback(lootRow) end
+    if scroll == info.LootContainer.ScrollBox then callback(lootRow); callback(lootHeader) end
 end
 for id, key in ipairs({ "JourneysTab", "MonthlyActivitiesTab", "dungeonsTab", "raidsTab" }) do
     local tab = env.NewFrame("Button", nil, frame)
@@ -289,6 +294,12 @@ progress.OverviewBtn.DisabledTexture = false
 progress.OverviewBtn:SetScript("OnClick", vaultAction)
 progress.RenownTrackFrame = env.NewFrame("Frame", nil, progress)
 local renownTrack = progress.RenownTrackFrame
+local paragon = env.NewFrame("Frame", nil, renownTrack)
+renownTrack.ClipFrame = { ParagonLevelFrame = paragon }
+paragon.Divider = paragon:CreateTexture()
+paragon.LabelBackground = paragon:CreateTexture()
+paragon.Icon = paragon:CreateTexture()
+paragon.Icon:SetTexture("chest")
 for _, key in ipairs({ "LeftButton", "RightButton", "JumpLeftButton", "JumpRightButton" }) do
     renownTrack[key] = env.NewFrame("Button", nil, renownTrack)
     renownTrack[key].DisabledTexture = false
@@ -309,6 +320,8 @@ detailReward.RewardCardBG = detailReward:CreateTexture()
 detailReward.RewardCardIcon = detailReward:CreateTexture()
 detailReward.RewardCardIcon:SetTexture("native-renown-reward")
 detailReward.RewardCardBGGlow = detailReward:CreateTexture()
+detailReward.FrameGlow = detailReward:CreateTexture()
+progress.SetRewards = function() end
 progress.rewardPool = { EnumerateActive = function()
     local active = detailReward
     return function() local result = active; active = nil; return result end
@@ -395,6 +408,11 @@ acquire(recycled)
 assert(env.SkinBase.GetBackdrop(recycled)._quiRoundedSurface, "late pooled cards must receive the same chrome")
 assert(env.SkinBase.GetFrameData(frame.JourneysTab, "tabWindowJoin"), "journal tabs must join the footer")
 assert(lootRow.bossTexture:GetAlpha() == 0 and lootRow.bosslessTexture:GetAlpha() == 0, "loot rows must suppress both native gold variants")
+local divider = env.NewFrame("Frame", nil, journeys.JourneysList)
+divider.CategoryDivider = divider:CreateTexture()
+acquire(divider)
+assert(divider.CategoryDivider:GetAlpha() == 0 and env.SkinBase.GetFrameData(divider, "sectionDivider"):GetHeight() == 2)
+assert(env.SkinBase.GetFrameData(lootHeader, "sectionDivider"):GetHeight() == 2 and lootHeader.TipButton:IsShown())
 assert(lootRow.icon.mask, "loot artwork must use a rounded mask")
 assert(env.SkinBase.GetBackdrop(lootRow)._quiRoundedSurface.radius == 5, "loot rows must use rounded QUI chrome")
 local lootIcon = env.SkinBase.GetFrameData(lootRow, "qEncounterLootIconFrame")
@@ -407,13 +425,16 @@ assert(quality[1] == .1 and quality[2] == .8 and quality[3] == .2 and quality[4]
 mapButton.nativeText:SetAlpha(1)
 assert(mapButton.texture:GetAlpha() == 0, "Show Map must suppress its native gold art")
 assert(env.SkinBase.GetFrameData(mapButton, "qEncounterMapText") == mapButton.nativeText, "Show Map must reuse the native label to avoid duplicate font regions")
-assert(mapButton.nativeText:GetPoint(1) == "CENTER", "Show Map label must be integrated inside the control")
+assert(mapButton.nativeText.justifyH == "CENTER" and mapButton.nativeText.points[1][4] == 6
+    and mapButton.nativeText.points[2][4] == -6, "Show Map label must be integrated inside the control")
 assert(env.SkinBase.GetFrameData(mapButton, "qEncounterMapText"):GetText() == "Show Map", "Show Map must retain a readable integrated label")
 mapButton:Fire("OnClick")
 assert(mapClicks == 1, "Show Map must retain its native action")
 assert(monthly.Bg:GetAlpha() == 0 and monthly.FilterList.Bg:GetAlpha() == 0, "Traveler panels must suppress native parchment and borders")
 assert(monthly.ThemeContainer.Top:GetAlpha() == 1 and monthly.ThemeContainer.Bottom:GetAlpha() == 0, "Traveler seasonal header art must remain while decorative panel borders disappear")
 assert(activity.NormalTexture:GetAlpha() == 0 and activity.Ribbon:GetAlpha() == 0, "Traveler activity cards must suppress native chrome")
+assert(activity.Coin:GetAlpha() == 0 and activity.Checkmark:GetAlpha() == 1)
+assert(paragon.Divider:GetAlpha() == 0 and paragon.Icon.texture == "chest" and env.SkinBase.GetBackdrop(paragon))
 assert(activity.Points:GetText() == "100", "Traveler activity reward points must remain readable")
 assert(env.SkinBase.GetBackdrop(activity)._quiRoundedSurface.radius == 5, "Traveler cards must match QUI rounded rows")
 filter:UpdateStateInternal(false)
@@ -476,9 +497,16 @@ assert(levelCard.IconBorder:GetAlpha() == 0 and levelCard.LevelRectangle:GetAlph
     "renown track must suppress gold decorative borders")
 assert(levelCard.Icon.texture == "renown-item-art" and levelCard.EarnedCheckmark:GetAlpha() == 1,
     "renown reward art and earned semantic state must remain native")
-assert(detailReward.RewardCardBG:GetAlpha() == 0 and detailReward.RewardCardBGGlow:GetAlpha() == 1
+assert(detailReward.RewardCardBG:GetAlpha() == 0 and detailReward.RewardCardBGGlow:GetAlpha() == 0
+    and detailReward.FrameGlow:GetAlpha() == 0
     and detailReward.RewardCardIcon.texture == "native-renown-reward",
-    "renown detail cards must retain item art and unclaimed reward glow")
+    "renown detail cards must retain item art without animated glow")
+local rewardSurface = env.SkinBase.GetBackdrop(detailReward)._quiRoundedSurface
+local palette = env.SkinBase.GetChromePalette()
+assert(detailReward.RewardCardBGGlow:IsShown() and rewardSurface.borderColor[1] == palette.accent[1])
+detailReward.RewardCardBGGlow:Hide()
+progress:SetRewards()
+assert(rewardSurface.borderColor[1] == palette.border[1], "claimed rewards must lose the accent")
 assert(env.SkinBase.GetBackdrop(detailReward)._quiRoundedSurface.radius == 5,
     "renown detail cards require QUI rounded chrome")
 

@@ -140,4 +140,35 @@ for _, tooltip in ipairs(frames) do
     tooltip:Show()
     assert(frame:IsShown() and not tooltip.NineSlice:IsShown(), "native tooltip Show must retain QUI chrome")
 end
+local parent = makeFrame()
+parent.NineSlice = makeFrame()
+parent:Show()
+_G.FriendsTooltip = makeFrame()
+function FriendsTooltip:GetParent() return parent end
+_G.EncounterJournalTooltip = makeFrame()
+_G.BNToastFrame = { TooltipFrame = makeFrame() }
+local label = makeFontObject("Native.ttf", 14, "")
+function label:IsObjectType(kind) return kind == "FontString" end
+function FriendsTooltip:GetNumRegions() return 1 end
+function FriendsTooltip:GetRegions() return label end
+local late = { _G.FriendsTooltip, _G.EncounterJournalTooltip, BNToastFrame.TooltipFrame }
+for _, tip in ipairs(late) do
+    tip.NineSlice = makeFrame()
+    tip.NineSlice:Show()
+    function tip:HookScript(event, callback)
+        assert(not self.scripts[event], "duplicate hook on repeated addon load")
+        self.scripts[event] = callback
+    end
+end
+eventFrame.scripts.OnEvent(eventFrame, "ADDON_LOADED", "Blizzard_EncounterJournal")
+eventFrame.scripts.OnEvent(eventFrame, "ADDON_LOADED", "Blizzard_Other")
+ns.QUI_RefreshTooltipSkinColors()
+ns.QUI_RefreshTooltipFontSize()
+assert(label.path == ns.Helpers.GetGeneralFont() and label.flags == "OUTLINE", "use shared font even at matching size")
+for _, tip in ipairs(late) do
+    local frame = assert(createdFrames[tip], "late panel must receive shared chrome")
+    frame:Hide()
+    tip.scripts.OnShow(tip)
+    assert(frame:IsShown() and not tip.NineSlice:IsShown(), "panel tooltip must restore shared chrome")
+end
 print("OK: pet_journal_ability_tooltip_test")

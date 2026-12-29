@@ -5,6 +5,19 @@ env.SkinBase = env.ns.SkinBase
 env.profile.general.skinCommunities = true
 _G.CommunitiesFrame = env.NewFrame("Frame")
 local frame = _G.CommunitiesFrame
+frame.MemberList = env.NewFrame("Frame", nil, frame)
+frame.MemberList.ShowOfflineButton = false
+frame.MemberList.ScrollBar = false
+frame.MemberList.InsetFrame = false
+frame.MemberList.ScrollBox = false
+local display = env.NewFrame("Frame", nil, frame.MemberList)
+frame.MemberList.ColumnDisplay = display
+local active = {}
+display.columnHeaders = { EnumerateActive = function() return pairs(active) end }
+function display:LayoutColumns(header) active[header] = true end
+local first = env.NewFrame("Button", nil, display)
+first.DisabledTexture = false
+display:LayoutColumns(first)
 frame:Hide()
 frame.TitleText = frame:CreateFontString()
 frame.GetTitleText = function(owner) return owner.TitleText end
@@ -211,6 +224,17 @@ _G.QUI_RefreshCommunitiesColors()
 assert(not env.SkinBase.IsSkinned(frame), "enabling a hidden Communities skin must remain deferred")
 frame:Show()
 assert(env.SkinBase.IsSkinned(frame), "Communities must initialize on first enabled show")
+local second = env.NewFrame("Button", nil, display)
+second.DisabledTexture = false
+display:LayoutColumns(second)
+for _, header in ipairs({ first, second }) do
+    local surface = assert(env.SkinBase.GetBackdrop(header))
+    assert(select(4, surface:GetPoint(1)) == 2 and select(4, surface:GetPoint(2)) == -2,
+        "initial and pooled community headers must separate overlapping borders")
+    header:Fire("OnMouseDown")
+    assert(select(2, env.SkinBase.GetFrameData(header, "buttonFeedback"):GetPoint()) == surface)
+    header:Fire("OnMouseUp")
+end
 env.RunTimers()
 assert(navigationRow.Selection:IsShown(), "styling must preserve Blizzard's selected community row")
 local selectedBorder = env.BorderColor(env.SkinBase.GetBackdrop(navigationRow))

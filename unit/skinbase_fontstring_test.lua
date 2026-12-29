@@ -130,6 +130,29 @@ assert(fs2.flags == "", "SkinFontString must honor an explicit outline override"
 assert(fs2.color[1] == 1 and fs2.color[2] == 0 and fs2.color[3] == 0,
     "SkinFontString must honor an explicit color override")
 
+do
+    local parent, child, label = NewFrame(), NewFrame(), NewFontString(10)
+    function parent:GetChildren() return child end
+    function label:GetObjectType() return "FontString" end
+    child.textures = { label }
+    SkinBase.SkinFrameText(parent, { recurse = true, font = "Custom.ttf", size = 16, outline = "" })
+    assert(label.font == "Custom.ttf" and label.size == 16 and label.flags == "" and not label.color,
+        "recursive typography must preserve overrides and semantic colors")
+    local control = NewFrame()
+    SkinBase.SkinButton(control, { fontSize = 17 })
+    local text = control:GetFontString()
+    assert(text.size == 17, "explicit button size must reach the visible label")
+    text.size = 10
+    SkinBase.RefreshButtonVisualState(control)
+    assert(text.size == 17, "state changes must restore the requested text size")
+    text.size = 0
+    SkinBase.SkinFontString(text, { size = -1 })
+    assert(text.size == 12, "invalid requested and native sizes must fall back safely")
+    function text:IsForbidden() return true end
+    SkinBase.SkinFontString(text, { size = 22 })
+    assert(text.size == 12, "forbidden text must be left alone")
+end
+
 -- Safe on nil / objects without SetFont
 SkinBase.SkinFontString(nil)
 SkinBase.SkinFontString({})
