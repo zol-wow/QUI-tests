@@ -183,8 +183,12 @@ assertContains(columnDisplayButtonShort, "<NormalFont style=\"GameFontHighlightS
     "Auction House sort headers inherit a stock button font object that can reappear on button state changes")
 local auctionHeaderSkin = blockBetween(auctionhouse, "local function StyleAuctionHeader(header)",
     "local function StyleAuctionListHeaders(list)")
-assertContains(auctionHeaderSkin, "SkinBase.ApplyButtonFontObjects(header)",
-    "Auction House sort headers must drive normal/highlight/disabled font objects")
+assertContains(auctionHeaderSkin, "SkinBase.SkinColumnHeader(header)",
+    "Auction House sort headers must use shared column styling")
+local columnSkin = blockBetween(readFile("core/uikit.lua"), "function SkinBase.SkinColumnHeader(",
+    "function SkinBase.CenterButtonGlyph(")
+assertContains(columnSkin, "SkinBase.RefreshButtonVisualState(header)",
+    "Reused columns must refresh normal/highlight/disabled font objects")
 -- LockFrameTextObjects(self, 2) was removed from HookAuctionHeaderSkin; ApplyButtonFontObjects
 -- drives the font objects directly so hover/disable swaps carry the QUI face. Global override
 -- owns static text durability; interactive reverts on bare-root button surfaces accepted.

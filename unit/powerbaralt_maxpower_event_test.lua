@@ -66,10 +66,11 @@ local ns = {
     SkinBase = { GetWindowColors = function() return 1, 1, 1, 1, 0, 0, 0, 1 end, GetSkinColors = function() return 1, 1, 1, 1, 0, 0, 0, 1 end,
         RoundBarTexture = function(owner, texture) owner.roundedFill = texture end,
         ApplyChromeBackdrop = function(frame, options) frame.chromeOptions = options end,
-        SetExpandedPixelPoints = noop, ApplyPixelBackdrop = function(frame) frame.skinBackdrop = true end,
+        SetExpandedPixelPoints = noop,
         SkinFontString = function(frame) frame.skinFont = true end,
         SetFrameData = noop, MarkSkinned = noop },
 }
+dofile("tests/helpers/skin_bar_fill.lua")(ns)
 local chunk = assert(loadfile(arg[1] or "modules/skinning/gameplay/powerbaralt.lua"))
 setfenv(chunk, env)
 chunk("QUI", ns)
@@ -91,7 +92,7 @@ state.timers = {
 }
 env.PlayerBuffTimerManager_UpdateTimers({})
 local ordinary, counter = assert(env.BuffTimer1), assert(env.BuffTimer2)
-assert(ordinary.skinBackdrop and counter.skinBackdrop and ordinary.statusFrame.text.skinFont,
+assert(ordinary.chromeOptions.radius == 4 and counter.chromeOptions.withBackground and ordinary.statusFrame.text.skinFont,
     "new native ordinary and counter buff timers must receive QUI skins")
 assert(ordinary.frame.alpha == 0 and counter.BG.alpha == 0 and ordinary.fill.alpha == nil,
     "skin must hide native timer chrome while preserving native fill and counter digits")
@@ -106,5 +107,5 @@ env.PlayerBuffTimerManager_UpdateTimers({})
 assert(not ordinary:IsShown() and not counter:IsShown(), "native manager must still hide expired timer objects")
 state.timers = { { duration = 10, expiration = 125, barID = 1, auraID = 3 } }
 env.PlayerBuffTimerManager_UpdateTimers({})
-assert(env.BuffTimer1 == ordinary and ordinary:IsShown() and ordinary.skinBackdrop, "reused native timer must retain skin and lifecycle")
+assert(env.BuffTimer1 == ordinary and ordinary:IsShown() and ordinary.chromeOptions.radius == 4, "reused native timer must retain skin and lifecycle")
 print("OK: powerbaralt_maxpower_event_test")

@@ -16,6 +16,9 @@ end
 _G.GroupFinderFrame = env.NewFrame("Frame", nil, _G.PVEFrame)
 local button = env.NewFrame("Button", nil, _G.GroupFinderFrame)
 _G.GroupFinderFrame.groupButton1 = button
+button.icon = button:CreateTexture()
+button.CircleMask = button:CreateTexture()
+function button.icon:RemoveMaskTexture(mask) self.removedMask = mask end
 button.highlightTexture = button:CreateTexture()
 button.name = button:CreateFontString()
 local clicks = 0
@@ -239,9 +242,11 @@ button:Fire("OnClick")
 assert(clicks == 1, "navigation must retain native click ownership")
 assert(env.SkinBase.GetBackdrop(activity)._quiRoundedSurface,
     "PvP activity cards must use rounded QUI chrome")
-assert(env.SkinBase.GetFrameData(activity.Reward.Icon, "backdrop")._quiRoundedSurface,
+assert(button.icon.removedMask == button.CircleMask and button.icon.width == 40 and button.icon.height == 40,
+    "navigation icons must fill the rounded border without a second circular mask")
+assert(env.SkinBase.GetFrameData(activity.Reward.Icon, "iconBorder")._quiRoundedSurface,
     "PvP reward borders must match other QUI icons")
-assert(env.SkinBase.GetFrameData(dungeon.Icon, "backdrop")._quiRoundedSurface,
+assert(env.SkinBase.GetFrameData(dungeon.Icon, "iconBorder")._quiRoundedSurface,
     "Mythic dungeon icon borders must match other QUI icons")
 assert(activity.Reward.Icon:GetAlpha() == 1 and dungeon.Icon:GetAlpha() == 1,
     "semantic activity artwork must remain visible")

@@ -155,6 +155,7 @@ function header.CollapseButton:SetHighlightAtlas(atlas) self.highlightAtlas=atla
 function header.CollapseButton:LockHighlight() self.locked=true end
 function header.CollapseButton:UnlockHighlight() self.locked=false end
 header.RankBar=env.NewFrame("StatusBar",nil,header)
+env.ns.Helpers.GetSkinBarColor = function() return .6, .2, .1, 1 end
 header.RankBar.Rank=header.RankBar:CreateFontString()
 function header.RankBar.Rank:SetFormattedText(pattern,...) self:SetText(string.format(pattern,...)) end
 function header.RankBar:SetMinMaxValues(a,b) self.range={a,b} end
@@ -172,8 +173,9 @@ header:SetClickHandler(function(button,mouseButton)
 end)
 header:SetScript("OnClick",_G.ListHeaderMixin.OnClick)
 apply(header)
-local nativeGlyph=env.SkinBase.GetFrameData(header,"qRecipeCategoryIndicator")
-assert(header.ButtonText:GetText()=="Recrafting" and nativeGlyph:GetText()=="-"
+assert(env.SkinBase.GetFrameData(header.RankBar, "statusBarBackdrop"), "category progress needs shared bar styling")
+local nativeGlyph=env.SkinBase.GetFrameData(header.CollapseButton,"headerToggleGlyph")
+assert(header.ButtonText:GetText()=="Recrafting" and nativeGlyph:GetText()=="−"
     and header.RankBar.value==42 and header.RankBar.range[2]==100,
     "native category initialization must retain title, rank provider values and expanded indicator")
 header:OnEnter()
@@ -190,7 +192,7 @@ nativeData.categoryInfo={name="Unlearned",unlearned=true,hasProgressBar=false}
 header:Init(nativeNode)
 assert(header.ButtonText:GetText()=="Unlearned" and select(1,header.ButtonText:GetTextColor())==.55
     and not header.RankBar:IsShown() and header.RankBar.currentRank==nil
-    and env.SkinBase.GetFrameData(header,"qRecipeCategoryIndicator")==nativeGlyph,
+    and env.SkinBase.GetFrameData(header.CollapseButton,"headerToggleGlyph")==nativeGlyph,
     "native reused category must reset rank eligibility, preserve disabled shade and reuse indicator")
 print("Native profession category lifecycle passed")
 
@@ -236,10 +238,21 @@ assert(select(1, recipe.Label:GetTextColor()) == .5,
     "native recipe hover leave must restore disabled color")
 for _, key in ipairs({"isDivider", "topPadding", "bottomPadding"}) do
     local spacer = env.NewFrame("Frame")
+    spacer.Label = spacer:CreateFontString()
+    local baseArt, glow = spacer:CreateTexture(), spacer:CreateTexture()
     spacer.GetTitleRegion = function() return nil end
     spacer.GetElementData = function() return {GetData = function() return {[key] = true} end} end
     spacer.HookScript = function(_, script) assert(script ~= "OnClick", "native spacer Frame does not support OnClick") end
     apply(spacer)
+    local line = env.SkinBase.GetFrameData(spacer, "sectionDivider")
+    if key == "isDivider" then
+        assert(line and line:GetHeight() == 2 and baseArt:GetAlpha() == 0 and glow:GetAlpha() == 0)
+        apply(spacer)
+        assert(env.SkinBase.GetFrameData(spacer, "sectionDivider") == line and line:GetAlpha() == 1)
+        assert(line.points[1][4] == 5 and line.points[2][4] == -5 and line.points[1][5] == 5)
+    else
+        assert(not line and glow:GetAlpha() == 1, "padding must remain untouched")
+    end
     assert(not env.SkinBase.GetFrameData(spacer, "qRecipeCategoryIndicator") and not env.SkinBase.IsStyled(spacer),
         "native divider and padding frames must remain outside recipe and category styling")
 end

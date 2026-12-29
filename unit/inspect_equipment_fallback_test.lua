@@ -62,8 +62,6 @@ local sandbox=setmetatable({
  frameState=state,EMPTY={},GetState=function(value) state[value]=state[value] or {};return state[value] end,
  GetSkinBase=function() return skin end,
  BlockInspectIconBorder=function(border) border:SetAlpha(0) end,
- ApplyOnePixelBorder=function(border) skin.ApplyChromeBackdrop(border,{radius=4,withBackground=false}) end,
- SetOnePixelBorderColors=function(border,color) skin.SetBackdropColors(border,color,nil) end,
  GetReadableInventoryItemLink=function() return "native-link" end,
  IsFullInspectEnabled=function() return env.profile.character.inspectEnabled end,
  Helpers={IsSecretValue=function() return false end},

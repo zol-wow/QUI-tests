@@ -132,6 +132,7 @@ local ns = {
         GetPixelSize = function() return 0.5 end,
     },
     Helpers = {
+        ApplyFontWithFallback = function(fs, ...) fs:SetFont(...) end,
         CreateStateTable = CreateStateTable,
         GetCore = function()
             return { db = { profile = {

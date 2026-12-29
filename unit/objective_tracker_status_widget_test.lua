@@ -21,6 +21,18 @@ local sandbox=setmetatable({_G={ScenarioObjectiveTracker={BottomWidgetContainerB
  SkinBase={GetFrameData=function(fr,k)return data[fr]and data[fr][k]end,SetFrameData=function(fr,k,v)data[fr]=data[fr]or{};data[fr][k]=v end},
  StyleTrackerProgressBar=function(pb,preserve)assert(preserve and pb.Bar==widget.Bar);assert(not wrapper or wrapper==pb);wrapper=pb;pb.Bar.quiBorder=true end,
  hooksecurefunc=function(fr,method,fn)assert(method=="Setup");assert(not hooks[fr]);hooks[fr]=fn end}, {__index=_G})
+-- Include the shared progress styling so native Setup and row reuse exercise the real fill repair.
+setmetatable(sandbox.SkinBase, { __index = env.SkinBase })
+dofile("tests/helpers/skin_bar_fill.lua")(sandbox)
+local startBar = assert(s:find("local function StyleTrackerProgressBar(", 1, true))
+local endBar = assert(s:find("local function ApplyTrackerTextFont(", startBar, true))
+local loadBar = assert(loadstring(s:sub(startBar, endBar - 1) .. "\nreturn StyleTrackerProgressBar"))
+setfenv(loadBar, sandbox)
+local styleBar, observe = loadBar(), sandbox.StyleTrackerProgressBar
+sandbox.StyleTrackerProgressBar = function(pb, preserve)
+    observe(pb, preserve)
+    styleBar(pb, preserve)
+end
 local chunk=assert(loadstring(s:sub(a+#marker,b-1).."\nreturn StyleScenarioStatusWidgets"));setfenv(chunk,sandbox)
 local style=chunk();style();style()
 assert(widget.Bar.quiBorder and widget.Bar.texture=="plain" and hooks[widget])

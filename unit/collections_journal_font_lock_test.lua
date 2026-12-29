@@ -30,7 +30,7 @@ end
 local mountRow = { name = "mountRow" }
 local petRow = { name = "petRow" }
 local heirloomEntry = { name = "heirloomEntry" }
-local heirloomHeader = { name = "heirloomHeader" }
+local heirloomHeader = { name = "heirloomHeader", text = {} }
 
 _G.CollectionsJournal = { name = "CollectionsJournal", HookScript = function() end }
 _G.MountJournal = {
@@ -75,6 +75,7 @@ local ns = {
 }
 
 ns.SkinBase = {
+    CropIcon = function() end,
     ClampTextureHidden = function() end,
     SkinIcon = function() end,
     ApplyChromeBackdrop = function() end,
@@ -83,6 +84,8 @@ ns.SkinBase = {
     GetDepthColor = function() return 0.1, 0.1, 0.1, 1 end,
     CreateBackdrop = function() end,
     SkinFontString = function() end,
+    SkinSectionHeader = function(label) label.sectionStyled = true end,
+    LockNeutralLabel = function() end,
     RoundIconTexture = function() end,
     SkinRowSelection = function() end,
     SkinEditBox = function() end,
@@ -159,6 +162,7 @@ assert(calls["lock:petRow"] == 3, "visible pet rows must be locked")
 -- Heirloom frames: the whole lock path is gone. LockFrameTextObjects had
 -- already been dropped in favour of the global font-object override, leaving
 -- three permanent hooks that only stamped a marker nothing read.
+assert(heirloomHeader.text.sectionStyled, "heirloom headers must use shared section styling")
 assert(tableHooks[_G.HeirloomsJournal],
     "HeirloomsJournal must restyle entries after native refresh")
 assert(scrollHooks[_G.MountJournal.ScrollBox], "MountJournal ScrollBox must lock acquired rows")

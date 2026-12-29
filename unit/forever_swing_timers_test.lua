@@ -229,6 +229,7 @@ local function build(forever, delayed)
     ns.WhenLoggedIn = function(callback) logins[#logins + 1] = callback end
     ns.Registry = { Register = noop }
     ns.SkinBase = {
+        LayoutSingleLine = function(label, justify) label:SetJustifyH(justify) end,
         ApplyChromeBackdrop = function(frame, options) frame.chromeOptions = options end,
         RoundBarTexture = function(owner, texture) texture.maskOwner = owner end,
         GetWindowColors = function() return 0.2, 0.8, 0.6, 1, 0.05, 0.05, 0.05, 1 end,
@@ -284,6 +285,7 @@ local function build(forever, delayed)
             delayedFrames[key], world[key] = world[key], nil
         end
     end
+    dofile("tests/helpers/skin_bar_fill.lua")(ns)
     local runtime = assert(loadfile(modulePath)); setfenv(runtime, world); runtime("QUI", ns)
     local function flush()
         for _ = 1, 20 do

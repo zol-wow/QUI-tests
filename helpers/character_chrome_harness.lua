@@ -260,6 +260,7 @@ function Harness.Build(opts)
         L = setmetatable({}, { __index = function(_, key) return key end }),
     }
     ns.Helpers = {
+        ApplyFontWithFallback = function(fs, ...) fs:SetFont(...) end,
         AssetPath = [[Interface\AddOns\QUI\assets\]],
         CHROME = {
             BORDER_PX = 1, BG_FALLBACK = { 0.05, 0.05, 0.05, 0.95 }, BORDER_FALLBACK = { 0, 0, 0, 1 },

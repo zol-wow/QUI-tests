@@ -57,6 +57,11 @@ local ns = {
 }
 
 ns.SkinBase = {
+    InsetLabel = env.SkinBase.InsetLabel,
+    SkinColumnHeader = function(header, dropdown)
+        if dropdown then ns.SkinBase.SkinDropdown(header, { skinArrow = true })
+        else ns.SkinBase.SkinButton(header) end
+    end,
     DeferUntilShown = env.SkinBase.DeferUntilShown,
     GetBackdrop = function(frame) return frame.backdrop end,
     GetWindowColors = function() return 1, 1, 1, 1, 0.1, 0.1, 0.1, 1 end,
@@ -228,12 +233,11 @@ assert(calls.tabGroups[1].owner == _G.FriendsFrame
     and calls.tabGroups[1].tabs[1] == _G.FriendsFrameTab1
     and calls.tabGroups[1].tabs[4] == _G.FriendsFrameTab4,
     "Contacts, Who, Raid, and Quick Join must remain one navigation tab group")
-assert(_G.WhoFrameEditBox.searchIcon.alpha == 1, "Who search must retain its search icon")
+assert(calls.editBoxes[_G.WhoFrameEditBox] == 1, "Who search must delegate icon handling to SkinEditBox")
 assert(calls.buttons[_G.WhoFrameWhoButton] == 1, "Who action buttons must use QUI chrome")
 for _, button in ipairs({ _G.WhoFrameAddFriendButton, _G.WhoFrameGroupInviteButton }) do
-    local color = calls.buttonOptions[button].disabledFontColor
-    assert(color and color[1] == 1 and color[2] == 1 and color[3] == 1,
-        "disabled Who action text must remain QUI white")
+    assert(not calls.buttonOptions[button].disabledFontColor and not calls.buttonFontOptions[button].disabledColor,
+        "Who actions must inherit the shared disabled color")
 end
 
 _G.QuickJoinFrame = NewList()
@@ -254,8 +258,7 @@ callbacks.Blizzard_RaidFrame()
 assert(calls.buttons[_G.RaidFrameConvertToRaidButton] == 1,
     "late-loaded legacy Raid actions must be skinned")
 local legacyConvertColor = calls.buttonOptions[_G.RaidFrameConvertToRaidButton].disabledFontColor
-assert(legacyConvertColor[1] == 1 and legacyConvertColor[2] == 1 and legacyConvertColor[3] == 1,
-    "legacy Convert to Raid text must remain QUI white when disabled")
+assert(not legacyConvertColor, "legacy Convert to Raid must inherit the shared disabled color")
 assert(calls.buttonFontOptions[_G.RaidFrameConvertToRaidButton].size == 15,
     "legacy Convert to Raid must match the user-scaled Social action font size")
 assert(calls.checkBoxes[_G.RaidFrameAllAssistCheckButton] == 1,
@@ -367,8 +370,7 @@ assert(calls.rowHookOptions[quickJoin.ScrollBox] == false,
 assert(calls.buttons[raid.RaidInfoButton] == 1 and calls.buttons[raid.ConvertToRaidButton] == 1,
     "modern Raid actions must be skinned")
 local modernConvertColor = calls.buttonOptions[raid.ConvertToRaidButton].disabledFontColor
-assert(modernConvertColor[1] == 1 and modernConvertColor[2] == 1 and modernConvertColor[3] == 1,
-    "modern Convert to Raid text must remain QUI white when disabled")
+assert(not modernConvertColor, "modern Convert to Raid must inherit the shared disabled color")
 assert(calls.buttonFontOptions[raid.ConvertToRaidButton].size == 15,
     "modern Convert to Raid must match the user-scaled Social action font size")
 assert(calls.checkBoxes[raid.AllAssistCheckButton] == 1, "modern Raid checkbox must be skinned")

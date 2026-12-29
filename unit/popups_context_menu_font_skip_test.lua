@@ -44,6 +44,8 @@ _G.DropDownList1 = legacyMenu
 _G.UIDROPDOWNMENU_MAXLEVELS = 1
 _G.STATICPOPUP_NUMDIALOGS = 0
 
+local ui = { Helpers = { CHROME = {}, CreateStateTable = function() return {} end } }
+assert(loadfile("core/uikit.lua"))("QUI", ui)
 local ns = {
     Helpers = {
         CreateStateTable = function() return setmetatable({}, { __mode = "k" }) end,
@@ -51,6 +53,7 @@ local ns = {
         GetGeneralFont = function() return "Interface\\QUIFont.ttf" end,
     },
     SkinBase = {
+        ApplyNormalTextColor = ui.SkinBase.ApplyNormalTextColor,
         GetWindowColors = function() return 0.6, 0.7, 0.8, 1, 0.1, 0.2, 0.3, 0.9 end,
         GetSkinColors = function() return 0.6, 0.7, 0.8, 1, 0.1, 0.2, 0.3, 0.9 end,
         CreateBackdrop = function() end,

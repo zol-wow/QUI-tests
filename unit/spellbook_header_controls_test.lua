@@ -11,9 +11,9 @@ local source = read(os.getenv("QUI_JOURNALS_SOURCE") or "modules/skinning/frames
 local first = assert(source:find("local pendingPlayerSpellsStyles", 1, true))
 local last = assert(source:find("local function SkinPlayerSpellsText(", first, true))
 local chunk = assert(loadstring(source:sub(first, last - 1)
-    .. "\nreturn StyleSpellBookControls, StylePlayerSpellsControls"))
+    .. "\nreturn StyleSpellBookControls, StylePlayerSpellsControls, SkinSpellRows"))
 setfenv(chunk, setmetatable({ SkinBase = skin, IsSettingEnabled = function() return true end }, { __index = _G }))
-local styleBook, styleFrame = chunk()
+local styleBook, styleFrame, styleRows = chunk()
 local root = env.NewFrame("Frame")
 root.SpellBookFrame = env.NewFrame("Frame", nil, root)
 local dropdown = env.NewFrame("DropdownButton", nil, root.SpellBookFrame)
@@ -71,4 +71,35 @@ end
 styleBook(root)
 styleFrame(root)
 assert(skin.GetFrameData(dropdown, "dropdownCaret") == caret, "refresh must reuse the caret")
-print("OK: spellbook header dropdown and resize chrome")
+local row = env.NewFrame("Frame")
+local button = env.NewFrame("Button", nil, row)
+row.Button = button
+button.Icon = button:CreateTexture()
+button.BorderSheen = button:CreateTexture()
+local cover = button:CreateTexture()
+button.AssistedCombatIconCover = cover
+function row:UpdateAssistedCombatState(show) cover.shown = show end
+function cover:IsShown() return self.shown end
+cover:Hide()
+local glow = button:CreateTexture()
+button.ActionBarHighlight = glow
+glow:SetTexture("unassigned")
+glow.Anim = env.NewFrame("Frame")
+function glow.Anim:IsPlaying() return self.playing end
+root.SpellBookFrame.PagedSpellsFrame = { EnumerateFrames = function() return ipairs({row}) end }
+styleRows(root)
+styleRows(root)
+assert(not glow.texture and button.BorderSheen.alpha == 0)
+local surface = skin.GetFrameData(button.Icon, "iconBorder")._quiRoundedSurface
+local normal = surface.borderColor[2]
+row:UpdateAssistedCombatState(true)
+assert(cover.alpha == 0 and surface.borderColor[2] == 0.78)
+row:UpdateAssistedCombatState(false)
+assert(surface.borderColor[2] == normal)
+glow.Anim.playing = true
+glow.Anim:Fire("OnPlay")
+assert(surface.borderColor[2] == 0.5)
+glow.Anim.playing = false
+glow.Anim:Fire("OnStop")
+assert(surface.borderColor[2] == normal)
+print("OK: spellbook controls and steady action bar indicators")

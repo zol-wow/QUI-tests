@@ -10,6 +10,24 @@ env.SkinBase.OnAddOnLoaded = function(name, fn) callbacks[name] = fn end
 assert(loadfile(os.getenv("QUI_SOCIAL_SOURCE") or "modules/skinning/frames/social.lua"))("QUI", env.ns)
 callbacks.Blizzard_FriendsFrame()
 assert(acquired)
+_G.FRIENDS_BUTTON_TYPE_DIVIDER = 1
+local divider = env.NewFrame("Frame", nil, _G.FriendsListFrame.ScrollBox)
+local art = divider:CreateTexture()
+function divider:GetElementData() return { buttonType = _G.FRIENDS_BUTTON_TYPE_DIVIDER } end
+acquired(divider)
+assert(art:GetAlpha() == 0 and env.SkinBase.GetFrameData(divider, "sectionDivider"):GetHeight() == 2)
+local header = env.NewFrame("Button", nil, _G.FriendsListFrame.ScrollBox)
+header.ButtonText = header:CreateFontString()
+header.CollapseButton = env.NewFrame("Button", nil, header)
+local toggle = header.CollapseButton
+toggle.Icon = toggle:CreateTexture()
+function toggle:UpdateCollapsedState(collapsed) self.collapsed = collapsed end
+acquired(header)
+local glyph = env.SkinBase.GetFrameData(toggle, "headerToggleGlyph")
+assert(glyph and glyph:GetText() == "−" and toggle.Icon:GetAlpha() == 0)
+toggle:UpdateCollapsedState(true)
+acquired(header)
+assert(glyph:GetText() == "+" and env.SkinBase.GetFrameData(toggle, "headerToggleGlyph") == glyph)
 local row = env.NewFrame("Button", nil, _G.FriendsListFrame.ScrollBox)
 function row:CreateMaskTexture() return self:CreateTexture() end
 row.background = row:CreateTexture()
@@ -182,6 +200,19 @@ assert(view:GetScript("OnClick") == click and actions == 0, "recruitment styling
 print("OK: social_row_controls_test")
 
 local inviteBackdrop = env.SkinBase.GetBackdrop(invite)
+local zone = env.NewFrame("Button", nil, _G.FriendsFrame)
+zone.DisabledTexture = false
+zone.TabHighlight = zone:CreateTexture()
+zone.Arrow = zone:CreateTexture()
+env.SkinBase.SkinColumnHeader(zone, true)
+local zoneSurface = env.SkinBase.GetBackdrop(zone)
+assert(select(4, zoneSurface:GetPoint(1)) == 2 and select(4, zoneSurface:GetPoint(2)) == -2
+    and zone.TabHighlight:GetAlpha() == 0, "Who dropdown must share the column inset without a native highlight")
+assert(select(2, label:GetPoint()) == inviteBackdrop, "plus should follow the compact surface")
+invite:Fire("OnMouseDown")
+local feedback = env.SkinBase.GetFrameData(invite, "buttonFeedback")
+assert(select(2, feedback:GetPoint()) == inviteBackdrop, "press tint must stay inside the square")
+invite:Fire("OnMouseUp")
 assert(inviteBackdrop:GetWidth() == 20 and inviteBackdrop:GetHeight() == 20,
     "contact invite border must be compact rather than filling the tall hit area")
 local p, owner, relative = inviteBackdrop:GetPoint()

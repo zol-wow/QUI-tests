@@ -29,6 +29,14 @@ end
 local function NewButton()
     local b = {}
     function b:CreateFontString() return NewFontString() end
+    function b:CreateTexture()
+        local texture = {}
+        function texture:SetAtlas(atlas) self.atlas = atlas end
+        function texture:SetSize(w, h) self.width, self.height = w, h end
+        function texture:ClearAllPoints() self.point = nil end
+        function texture:SetPoint(...) self.point = { ... } end
+        return texture
+    end
     return b
 end
 
@@ -99,18 +107,20 @@ do
     local call = skinButtonCalls[#skinButtonCalls]
     assert(call.button == prev and call.opts and call.opts.strip == true, "SkinNextPrevButton must SkinButton{strip=true}")
     local glyph = SkinBase.GetFrameData(prev, "nextPrevGlyph")
-    assert(glyph and glyph.text == "|A:common-icon-backarrow:14:14|a", "prev arrows must use native images so fonts without triangle glyphs cannot show missing-character boxes")
-    assert(glyph.font == "Interface\\QUIFont.ttf", "arrow markup must preserve the selected UI font")
+    assert(glyph.atlas == "common-icon-backarrow" and glyph.width == 14 and glyph.height == 14)
+    assert(glyph.point[1] == "CENTER" and glyph.point[2] == prev and glyph.point[4] == 0 and glyph.point[5] == 0)
 
     local nxt = NewButton()
     SkinBase.SkinNextPrevButton(nxt, "right")
-    assert(SkinBase.GetFrameData(nxt, "nextPrevGlyph").text == "|A:common-icon-forwardarrow:14:14|a", "next arrows must use native images independently of font glyph coverage")
+    assert(SkinBase.GetFrameData(nxt, "nextPrevGlyph").atlas == "common-icon-forwardarrow")
 
     local left, nextButton = NewButton(), NewButton()
     SkinBase.SkinNextPrevButton(left, "left", { size = 12 })
     SkinBase.SkinNextPrevButton(nextButton, "next", { size = 12 })
-    assert(SkinBase.GetFrameData(left, "nextPrevGlyph").text == "|A:common-icon-backarrow:12:12|a"
-        and SkinBase.GetFrameData(nextButton, "nextPrevGlyph").text == "|A:common-icon-forwardarrow:12:12|a",
+    assert(SkinBase.GetFrameData(left, "nextPrevGlyph").atlas == "common-icon-backarrow"
+        and SkinBase.GetFrameData(left, "nextPrevGlyph").width == 12
+        and SkinBase.GetFrameData(nextButton, "nextPrevGlyph").atlas == "common-icon-forwardarrow"
+        and SkinBase.GetFrameData(nextButton, "nextPrevGlyph").height == 12,
         "direction aliases and smaller arrows must retain their requested direction and dimensions")
 
     -- idempotent
@@ -149,10 +159,17 @@ do
     local native = { alpha = 1 }
     function native:SetAlpha(a) self.alpha = a end
     function native:SetVertexColor() end
+    function native:GetVertexColor() return 0.64, 0.21, 0.93, 1 end
+    function native:IsShown() return self.shown end
+    function native:Show() end
     function native:Hide() end
     local recBefore = #recolors
     SkinBase.HandleIconBorder(native, quiBorder, { defaultBorder = { 0, 0, 0, 1 } })
     assert(native.alpha == 0, "HandleIconBorder must hide the native ring")
+    assert(recolors[#recolors].border[1] == 0, "hidden recycled rings must start neutral")
+    native.shown = true
+    postHooks[native].Show(native)
+    assert(recolors[#recolors].border[1] == 0.64, "show must restore existing quality without another tint")
     -- fire the SetVertexColor hook → mirror quality color onto the QUI border
     postHooks[native].SetVertexColor(native, 0.64, 0.21, 0.93, 1)
     assert(recolors[#recolors].frame == quiBorder and math.abs(recolors[#recolors].border[1] - 0.64) < 1e-9,

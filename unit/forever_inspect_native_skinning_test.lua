@@ -67,7 +67,6 @@ local state = {}
 local env = setmetatable({ frameState = state, EMPTY = {},
     GetState = function(value) state[value] = state[value] or {}; return state[value] end,
     GetSkinBase = function() return harness.SkinBase end,
-    ApplyOnePixelBorder = function() end,
 }, { __index = _G })
 local skinSlot = assert(loadstring(slice(source, "local function SkinInspectEquipmentSlot(slot)",
     "local function UpdateInspectSlotBorder(slot, unit)") .. "\nreturn SkinInspectEquipmentSlot"))

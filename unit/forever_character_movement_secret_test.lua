@@ -64,7 +64,7 @@ local function widget()
         return text
     end
     function frame:CreateTexture() return widget() end
-    for _, name in ipairs({ "SetPoint", "SetTextColor", "SetShadowOffset", "EnableMouse", "SetHeight",
+    for _, name in ipairs({ "SetPoint", "SetTextColor", "SetShadowOffset", "EnableMouse", "SetAlpha", "SetHeight",
         "SetColorTexture", "SetJustifyH", "SetWordWrap" }) do frame[name] = noOp end
     return frame
 end
@@ -90,6 +90,8 @@ local env = setmetatable({
     PAPERDOLLFRAME_TOOLTIP_FORMAT = "%s", STAT_MOVEMENT_GROUND_TOOLTIP = "Ground: %d%%",
     STAT_MOVEMENT_FLIGHT_TOOLTIP = "Flight: %d%%", STAT_MOVEMENT_SWIM_TOOLTIP = "Swim: %d%%",
     CR_SPEED_TOOLTIP = "Rating %s; bonus %.1f%%", CR_SPEED = 14,
+    UIKit = setmetatable({ BeginNativeTooltip = function(owner, anchor) tooltip:SetOwner(owner, anchor); return true end, HideTooltipOption = function() end },
+        { __index = dofile("tests/helpers/character_chrome_harness.lua").Build().UIKit }),
     NORMAL_FONT_COLOR = { r = 1, g = 1, b = 1 }, GameTooltip = tooltip,
     PaperDollFrame_ShowFlightSpeed = function() return showFlight end,
     IsSwimming = function() return swimming end, IsFlying = function() return flying end,

@@ -872,6 +872,7 @@ dropdown||||all:All;mine:Only my auras;defensives:Defensives;important:Important
     ["control|appearance|4|skinningPage|Background Opacity|profile.general|objectiveTrackerBackgroundOpacity||||||CreateFormSlider|slider"] = "slider|0|1|0.05||searchable",
     ["control|appearance|4|skinningPage|Background Style|profile.general|objectiveTrackerBackgroundStyle||||||CreateFormDropdown|dropdown"] = "dropdown||||theme:QUI Theme;custom:Custom Color;transparent:Transparent;blizzard:Blizzard Opacity|searchable",
     ["control|appearance|4|skinningPage|Bank (Req. Reload)|profile.general|skinBank||||||CreateFormCheckbox|checkbox"] = "checkbox|||||searchable",
+    ["control|appearance|4|skinningPage|Calendar (Req. Reload)|profile.general|skinCalendar||||||CreateFormCheckbox|checkbox"] = "checkbox|||||searchable",
     ["control|appearance|4|skinningPage|Bar fill color|profile.general|statusTrackingBarsBarColorMode||||||CreateFormDropdown|dropdown"] = "dropdown||||accent:Skin accent;class:Class color;custom:Custom color;blizzard:Blizzard default|searchable",
     ["control|appearance|4|skinningPage|Bar height (0 = default)|profile.general|statusTrackingBarsBarHeight||||||CreateFormSlider|slider"] = "slider|0|24|1||searchable",
     ["control|appearance|4|skinningPage|Bar width %|profile.general|statusTrackingBarsBarWidthPercent||||||CreateFormSlider|slider"] = "slider|25|100|1||searchable",

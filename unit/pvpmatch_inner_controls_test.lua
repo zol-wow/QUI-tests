@@ -10,6 +10,11 @@ _G.PVPMatchScoreboard = env.NewFrame("Frame")
 local scoreboard = _G.PVPMatchScoreboard
 scoreboard.Content, scoreboard.content, scoreboard.buttonContainer = false, false, false
 scoreboard:Hide()
+local reward = env.NewFrame("Button", nil, frame)
+frame.honorButton = reward
+reward.Ring, reward.CircleMask, reward.Icon = reward:CreateTexture(), reward:CreateTexture(), reward:CreateTexture()
+reward.Icon:SetTexture("honor")
+function reward.Icon:RemoveMaskTexture(mask) self.removed = mask end
 frame.Content = false
 frame.content = env.NewFrame("Frame", nil, frame)
 frame.content.Background = frame.content:CreateTexture()
@@ -53,6 +58,7 @@ assert(frame.content.Background:GetAlpha() == 1 and not acquired,
 assert(#frame.hooks.OnShow == 1 and #scoreboard.hooks.OnShow == 1,
     "duplicate loading must share one first-show hook per window")
 frame:Show()
+assert(reward.Ring:GetAlpha() == 0 and reward.Icon.removed == reward.CircleMask and reward.Icon.texture == "honor")
 assert(env.SkinBase.IsSkinned(frame) and not env.SkinBase.IsSkinned(scoreboard),
     "opening results in combat must skin results while the hidden scoreboard stays deferred")
 assert(frame.content.Background:GetAlpha() == 0 and env.SkinBase.GetBackdrop(frame.content)._quiRoundedSurface,

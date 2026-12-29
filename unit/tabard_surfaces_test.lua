@@ -117,7 +117,9 @@ for index = 1, 5 do
     local row = _G[prefix]
     assert(skin.GetBackdrop(row)._quiRoundedSurface.radius == 4 and skin.GetBackdrop(row):GetFrameLevel() < row:GetFrameLevel(),
         "customization row must use a rounded shell behind its label")
-    assert(_G[prefix .. "Text"]:GetText() == "Native choice " .. index and _G[prefix .. "Text"].width == 116,
+    local label = _G[prefix .. "Text"]
+    assert(label:GetText() == "Native choice " .. index and label.justifyH == "CENTER"
+        and label.points[1][4] == 24 and label.points[2][4] == -24,
         "native label must gain contained space without changing content")
     for _, side in ipairs({"Left", "Right"}) do
         local widget = _G[prefix .. side .. "Button"]

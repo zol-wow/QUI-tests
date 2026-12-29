@@ -69,6 +69,20 @@ bar.GetStatusBarTexture = function() return fill end
 bar.SetValue = function() error("skinning must not change bar values") end
 skin.SkinStatusBar(bar, { color = { .3, .7, .5, 1 } })
 local barBackdrop, barSurface = Rounded(bar, 6, .95)
+local oldFill = fill
+local replacement = bar:CreateTexture()
+local attachments = 0
+function replacement:AddMaskTexture(value)
+    assert(value == mask)
+    attachments = attachments + 1
+end
+function bar:SetStatusBarTexture(path) fill = replacement; fill:SetTexture(path) end
+function bar:SetStatusBarColor() error("preserve native health color") end
+for i = 1, 2 do
+    assert(skin.SkinStatusBar(bar, { preserveColor = true, texture = "test-fill" }) == replacement)
+end
+assert(oldFill ~= fill and fill.texture == "test-fill" and attachments == 1)
+assert(skin.GetBackdrop(bar) == barBackdrop, "recycled bars must reuse their track")
 assert(mask == skin.GetFrameData(bar, "roundedBarMask"), "status bar fill must be clipped with its rounded chrome")
 skin.SetBackdropColors(barBackdrop, { 1, 1, 1, 1 }, { 0, 0, 0, 0 })
 assert(barSurface.background.color[4] == 0 and barSurface.border.top.color[4] == 1,

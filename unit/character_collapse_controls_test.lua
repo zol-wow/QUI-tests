@@ -3,12 +3,35 @@ local Skin = env.SkinBase
 local file = assert(io.open(arg[1] or "modules/skinning/frames/character.lua"))
 local source = file:read("*a")
 file:close()
-local start = assert(source:find("local function SkinToggleCollapseButton(", 1, true))
+local start = assert(source:find("local function SkinEntryHeader(", 1, true))
 local finish = assert(source:find("local function SkinReputationEntry", start, true))
-local chunk = assert(loadstring(source:sub(start, finish - 1) .. "\nreturn SkinToggleCollapseButton"))
+local chunk = assert(loadstring(source:sub(start, finish - 1) .. "\nreturn SkinToggleCollapseButton, SkinEntryHeader"))
 setfenv(chunk, setmetatable({ SkinBase = Skin }, { __index = _G }))
-local style = chunk()
+local style, styleHeader = chunk()
 for _, kind in ipairs({ "Reputation", "Currency" }) do
+    local entry = env.NewFrame("Button")
+    entry.Right = entry:CreateTexture()
+    function entry:IsCollapsed() return self.elementData.isCollapsed end
+    if kind == "Currency" then
+        function entry:UpdateCollapsedState(state)
+            self.Right:SetAtlas(state and "Options_ListExpand_Right" or "Options_ListExpand_Right_Expanded")
+        end
+    end
+    function entry:Initialize(data)
+        self.elementData = data
+        if self.UpdateCollapsedState then
+            self:UpdateCollapsedState(self:IsCollapsed())
+        else
+            self.Right:SetAtlas(self:IsCollapsed() and "Options_ListExpand_Right" or "Options_ListExpand_Right_Expanded")
+        end
+    end
+    entry:Initialize({ isCollapsed = true })
+    styleHeader(entry)
+    local marker = entry.regions[#entry.regions]
+    assert(marker:GetText() == "+")
+    entry:Initialize({ isCollapsed = false })
+    assert(marker:GetText() == "−", kind .. " headers must update when rebound to expanded data")
+
     local collapsed = true
     local button = env.NewFrame("Button")
     setmetatable(button, { __index = function(_, key)

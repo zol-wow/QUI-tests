@@ -32,6 +32,13 @@ for _, button in ipairs({ _G.ReadyCheckFrameYesButton, _G.ReadyCheckFrameNoButto
     end
     button:Fire("OnEnter")
     button:Fire("OnLeave")
+    button.enabled = false
+    button:Fire("OnDisable")
+    button:Fire("OnEnter")
+    assert(select(4, button.Text:GetTextColor()) == 0.30, "disabled ready check must retain muted text")
+    button.enabled = true
+    button:Fire("OnEnable")
+    assert(select(4, button.Text:GetTextColor()) == 1, "ready check must recover its active label")
 end
 local surface = _G.ReadyCheckFrame._quiRoundedSurface
 assert(surface and surface.radius == 8, "ready-check shell must use rounded parent-owned textures")

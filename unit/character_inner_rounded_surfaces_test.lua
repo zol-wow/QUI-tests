@@ -25,6 +25,7 @@ row.Content.CreateMaskTexture = row.Content.CreateTexture
 row.Content.CurrencyIcon = row.Content:CreateTexture()
 row.Content.CurrencyIcon.AddMaskTexture = function(self, mask) self.mask = mask end
 currency(row)
+assert(row.Content.CurrencyIcon.width == 16 and row.Content.CurrencyIcon.height == 16)
 local border = scope.iconBorders[row.Content.CurrencyIcon]
 assert(border._quiRoundedSurface.radius == 4, "currency icons must have rounded borders matching the row icon")
 assert(skin.GetFrameData(row.Content.CurrencyIcon, "roundedIconMask"), "currency icon art must share the rounded mask")

@@ -416,6 +416,18 @@ for _, c in ipairs(GameTooltip.calls) do if c[1] == "SetText" and c[2] == "Not i
 check("outside the panel the reason routes to GameTooltip", sawReason and GameTooltip.shown == true)
 orphan:Fire("OnLeave")
 check("GameTooltip hidden on leave", GameTooltip.shown == false)
+local panel, other = {}, {}
+local child = { GetParent = function() return panel end }
+function GameTooltip:GetOwner() return self.owner end
+UIKit.ShowTooltipOption(child, "Current", { nativeTooltip = true })
+UIKit.HideTooltipOption(other)
+UIKit.HidePanelTooltip(other)
+check("unrelated leaves and panel closes preserve the current tooltip", GameTooltip.shown)
+UIKit.HidePanelTooltip(panel)
+check("closing the owning panel hides its child tooltip", not GameTooltip.shown)
+GameTooltip.IsForbidden = function() return true end
+check("forbidden tooltips cannot be claimed", not UIKit.BeginNativeTooltip(other))
+GameTooltip.IsForbidden = nil
 
 local roundedButton = UIKit.CreateButton(panel, { text = "Rounded", radius = 5, font = "Fonts\\Sidebar.ttf" })
 local roundedSurface = roundedButton._quiRoundedSurface
