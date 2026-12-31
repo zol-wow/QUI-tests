@@ -6,8 +6,13 @@
 
 _G.issecretvalue = function() return false end
 
+_G.Enum = { SpellBookSpellBank = { Player = 0 } }
 local queryArgs
 _G.C_SpellBook = {
+    IsSpellKnownOrInSpellBook = function(id, bank, includeOverrides)
+        assert(bank == 0)
+        return id == 101 or (id == 102 and includeOverrides)
+    end,
     GetNumSpellBookSkillLines = function() return 4 end,
     FindSpellBookSlotForSpell = function(...)
         queryArgs = { ... }
@@ -19,6 +24,10 @@ _G.C_SpellBook = {
 local ns = {}
 assert(loadfile("QUI_CDM/cdm/cdm_sources.lua"))("QUI", ns)
 local sources = assert(ns.CDMSources, "CDMSources table should be exported")
+
+assert(sources.QueryIsSpellKnownOrPlayerSpell(101))
+assert(sources.QueryIsSpellKnownOrPlayerSpell(102) == false, "persistent identity must exclude overrides")
+assert(sources.QueryIsSpellKnownOrPlayerSpell(102, true), "runtime checks must accept overrides")
 
 assert(sources.QuerySpellBookClassAffinity(101) == true,
     "a spell in any player spellbook lane should apply to the current class")

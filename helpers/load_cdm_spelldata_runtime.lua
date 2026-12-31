@@ -2,6 +2,13 @@ return function(ns)
     ns = ns or {}
     local loadChunk = dofile("tests/helpers/load_cdm_consolidated_chunk.lua")
 
+    ns.CDMSources = ns.CDMSources or {}
+    if not ns.CDMSources.QueryIsSpellKnownOrPlayerSpell then
+        ns.CDMSources.QueryIsSpellKnownOrPlayerSpell = function(id)
+            return (IsSpellKnown and IsSpellKnown(id)) or (IsPlayerSpell and IsPlayerSpell(id)) or false
+        end
+    end
+
     local existingShared = ns.CDMShared or {}
     if not existingShared.GetBuiltinContainerEntryKind then
         local sharedNS = {

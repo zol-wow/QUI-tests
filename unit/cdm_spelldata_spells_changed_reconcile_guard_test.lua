@@ -1,6 +1,6 @@
 -- tests/unit/cdm_spelldata_spells_changed_reconcile_guard_test.lua
 -- Run: lua tests/unit/cdm_spelldata_spells_changed_reconcile_guard_test.lua
--- luacheck: globals InCombatLockdown GetTime IsSpellKnown IsPlayerSpell wipe CreateFrame C_Timer C_ClassTalents
+-- luacheck: globals InCombatLockdown GetTime wipe CreateFrame C_Timer C_ClassTalents
 --
 -- A SPELLS_CHANGED that changes nothing structural (a transient proc override
 -- like Hammer of Light replacing Wake of Ashes) must NOT drive the full
@@ -14,10 +14,16 @@ local function noop() end
 local knownSpells = {}
 local learnedCooldowns = {}   -- spellID -> true: preferred id of a LEARNED slot
 
-function InCombatLockdown() return false end
+local inCombat = false
+function InCombatLockdown() return inCombat end
 function GetTime() return 100 end
-function IsSpellKnown(spellID) return knownSpells[spellID] == true end
-function IsPlayerSpell(spellID) return knownSpells[spellID] == true end
+_G.Enum = { SpellBookSpellBank = { Player = 0 } }
+_G.C_SpellBook = {
+    IsSpellKnownOrInSpellBook = function(id, bank, includeOverrides)
+        assert(bank == 0 and type(includeOverrides) == "boolean")
+        return knownSpells[id] == true
+    end,
+}
 function wipe(tbl) for k in pairs(tbl) do tbl[k] = nil end end
 
 -- Capture event frames so we can drive the SPELLS_CHANGED handler.
@@ -84,10 +90,6 @@ local ns = {
         IsAuraOwnedByPlayerOrPet = function() return true end,
     },
     CDMShared = { IsRuntimeEnabled = function() return true end },
-    CDMSources = {
-        QueryOverrideSpell = function(s) return s end,
-        QueryBaseSpell = function() return nil end,
-    },
     CDMContainers = { GetAllContainerKeys = function() return { "essential" } end },
     -- Runtime reads ns.CDMCatalog directly; ns.CDMComposer is only the alias
     -- that ships in the LoadOnDemand options addon.
@@ -116,6 +118,7 @@ knownSpells[WAKE] = true
 knownSpells[FIRE_BREATH] = true
 learnedCooldowns = { [WAKE] = true, [FIRE_BREATH] = true }
 
+assert(loadfile("QUI_CDM/cdm/cdm_sources.lua"))("QUI", ns)
 dofile("tests/helpers/load_cdm_spelldata_runtime.lua")(ns)
 assert(loadfile("QUI_CDM/cdm/cdm_spelldata.lua"))("QUI", ns)
 
@@ -172,5 +175,105 @@ refreshCount = 0
 fireSpellsChanged()
 assert(refreshCount == 0,
     "a stable SPELLS_CHANGED after the shelf cleared must not refresh; got " .. refreshCount)
+
+local GLAIVE, MANUAL = 185123, 424242
+local slots = {
+    [1001] = { spellID = GLAIVE, isKnown = true },
+    [1002] = { spellID = WAKE, isKnown = true, overrideSpellID = 427453 },
+}
+_G.C_CooldownViewer = {
+    GetCooldownViewerCategorySet = function(category)
+        return category == 0 and { 1001, 1002 } or {}
+    end,
+    GetCooldownViewerCooldownInfo = function(id) return slots[id] end,
+}
+ns.SafeCall = function(_, fn, ...) return pcall(fn, ...) end
+assert(loadfile("QUI_CDM/cdm/cdm_catalog.lua"))("QUI", ns)
+essentialDB.ownedSpells = {
+    { type = "spell", id = GLAIVE, kind = "cooldown", source = "blizzardCDM" },
+    { type = "spell", id = WAKE, kind = "cooldown", source = "blizzardCDM" },
+    { type = "spell", id = MANUAL, kind = "cooldown" },
+}
+local data = ns.CDMSpellData
+data:RunColdLoadReconcile()
+local visible = data:BuildSpellListFromOwned("essential")
+assert(data:IsSpellKnown(GLAIVE), "the usability filter must recognize a learned cooldown")
+assert(visible[1] and visible[1].spellID == GLAIVE,
+    "learned Throw Glaive must render while the spellbook still reports unknown")
+assert(#visible == 2 and visible[2].spellID == WAKE,
+    "a transient override must preserve the learned base and leave the unknown manual entry hidden")
+
+refreshCount = 0
+knownSpells[MANUAL] = true
+fireSpellsChanged()
+assert(refreshCount == 1, "late spellbook readiness must refresh a saved manual cooldown")
+assert(#data:BuildSpellListFromOwned("essential") == 3, "manual cooldown must now render")
+fireSpellsChanged()
+assert(refreshCount == 1, "stable spellbook and catalog must stay quiet")
+
+inCombat = true
+knownSpells[MANUAL] = false
+fireSpellsChanged()
+assert(refreshCount == 1, "combat must defer the visibility change")
+inCombat = false
+eventFrame.OnEvent(eventFrame, "PLAYER_REGEN_ENABLED")
+assert(refreshCount == 2 and #data:BuildSpellListFromOwned("essential") == 2,
+    "combat end must apply a deferred visibility change")
+knownSpells[MANUAL] = true
+fireSpellsChanged()
+
+refreshCount = 0
+knownSpells[GLAIVE] = true
+fireSpellsChanged()
+assert(refreshCount == 0, "spellbook confirmation of an already visible cooldown must stay quiet")
+
+local glaive = slots[1001]
+slots[1001] = nil
+fireSpellsChanged()
+assert(essentialDB.ownedSpells[1].id == GLAIVE and data:IsEntryApplicableForContainer("essential", essentialDB.ownedSpells[1]),
+    "missing cooldown info must not discard or exclude the saved Throw Glaive entry")
+assert(#data:BuildSpellListFromOwned("essential") == 3,
+    "a partial catalog must allow the spellbook to confirm a missing cooldown")
+refreshCount = 0
+slots[1001] = glaive
+fireSpellsChanged()
+assert(refreshCount == 1 and #data:BuildSpellListFromOwned("essential") == 3,
+    "restored cooldown info must refresh and render Throw Glaive")
+
+knownSpells[WAKE] = false
+knownSpells[427453] = true
+ns.CDMSources.QueryOverrideSpell = function(id) return id == WAKE and 427453 or id end
+fireSpellsChanged()
+assert(data:IsEntryDormantForContainer("essential", essentialDB.ownedSpells[2]))
+slots[1001] = nil
+fireSpellsChanged()
+assert(data:IsEntryDormantForContainer("essential", essentialDB.ownedSpells[2]),
+    "an unrelated missing slot must not reactivate the replaced base")
+
+local timeout
+C_Timer.After = function(_, fn) timeout = fn end
+for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "COOLDOWN_VIEWER_SPELL_OVERRIDE_UPDATED" }) do
+    refreshCount = 0
+    timeout = nil
+    eventFrame.OnEvent(eventFrame, event)
+    knownSpells[MANUAL] = not knownSpells[MANUAL]
+    if event == "PLAYER_ENTERING_WORLD" then fireSpellsChanged() end
+    inCombat = true
+    timeout()
+    assert(refreshCount == 0)
+    inCombat = false
+    eventFrame.OnEvent(eventFrame, "PLAYER_REGEN_ENABLED")
+    assert(refreshCount == 1, event .. " must defer a pending refresh through combat")
+end
+
+refreshCount = 0
+inCombat = true
+ns._cdmColdLoadActive = true
+data:RunColdLoadReconcile()
+assert(refreshCount == 0 and not ns._cdmColdLoadActive)
+inCombat = false
+eventFrame.OnEvent(eventFrame, "PLAYER_REGEN_ENABLED")
+eventFrame.OnEvent(eventFrame, "PLAYER_REGEN_ENABLED")
+assert(refreshCount == 1, "combat-interrupted cold load must resume exactly once")
 
 print("OK: cdm_spelldata_spells_changed_reconcile_guard_test")
