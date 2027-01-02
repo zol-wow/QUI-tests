@@ -57,5 +57,39 @@ for _, restriction in ipairs({ true, Secrets.MakeSecretSentinel() }) do
     frame:Fire('OnSizeChanged')
     assert(surface.cornerSize == 6, 'unrestricted resize must restore the configured radius')
 end
+local forbidden = false
+frame.CanBeAccessedInContext = false
+function frame:IsForbidden() return forbidden end
+function frame:IsAnchoringRestricted()
+    assert(forbidden == false, 'forbidden surfaces must skip anchoring probes')
+    return false
+end
+function frame:GetWidth()
+    assert(forbidden == false, 'forbidden surfaces must skip size reads')
+    return self.width
+end
+local function CheckDenied(state)
+    forbidden = state
+    frame.height = 4
+    frame:Fire('OnUpdate', 0.016)
+    frame:Fire('OnSizeChanged')
+    frame:Fire('OnShow')
+    surface:Refresh()
+    assert(surface.cornerSize == 6, 'forbidden callbacks must leave geometry alone')
+    forbidden = false
+    frame:Fire('OnUpdate', 0.016)
+    assert(surface.cornerSize == 2, 'a stationary surface must recover a missed resize')
+    frame.height = 39
+    frame:Fire('OnSizeChanged')
+end
+CheckDenied(true)
+CheckDenied(Secrets.MakeSecretSentinel())
+function frame:IsForbidden() return false end
+function frame:CanBeAccessedInContext()
+    if issecretvalue(forbidden) then return forbidden end
+    return not forbidden
+end
+CheckDenied(true)
+CheckDenied(Secrets.MakeSecretSentinel())
 Secrets.RestoreSecretStub(restore)
 print('OK rounded_surface_restricted_measurement_test')
